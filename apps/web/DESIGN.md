@@ -100,6 +100,42 @@ WCAG-Formel für relative Leuchtdichte.
 - **Links:** `accent`, unterstrichen. **Fokus:** `:focus-visible` mit 3px-Ring in `accent`.
 - **Hilfsklassen:** `.muted`, `.visually-hidden`, `.notice`, `.error`.
 
+## Komponenten
+
+### PosterGrid
+
+`components/PosterGrid.tsx` (Stile in `PosterGrid.module.css`) ist das wiederverwendbare
+Poster-Raster für Startseite, Suche, Watchlists und Profile.
+
+```tsx
+import { PosterGrid } from "@/components/PosterGrid";
+import { tmdbImageUrl } from "@/lib/format";
+
+<PosterGrid
+  ariaLabel="Beliebte Serien"
+  items={titles.map((t) => ({
+    id: t.publicId,
+    href: `/titles/${t.publicId}`,
+    title: t.name,
+    posterUrl: tmdbImageUrl(t.posterPath, "w342"),
+    subtitle: releaseYear(t.firstAirDate) ?? undefined,
+    badge: t.isNew ? <span className="badge badge-accent">Neu</span> : undefined,
+  }))}
+/>;
+```
+
+- Rendert `<ul>`/`<li>` mit je einem Link (Poster, Titel, optional Untertitel). `ariaLabel`
+  beschriftet die Liste; eine leere `items`-Liste ergibt eine leere Liste.
+- Spalten: 2 (Handy), 3 ab 480px, 4 ab 768px, 5 ab 1024px, 6 ab 1280px.
+- Poster im Seitenverhältnis 2:3 über `next/image` (`fill`, `loading="lazy"`, alt = Titel).
+  `posterUrl` muss eine vollständige URL auf `image.tmdb.org` sein (siehe `images.remotePatterns`
+  in `next.config.ts`), am einfachsten über `tmdbImageUrl(path, "w342")`.
+- Ohne `posterUrl`: Platzhalter-Fläche `surface-2` mit den Initialen des Titels, ohne externe
+  Ressourcen.
+- `badge` wird oben rechts über dem Poster angezeigt (z. B. `.badge`).
+- Hover und `:focus-visible`: Rahmen in `accent`, leichte Anhebung; bei
+  `prefers-reduced-motion: reduce` ohne Bewegung.
+
 ## Konventionen
 
 1. Seiten und Komponenten verwenden **nur Tokens** (`var(--color-…)`, `var(--space-…)` usw.),
