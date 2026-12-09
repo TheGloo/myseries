@@ -60,3 +60,78 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+  boot:
+    # Prüft den Produktionspfad wie auf Railway (railway.api.json): Build, Migrationen, Start aus dist.
+    name: API-Start aus dist
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: myseries
+          POSTGRES_PASSWORD: myseries
+          POSTGRES_DB: myseries
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U myseries -d myseries"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Gleiche Wegwerf-Datenbank wie im Job «check». Übrige Werte nur für den Start-Test, keine Secrets.
+      DATABASE_URL: postgresql://myseries:myseries@localhost:5432/myseries?schema=public
+      NODE_ENV: production
+      PORT: "3001"
+      TMDB_API_KEY: ci-dummy-key
+      ALERTS_UNSUBSCRIBE_SECRET: ci-only-unsubscribe-secret-0123456789abcdef
+      MAIL_TRANSPORT: console
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: pnpm einrichten
+        uses: pnpm/action-setup@v4
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Abhängigkeiten installieren
+        run: pnpm install --frozen-lockfile
+
+      - name: Build (API und Abhängigkeiten, wie Railway)
+        run: pnpm --filter @myseries/api... build
+
+      - name: Datenbank migrieren
+        run: pnpm --filter @myseries/db migrate:deploy
+
+      - name: API aus dist starten und /health prüfen
+        working-directory: apps/api
+        run: |
+          node dist/server.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          api_pid=$!
+          status=000
+          for attempt in $(seq 1 30); do
+            if ! kill -0 "$api_pid" 2>/dev/null; then
+              echo "API-Prozess wurde vorzeitig beendet."
+              break
+            fi
+            status=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${PORT}/health" || true)
+            if [ "$status" = "200" ]; then
+              break
+            fi
+            sleep 1
+          done
+          kill "$api_pid" 2>/dev/null || true
+          wait "$api_pid" 2>/dev/null || true
+          echo "----- API-Log -----"
+          cat "$RUNNER_TEMP/api.log"
+          if [ "$status" != "200" ]; then
+            echo "::error::/health lieferte ${status} statt 200"
+            exit 1
+          fi
+          echo "/health lieferte 200"
