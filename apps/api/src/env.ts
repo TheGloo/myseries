@@ -78,6 +78,13 @@ const envSchema = z.object({
     .trim()
     .refine(isValidTimeZone, { error: "muss eine IANA-Zeitzone wie Europe/Zurich sein" })
     .default(DEFAULT_ALERTS_TIMEZONE),
+  /**
+   * Schlüssel für die HMAC-signierten Abmeldelinks in Alert-Mails (mind. 32 Zeichen). Pflicht in
+   * production; sonst gilt ein fester Entwicklungsschlüssel (siehe alerts/unsubscribe.ts).
+   */
+  ALERTS_UNSUBSCRIBE_SECRET: optionalString().pipe(
+    z.string().min(32, { error: "muss mindestens 32 Zeichen lang sein" }).optional(),
+  ),
 });
 
 function optionalString() {
@@ -95,6 +102,9 @@ const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
   }
   if (env.MAIL_TRANSPORT === "smtp" && env.SMTP_HOST === undefined) {
     ctx.addIssue({ code: "custom", path: ["SMTP_HOST"], message: "fehlt" });
+  }
+  if (env.NODE_ENV === "production" && env.ALERTS_UNSUBSCRIBE_SECRET === undefined) {
+    ctx.addIssue({ code: "custom", path: ["ALERTS_UNSUBSCRIBE_SECRET"], message: "fehlt" });
   }
 });
 

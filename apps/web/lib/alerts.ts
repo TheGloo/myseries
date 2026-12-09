@@ -182,3 +182,8 @@ export function updateTitleAlertSettings(titleId: string, input: TitleAlertSetti
 export function resetTitleAlertSettings(titleId: string) {
   return requestApi<undefined>("DELETE", titleSettingsUrl(titleId));
 }
+
+/** E-Mail-Benachrichtigungen per Abmeldelink abbestellen (ohne Session). */
+export function unsubscribeAlertEmails(token: string) {
+  return requestApi<undefined>("POST", "/api/alerts/unsubscribe", { token });
+}

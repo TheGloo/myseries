@@ -2,6 +2,7 @@ import type { PrismaClient } from "@myseries/db";
 import { createAdvisoryLock, type RunLock } from "../tracker/lock.js";
 import type { TrackerLogger } from "../tracker/run.js";
 import { DEFAULT_ALERTS_TIMEZONE } from "./dates.js";
+import { sendAlertEmails, type AlertEmailConfig } from "./email.js";
 import { fanOutContentEvents } from "./fanout.js";
 import { createDueReminders } from "./reminders.js";
 
@@ -31,7 +32,9 @@ export interface RunAlertsOptions {
   now?: () => Date;
   batchSize?: number;
   signal?: AbortSignal;
-  /** Optionaler Schritt nach Fan-out und Erinnerungen (Hook für den Mail-Versand). */
+  /** E-Mail-Sammelversand als dritter Schritt; ohne Angabe werden keine Mails verschickt. */
+  email?: AlertEmailConfig;
+  /** Optionaler Schritt nach Fan-out, Erinnerungen und Mail-Versand. */
   afterNotifications?: (context: AlertsStepContext) => Promise<unknown>;
 }
 
@@ -47,6 +50,12 @@ export interface AlertsRunSummary {
   reminderDates: number;
   /** Neu erzeugte Erinnerungen. */
   reminders: number;
+  /** Erfolgreich versendete Sammelmails. */
+  emailsSent: number;
+  /** Fehlgeschlagene Sammelmails (werden im nächsten Lauf erneut versucht). */
+  emailsFailed: number;
+  /** Per Mail zugestellte Notifications. */
+  emailedNotifications: number;
 }
 
 export type AlertsRunResult = { status: "skipped" } | AlertsRunSummary;
@@ -65,7 +74,7 @@ export function createAlertsLock(
 
 /**
  * Ein Alerts-Lauf unter Advisory Lock: zuerst Fan-out der ContentEvents, dann fällige
- * Erinnerungen, danach der optionale Hook (Mail). Hält ein anderer Prozess den Lock, wird der
+ * Erinnerungen, dann der E-Mail-Sammelversand (falls `email` gesetzt), danach der optionale Hook. Hält ein anderer Prozess den Lock, wird der
  * Lauf übersprungen. Pro Lauf genau eine strukturierte Logzeile (alerts.summary bzw.
  * alerts.skipped). Wirft bei Fehlern (z. B. DB nicht erreichbar).
  */
@@ -94,6 +103,9 @@ async function runLocked(options: RunAlertsOptions): Promise<AlertsRunSummary> {
     eventNotifications: 0,
     reminderDates: 0,
     reminders: 0,
+    emailsSent: 0,
+    emailsFailed: 0,
+    emailedNotifications: 0,
   };
 
   const fanout = await fanOutContentEvents({
@@ -113,6 +125,13 @@ async function runLocked(options: RunAlertsOptions): Promise<AlertsRunSummary> {
     });
     summary.reminderDates = reminders.dates;
     summary.reminders = reminders.reminders;
+  }
+
+  if (!signal?.aborted && options.email) {
+    const emails = await sendAlertEmails({ ...options.email, prisma, now, signal });
+    summary.emailsSent = emails.sent;
+    summary.emailsFailed = emails.failed;
+    summary.emailedNotifications = emails.notifications;
   }
 
   if (!signal?.aborted && options.afterNotifications) {

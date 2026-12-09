@@ -3,6 +3,7 @@ import rateLimit from "@fastify/rate-limit";
 import { type PrismaClient, getPrisma } from "@myseries/db";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { alertRoutes } from "./alerts/index.js";
+import { DEV_UNSUBSCRIBE_SECRET, unsubscribeRoutes } from "./alerts/unsubscribe.js";
 import { authPlugin } from "./auth/plugin.js";
 import { authRoutes } from "./auth/routes.js";
 import { meRoutes } from "./routes/me.js";
@@ -25,12 +26,15 @@ export interface AppConfig {
   cookieSecure: boolean;
   /** Fastify `trustProxy` (beeinflusst request.ip und damit die Rate-Limits). */
   trustProxy: TrustProxy;
+  /** Schlüssel der Abmeldelinks in Alert-Mails (ALERTS_UNSUBSCRIBE_SECRET). */
+  unsubscribeSecret: string;
 }
 
 export const defaultAppConfig: AppConfig = {
   webUrl: "http://localhost:3000",
   cookieSecure: true,
   trustProxy: false,
+  unsubscribeSecret: DEV_UNSUBSCRIBE_SECRET,
 };
 
 export interface BuildAppOptions {
@@ -122,6 +126,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   void app.register(watchlistRoutes, { prisma, catalog });
   void app.register(progressRoutes, { prefix: "/me/progress", prisma });
   void app.register(alertRoutes, { prisma });
+  void app.register(unsubscribeRoutes, { prisma, secret: config.unsubscribeSecret });
   void app.register(notificationRoutes, { prisma });
 
   return app;

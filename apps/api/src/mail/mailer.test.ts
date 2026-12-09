@@ -133,6 +133,34 @@ describe("Mailer", () => {
     }
   });
 
+  it("übergibt zusätzliche Header (SMTP, Konsole, Speicher)", async () => {
+    const headers = { "List-Unsubscribe": "<http://localhost:3000/email-abmelden?token=t>" };
+    const message = { to: "alice@example.com", subject: "Alerts", text: "Text", headers };
+
+    const server = await startFakeSmtpServer();
+    try {
+      await new SmtpMailer({
+        host: "127.0.0.1",
+        port: server.port,
+        secure: false,
+        from: "MySeries <no-reply@example.com>",
+      }).send(message);
+      expect(server.messages[0]?.data).toMatch(
+        /^List-Unsubscribe: <http:\/\/localhost:3000\/email-abmelden\?token=t>$/m,
+      );
+    } finally {
+      await server.close();
+    }
+
+    const lines: string[] = [];
+    await new ConsoleMailer((line) => lines.push(line)).send(message);
+    expect(lines.join("\n")).toContain(`List-Unsubscribe: ${headers["List-Unsubscribe"]}`);
+
+    const memory = new MemoryMailer();
+    await memory.send(message);
+    expect(memory.sent[0]?.headers).toEqual(headers);
+  });
+
   it("verlangt SMTP_HOST bei MAIL_TRANSPORT=smtp", () => {
     expect(() => loadEnv({ ...base, MAIL_TRANSPORT: "smtp" })).toThrowError(/SMTP_HOST: fehlt/);
     expect(() => loadEnv({ ...base, MAIL_TRANSPORT: "sendmail" })).toThrowError(/MAIL_TRANSPORT/);

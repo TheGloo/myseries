@@ -87,7 +87,7 @@ const payloadSchema = z
   })
   .catch({});
 
-const notificationSelect = {
+export const notificationSelect = {
   id: true,
   kind: true,
   eventDate: true,
@@ -106,7 +106,7 @@ const notificationSelect = {
   },
 } as const satisfies Prisma.NotificationSelect;
 
-type NotificationRow = Prisma.NotificationGetPayload<{ select: typeof notificationSelect }>;
+export type NotificationRow = Prisma.NotificationGetPayload<{ select: typeof notificationSelect }>;
 
 const DAY_MS = 86_400_000;
 

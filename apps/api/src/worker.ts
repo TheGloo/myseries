@@ -1,5 +1,6 @@
 import { getPrisma } from "@myseries/db";
 import { pino } from "pino";
+import { alertEmailConfigFromEnv } from "./alerts/email.js";
 import { createAlertsLock, runAlerts } from "./alerts/run.js";
 import { startAlertsScheduler } from "./alerts/scheduler.js";
 import { redactPaths } from "./app.js";
@@ -29,10 +30,19 @@ const alertsLock = createAlertsLock(prisma, {
       "Alerts: Advisory Lock konnte nicht sauber freigegeben werden",
     ),
 });
+// Mailer einmal erzeugen (SMTP-Verbindungen werden über die Läufe wiederverwendet).
+const alertEmail = alertEmailConfigFromEnv(env);
 const alertsScheduler = startAlertsScheduler({
   config: { enabled: env.ALERTS_ENABLED, intervalMinutes: env.ALERTS_INTERVAL_MINUTES },
   run: (signal) =>
-    runAlerts({ prisma, lock: alertsLock, logger, timeZone: env.ALERTS_TIMEZONE, signal }),
+    runAlerts({
+      prisma,
+      lock: alertsLock,
+      logger,
+      timeZone: env.ALERTS_TIMEZONE,
+      email: alertEmail,
+      signal,
+    }),
   logger,
 });
 const scheduler = startTrackerScheduler({
