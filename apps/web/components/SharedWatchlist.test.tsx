@@ -63,9 +63,10 @@ describe("SharedWatchlist", () => {
       },
     });
 
-    render(<SharedWatchlist username="bruno" id="w1" filter="all" />);
+    const { container } = render(<SharedWatchlist username="bruno" id="w1" filter="all" />);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Krimis" })).toBeInTheDocument();
+    expect(container.querySelector("button, select, form, input")).toBeNull();
     expect(screen.getByText(/Watchlist von @bruno/)).toHaveTextContent("2 Einträge");
     expect(screen.getByRole("link", { name: "Zurück zum Profil von @bruno" })).toHaveAttribute(
       "href",
@@ -141,6 +142,22 @@ describe("SharedWatchlist", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Einträge" })).not.toBeInTheDocument();
+  });
+
+  it("zeigt bei 403 dieselbe Ansicht wie bei 404", async () => {
+    mockRoutes({
+      "/api/users/bruno/watchlists/w2": { status: 403, body: { error: { code: "FORBIDDEN" } } },
+    });
+
+    render(<SharedWatchlist username="bruno" id="w2" filter="all" />);
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Profil nicht gefunden oder nicht freigegeben",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("meldet einen Fehler, wenn die API nicht erreichbar ist", async () => {

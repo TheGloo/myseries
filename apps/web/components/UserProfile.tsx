@@ -47,7 +47,9 @@ async function loadProfile(username: string, viewerUsername: string | null): Pro
   const profileResult = await fetchUserProfile(username);
   if (!profileResult.ok) {
     const { status } = profileResult.error;
-    return status === 404 || status === 400 ? { kind: "not-found" } : { kind: "error" };
+    return status === 404 || status === 403 || status === 400
+      ? { kind: "not-found" }
+      : { kind: "error" };
   }
   const profile = profileResult.data;
   const canStats = profile.can?.stats === true;

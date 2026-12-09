@@ -52,8 +52,13 @@ export function SharedWatchlist({ username, id, filter }: SharedWatchlistProps) 
         setState({ kind: "loaded", detail: result.data });
         return;
       }
+      // 404 und 403 gleich behandeln: keine Unterscheidung «existiert, aber nicht freigegeben».
       const { status } = result.error;
-      setState(status === 404 || status === 400 ? { kind: "not-found" } : { kind: "error" });
+      setState(
+        status === 404 || status === 403 || status === 400
+          ? { kind: "not-found" }
+          : { kind: "error" },
+      );
     });
     return () => {
       active = false;
