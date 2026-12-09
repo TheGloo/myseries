@@ -12,6 +12,9 @@
     "sourceMap": false,
     "incremental": true,
     "types": ["node", "@testing-library/jest-dom/vitest"],
+    "paths": {
+      "@/*": ["./*"]
+    },
     "plugins": [{ "name": "next" }]
   },
   "include": [

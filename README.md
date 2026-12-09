@@ -174,6 +174,14 @@ für den Browser. Next.js lädt Env-Dateien nur aus `apps/web`; lokal daher bei 
 `apps/web/.env.local` anlegen (wird nicht eingecheckt). `NEXT_PUBLIC_*`-Werte landen im Client-Bundle,
 dort also nie Secrets ablegen.
 
+Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMDB-Key im Web):
+
+- `/search?q=…&page=…`: Suche mit Ergebnisliste, Pagination sowie Leer- und Fehlerzuständen.
+- `/titles/{id}` (z. B. `movie-603`, `tv-1399`): Film- bzw. Serien-Detail, bei Serien Staffeln mit
+  Episoden; unbekannte IDs liefern die 404-Seite.
+- Bilder kommen von `image.tmdb.org` (`images.remotePatterns` in `next.config.ts`).
+- Die TMDB-Attribution (Logo `public/tmdb-logo.svg` und Hinweistext) steht im Footer des Layouts.
+
 ## Hosting
 
 - **Web → Vercel:** Projekt mit _Root Directory_ `apps/web` anlegen (Framework Preset Next.js).
