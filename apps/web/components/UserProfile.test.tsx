@@ -224,6 +224,7 @@ describe("UserProfile", () => {
       "/api/users/anna/stats",
       "/api/users/bruno/profile",
       "/api/users/bruno/stats",
+      "/api/users/bruno/watchlists",
     ]);
   });
 
@@ -242,7 +243,86 @@ describe("UserProfile", () => {
     expect(requestedUrls(fetchMock)).toEqual([
       "/api/users/bruno/profile",
       "/api/users/bruno/stats",
+      "/api/users/bruno/watchlists",
     ]);
+  });
+
+  it("zeigt bei can.watchlists die freigegebenen Listen mit Anzahl und Link auf das Detail", async () => {
+    mockRoutes({
+      "/api/users/bruno/profile": {
+        body: { ...brunoProfile, can: { stats: false, watchlists: true } },
+      },
+      "/api/users/bruno/watchlists": {
+        body: [
+          { id: "w1", name: "Standard", isDefault: true, itemCount: 3 },
+          { id: "w 2", name: "Krimis", isDefault: false, itemCount: 1 },
+        ],
+      },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername="anna" />);
+
+    const list = await screen.findByRole("list", { name: "Watchlists" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByRole("link", { name: "Standard" })).toHaveAttribute(
+      "href",
+      "/u/bruno/watchlists/w1",
+    );
+    expect(rows[0]).toHaveTextContent("3 Einträge");
+    expect(within(rows[1]!).getByRole("link", { name: "Krimis" })).toHaveAttribute(
+      "href",
+      "/u/bruno/watchlists/w%202",
+    );
+    expect(rows[1]).toHaveTextContent("1 Eintrag");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Statistiken" })).not.toBeInTheDocument();
+  });
+
+  it("blendet den Watchlists-Bereich ohne can.watchlists aus und lädt keine Listen", async () => {
+    const fetchMock = mockRoutes({
+      "/api/users/bruno/profile": {
+        body: { ...brunoProfile, can: { stats: false, watchlists: false } },
+      },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Bruno Beispiel" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Watchlists" })).not.toBeInTheDocument();
+    expect(requestedUrls(fetchMock)).toEqual(["/api/users/bruno/profile"]);
+  });
+
+  it("meldet einen Fehler im Watchlists-Bereich, wenn die Listen nicht geladen werden", async () => {
+    mockRoutes({
+      "/api/users/bruno/profile": {
+        body: { ...brunoProfile, can: { stats: false, watchlists: true } },
+      },
+      "/api/users/bruno/watchlists": { status: 500, body: { error: { code: "INTERNAL" } } },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Die Watchlists konnten nicht geladen werden.",
+    );
+  });
+
+  it("verlinkt auf dem eigenen Profil auf /watchlists statt Listen read-only zu laden", async () => {
+    const fetchMock = mockRoutes({
+      "/api/users/anna/profile": {
+        body: { ...annaProfile, can: { stats: false, watchlists: true } },
+      },
+    });
+
+    render(<UserProfile username="anna" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("link", { name: "Meine Watchlists verwalten" })).toHaveAttribute(
+      "href",
+      "/watchlists",
+    );
+    expect(screen.queryByRole("list", { name: "Watchlists" })).not.toBeInTheDocument();
+    expect(requestedUrls(fetchMock)).toEqual(["/api/users/anna/profile"]);
   });
 
   it("zeigt ohne Stats-Freigabe keinen Stats-Bereich und lädt keine Stats", async () => {
