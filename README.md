@@ -159,6 +159,13 @@ Passwort vergessen:
   `SmtpMailer` (nodemailer, `SMTP_*`) bei `MAIL_TRANSPORT=smtp`, sonst `ConsoleMailer`; in Tests
   `buildApp({ mailer: new MemoryMailer() })`.
 
+Profil (`apps/api/src/routes/me.ts`, alle mit Session, sonst `401`):
+
+| Endpunkt            | Beschreibung                                                                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PATCH /me/profile` | `{ displayName?, username?, avatarUrl? \| null }` → `200 { user }` wie `GET /auth/me`; `displayName` 1–50 Zeichen, `username` 3–30 `[a-z0-9_]` (`409 USERNAME_TAKEN`), `avatarUrl` nur `https:`, ≤ 2048 |
+| `POST /me/password` | `{ currentPassword, newPassword }` (≥ 10 Zeichen) → `204`; falsches aktuelles Passwort `401`; alle anderen Sessions des Users werden beendet, die aktuelle bleibt                                       |
+
 - **Geschützte Routen:** `app.get("/x", { preHandler: app.requireAuth }, handler)`; im Handler liefert
   `getAuthUser(request)` (aus `src/auth/plugin.ts`) den angemeldeten User.
 - **CSRF:** POST/PUT/PATCH/DELETE brauchen `Origin` = Origin von `WEB_URL` (sonst `403`) und
