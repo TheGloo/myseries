@@ -26,6 +26,8 @@ import {
 import type { TitleType } from "@/lib/api";
 import { fetchMemberships } from "@/lib/watchlist-client";
 
+import styles from "./TitleAlertSettings.module.css";
+
 interface TitleAlertSettingsProps {
   /** Öffentliche Titel-ID, z. B. `movie-603`. */
   titlePublicId: string;
@@ -205,12 +207,23 @@ export function TitleAlertSettings({
   }
 
   return (
-    <section aria-labelledby="alerts-heading" className="title-alerts">
-      <h2 id="alerts-heading">Benachrichtigungen</h2>
+    <section aria-labelledby="alerts-heading" className={styles.panel}>
+      <div className={styles.header}>
+        <h2 id="alerts-heading" className={styles.heading}>
+          Benachrichtigungen
+        </h2>
+        {state === "ready" && settings ? (
+          <span className={settings.effective.enabled ? "badge badge-accent" : "badge"}>
+            {settings.effective.enabled ? "Alerts aktiv" : "Alerts pausiert"}
+          </span>
+        ) : null}
+      </div>
       {state === "loading" ? (
-        <p role="status">Benachrichtigungen werden geladen …</p>
+        <p role="status" className={styles.loading}>
+          Benachrichtigungen werden geladen …
+        </p>
       ) : state === "error" || !settings || !preferences ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${styles.text}`}>
           Die Benachrichtigungen konnten nicht geladen werden. Bitte versuche es später erneut.
         </p>
       ) : (
@@ -222,16 +235,16 @@ export function TitleAlertSettings({
             </p>
           ) : null}
           {formError ? (
-            <p role="alert" className="error">
+            <p role="alert" className={`error ${styles.text}`}>
               {formError}
             </p>
           ) : null}
           {success ? (
-            <p role="status" className="notice">
+            <p role="status" className={`notice ${styles.text}`}>
               {success}
             </p>
           ) : null}
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
+          <form className={styles.form} onSubmit={handleSubmit} noValidate>
             <label className="checkbox-field">
               <input
                 type="checkbox"
@@ -311,12 +324,22 @@ export function TitleAlertSettings({
               . E-Mail-Benachrichtigungen stellst du in den{" "}
               <Link href="/einstellungen/benachrichtigungen">Kontoeinstellungen</Link> ein.
             </p>
-            <div className="form-actions">
-              <button type="submit" disabled={pending}>
+            <div className={`form-actions ${styles.actions}`}>
+              <button
+                type="submit"
+                className="btn btn-secondary"
+                disabled={pending}
+                aria-busy={pending || undefined}
+              >
                 {pending ? "Wird gespeichert …" : "Speichern"}
               </button>
               {settings.isCustomized ? (
-                <button type="button" onClick={handleReset} disabled={pending}>
+                <button
+                  type="button"
+                  className="btn btn-text"
+                  onClick={handleReset}
+                  disabled={pending}
+                >
                   Auf Standard zurücksetzen
                 </button>
               ) : null}

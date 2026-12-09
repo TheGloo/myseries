@@ -181,7 +181,13 @@ describe("Titel-Detailseite", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe("http://localhost:3001/titles/movie-603");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The Matrix");
     expect(screen.getByText("Film")).toBeInTheDocument();
-    expect(screen.getByText("Action, Science Fiction")).toBeInTheDocument();
+    expect(screen.getByText("(1999)")).toBeInTheDocument();
+    const genres = screen.getByRole("list", { name: "Genres" });
+    expect(
+      within(genres)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Action", "Science Fiction"]);
     expect(screen.getByText("Erscheinungsdatum")).toBeInTheDocument();
     expect(screen.getByText("31. März 1999")).toBeInTheDocument();
     expect(screen.getByText("2 Std. 16 Min.")).toBeInTheDocument();
@@ -202,7 +208,8 @@ describe("Titel-Detailseite", () => {
     expect(decodeURIComponent(poster.getAttribute("src") ?? "")).toContain(
       "https://image.tmdb.org/t/p/w500/matrix.jpg",
     );
-    const backdrop = document.querySelector("img.backdrop-image");
+    const backdrop = screen.getByTestId("title-backdrop").querySelector("img");
+    expect(backdrop).toHaveAttribute("alt", "");
     expect(decodeURIComponent(backdrop?.getAttribute("src") ?? "")).toContain(
       "https://image.tmdb.org/t/p/w1280/matrix-backdrop.jpg",
     );
@@ -220,6 +227,8 @@ describe("Titel-Detailseite", () => {
     expect(
       screen.getByRole("img", { name: "Kein Poster für Game of Thrones" }),
     ).toBeInTheDocument();
+    // Ohne Backdrop: kein Backdrop-Bereich, nur das Poster bzw. der Platzhalter.
+    expect(screen.queryByTestId("title-backdrop")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Staffeln" })).toBeInTheDocument();
 
     const seasons = document.querySelectorAll("details");

@@ -1,0 +1,17 @@
+/* Reminder-Auswahl: nur Tokens aus app/globals.css. Basis-Stile kommen von .form-field. */
+
+.days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.days label {
+  font-weight: 600;
+}
+
+.daysInput {
+  width: 6rem;
+  max-width: 100%;
+}
