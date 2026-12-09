@@ -1,6 +1,10 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { DEFAULT_ALERTS_TIMEZONE, isValidTimeZone } from "./alerts/dates.js";
+
+/** Obergrenze für ALERTS_INTERVAL_MINUTES (1 Woche; setInterval erlaubt höchstens ~24,8 Tage). */
+const MAX_ALERTS_INTERVAL_MINUTES = 7 * 24 * 60;
 
 /** Fastify-Option `trustProxy`: true/false, Anzahl Hops oder Liste von IPs/CIDRs. */
 export type TrustProxy = boolean | number | string[];
@@ -56,6 +60,24 @@ const envSchema = z.object({
   SMTP_USER: optionalString(),
   SMTP_PASS: optionalString(),
   SMTP_FROM: z.string().trim().min(1).default("MySeries <no-reply@localhost>"),
+  /** Alerts-Scheduler im Worker aktiv (Fan-out und Erinnerungen). */
+  ALERTS_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
+  /** Abstand zwischen zwei Alerts-Läufen in Minuten (zusätzlich nach jedem Tracker-Lauf). */
+  ALERTS_INTERVAL_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_ALERTS_INTERVAL_MINUTES)
+    .default(60),
+  /** IANA-Zeitzone für «heute» bei Erinnerungen. */
+  ALERTS_TIMEZONE: z
+    .string()
+    .trim()
+    .refine(isValidTimeZone, { error: "muss eine IANA-Zeitzone wie Europe/Zurich sein" })
+    .default(DEFAULT_ALERTS_TIMEZONE),
 });
 
 function optionalString() {
