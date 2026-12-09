@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { ProfileForm } from "@/components/ProfileForm";
 import { loginUrlFor } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
 
@@ -15,7 +17,7 @@ export default async function ProfilePage() {
   }
 
   return (
-    <main>
+    <main className="auth-page">
       <h1>{user.displayName}</h1>
       <dl className="facts">
         <dt>Benutzername</dt>
@@ -23,6 +25,16 @@ export default async function ProfilePage() {
         <dt>E-Mail</dt>
         <dd>{user.email}</dd>
       </dl>
+
+      <section aria-labelledby="profil-bearbeiten">
+        <h2 id="profil-bearbeiten">Profil bearbeiten</h2>
+        <ProfileForm user={user} />
+      </section>
+
+      <section aria-labelledby="passwort-aendern">
+        <h2 id="passwort-aendern">Passwort ändern</h2>
+        <ChangePasswordForm />
+      </section>
     </main>
   );
 }

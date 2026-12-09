@@ -308,6 +308,22 @@ a {
   color: #a4161a;
 }
 
+.notice {
+  color: #1b5e20;
+}
+
+.auth-page section {
+  margin-top: 2rem;
+}
+
+.avatar-preview {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+
 .auth-form button[type="submit"] {
   padding: 0.5rem;
   font-size: 1rem;
