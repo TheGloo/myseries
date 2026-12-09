@@ -176,12 +176,28 @@ Profil (`apps/api/src/routes/me.ts`, alle mit Session, sonst `401`):
 - **Friendship:** ein Datensatz pro Paar, richtungsunabhängig über `userLowId`/`userHighId`
   (`friendshipPair(a, b)`, DB-Check erzwingt die Sortierung wie in JavaScript).
 
+Freunde-API (`apps/api/src/friends/routes.ts`), alle Routen nur angemeldet (`401`). `user` bzw.
+Freund enthält nur `id`, `username`, `displayName`, `avatarUrl` (nie die E-Mail).
+
+| Route                                | Verhalten                                                                                                                                                                                                                               |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /friends/requests`             | `{ username }` → `201 { request: { id, status, user, createdAt } }`; an sich selbst `400 CANNOT_REQUEST_SELF`, unbekannt `404 USER_NOT_FOUND`, bestehende Anfrage/Freundschaft (beide Richtungen) `409 REQUEST_EXISTS`                  |
+|                                      | offene Gegenanfrage wird angenommen (`200`, `status: ACCEPTED`); nach Ablehnung darf der Ablehnende jederzeit, der ursprüngliche Absender erst nach 30 Tagen anfragen; höchstens 50 offene ausgehende (`429 TOO_MANY_PENDING_REQUESTS`) |
+| `GET /friends/requests`              | `200 { incoming, outgoing }`, nur offene Anfragen, je `{ id, user, createdAt }`                                                                                                                                                         |
+| `POST /friends/requests/:id/accept`  | nur Empfänger einer offenen Anfrage → `200 { request }` (`ACCEPTED`), sonst `404 REQUEST_NOT_FOUND`                                                                                                                                     |
+| `POST /friends/requests/:id/decline` | nur Empfänger einer offenen Anfrage → `200 { request }` (`DECLINED`), sonst `404 REQUEST_NOT_FOUND`                                                                                                                                     |
+| `DELETE /friends/requests/:id`       | Zurückziehen, nur Absender einer offenen Anfrage → `204`, sonst `404 REQUEST_NOT_FOUND`                                                                                                                                                 |
+| `GET /friends`                       | `200 { friends: [{ id, username, displayName, avatarUrl, since }] }`                                                                                                                                                                    |
+| `DELETE /friends/:userId`            | entfernt die Freundschaft → `204`, sonst `404 FRIEND_NOT_FOUND`                                                                                                                                                                         |
+| `GET /users/search?q=`               | `q` 2–32 Zeichen (sonst `400`), Präfix auf `username` (Gross/klein egal), max. 20, ohne sich selbst; Profil `NOBODY` nur bei exaktem Namen → `200 { users: [{ …, relation: none \| friends \| outgoing \| incoming }] }`                |
+
 - **Geschützte Routen:** `app.get("/x", { preHandler: app.requireAuth }, handler)`; im Handler liefert
   `getAuthUser(request)` (aus `src/auth/plugin.ts`) den angemeldeten User.
 - **CSRF:** POST/PUT/PATCH/DELETE brauchen `Origin` = Origin von `WEB_URL` (sonst `403`) und
   `Content-Type: application/json` (sonst `415`), auch bei leerem Body.
 - **Rate-Limits:** Login 10/15 min pro IP und 5/15 min pro E-Mail, Registrierung 5/h pro IP,
-  Passwort-Reset-Anfrage 5/h pro IP und 3/h pro E-Mail, Bestätigung 10/15 min pro IP (`429`).
+  Passwort-Reset-Anfrage 5/h pro IP und 3/h pro E-Mail, Bestätigung 10/15 min pro IP,
+  Freundschaftsanfragen 20/h und User-Suche 30/min pro User (`429`).
   Hinter einem Reverse Proxy `TRUST_PROXY` setzen, sonst zählt die IP des Proxys.
 - **Fehlerformat:** `{ "error": { "code": "…", "message": "…", "details"?: … } }`, z. B.
   `VALIDATION_ERROR` (400, `details` mit `path`/`message`), `INVALID_CREDENTIALS`, `UNAUTHENTICATED`,
