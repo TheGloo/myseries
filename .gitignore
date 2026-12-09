@@ -1,0 +1,27 @@
+# Abhängigkeiten
+node_modules/
+
+# Build-Ausgaben
+.next/
+dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+
+# Umgebungsvariablen (nur .env.example wird eingecheckt)
+.env
+.env.*
+!.env.example
+
+# Logs / System
+*.log
+.DS_Store
+
+# Editor
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Agent-Hilfsdateien
+.hq-tmp/
