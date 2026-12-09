@@ -1,7 +1,7 @@
 import { type PrismaClient, getPrisma } from "@myseries/db";
 
 /** Alle Tabellen der App; bei neuen Modellen ergänzen. */
-const TABLES = ["PasswordResetToken", "Session", "User"] as const;
+const TABLES = ["PasswordResetToken", "Session", "User", "Episode", "Season", "Title"] as const;
 
 /**
  * Leert alle Tabellen der Test-Datenbank (DATABASE_URL). Läuft nur unter NODE_ENV=test

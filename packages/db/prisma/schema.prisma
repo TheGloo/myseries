@@ -50,3 +50,59 @@ model PasswordResetToken {
 
   @@index([userId])
 }
+
+/// Katalog: Filme und Serien aus TMDB, lokal zwischengespeichert.
+enum TitleType {
+  MOVIE
+  TV
+}
+
+model Title {
+  id           String    @id @default(cuid())
+  tmdbId       Int
+  type         TitleType
+  name         String
+  originalName String?
+  posterPath   String?
+  backdropPath String?
+  overview     String?
+  genres       String[]
+  releaseDate  DateTime?
+  runtime      Int?
+  status       String?
+  /// Zeitpunkt des letzten Abgleichs mit TMDB (massgebend für TITLE_CACHE_TTL_HOURS).
+  fetchedAt    DateTime
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  seasons      Season[]
+
+  @@unique([type, tmdbId])
+}
+
+model Season {
+  id           String    @id @default(cuid())
+  titleId      String
+  title        Title     @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  seasonNumber Int
+  name         String
+  overview     String?
+  airDate      DateTime?
+  posterPath   String?
+  episodeCount Int
+  episodes     Episode[]
+
+  @@unique([titleId, seasonNumber])
+}
+
+model Episode {
+  id            String    @id @default(cuid())
+  seasonId      String
+  season        Season    @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  episodeNumber Int
+  name          String
+  overview      String?
+  airDate       DateTime?
+  runtime       Int?
+
+  @@unique([seasonId, episodeNumber])
+}

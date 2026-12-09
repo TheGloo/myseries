@@ -12,10 +12,11 @@ describe("parseTrustProxy", () => {
 });
 
 const DATABASE_URL = "postgresql://user:geheim@localhost:5432/myseries";
+const TMDB_API_KEY = "tmdb-geheimer-key";
 
 describe("loadEnv", () => {
   it("setzt Defaults für optionale Variablen", () => {
-    const env = loadEnv({ DATABASE_URL });
+    const env = loadEnv({ DATABASE_URL, TMDB_API_KEY });
 
     expect(env.PORT).toBe(3001);
     expect(env.HOST).toBe("0.0.0.0");
@@ -24,20 +25,61 @@ describe("loadEnv", () => {
     expect(env.WEB_URL).toBe("http://localhost:3000");
     expect(env.COOKIE_SECURE).toBe(true);
     expect(env.TRUST_PROXY).toBe(false);
+    expect(env.TMDB_LANGUAGE).toBe("de-DE");
+    expect(env.TMDB_API_KEY).toBe(TMDB_API_KEY);
+    expect(env.TITLE_CACHE_TTL_HOURS).toBe(24);
   });
 
   it("übernimmt COOKIE_SECURE=false und WEB_URL", () => {
-    const env = loadEnv({ DATABASE_URL, COOKIE_SECURE: "false", WEB_URL: "https://myseries.app" });
+    const env = loadEnv({
+      DATABASE_URL,
+      TMDB_API_KEY,
+      COOKIE_SECURE: "false",
+      WEB_URL: "https://myseries.app",
+    });
     expect(env.COOKIE_SECURE).toBe(false);
     expect(env.WEB_URL).toBe("https://myseries.app");
   });
 
   it("lehnt ungültige COOKIE_SECURE-Werte ab", () => {
-    expect(() => loadEnv({ DATABASE_URL, COOKIE_SECURE: "nein" })).toThrowError(/COOKIE_SECURE/);
+    expect(() => loadEnv({ DATABASE_URL, TMDB_API_KEY, COOKIE_SECURE: "nein" })).toThrowError(
+      /COOKIE_SECURE/,
+    );
+  });
+
+  it("validiert TITLE_CACHE_TTL_HOURS", () => {
+    expect(
+      loadEnv({ DATABASE_URL, TMDB_API_KEY, TITLE_CACHE_TTL_HOURS: "6" }).TITLE_CACHE_TTL_HOURS,
+    ).toBe(6);
+    expect(() => loadEnv({ DATABASE_URL, TMDB_API_KEY, TITLE_CACHE_TTL_HOURS: "0" })).toThrowError(
+      /TITLE_CACHE_TTL_HOURS: ungültiger Wert/,
+    );
   });
 
   it("übernimmt PORT als Zahl", () => {
-    expect(loadEnv({ DATABASE_URL, PORT: "4010" }).PORT).toBe(4010);
+    expect(loadEnv({ DATABASE_URL, TMDB_API_KEY, PORT: "4010" }).PORT).toBe(4010);
+  });
+
+  it("verlangt TMDB_API_KEY ausserhalb von Tests", () => {
+    expect(() => loadEnv({ DATABASE_URL })).toThrowError(/TMDB_API_KEY: fehlt/);
+    expect(() => loadEnv({ DATABASE_URL, NODE_ENV: "production", TMDB_API_KEY: " " })).toThrowError(
+      /TMDB_API_KEY: fehlt/,
+    );
+  });
+
+  it("erlaubt fehlenden TMDB_API_KEY bei NODE_ENV=test", () => {
+    const env = loadEnv({ DATABASE_URL, NODE_ENV: "test" });
+
+    expect(env.TMDB_API_KEY).toBeUndefined();
+  });
+
+  it("validiert TMDB_LANGUAGE", () => {
+    expect(loadEnv({ DATABASE_URL, TMDB_API_KEY, TMDB_LANGUAGE: "en-US" }).TMDB_LANGUAGE).toBe(
+      "en-US",
+    );
+    expect(() => loadEnv({ DATABASE_URL, TMDB_API_KEY, TMDB_LANGUAGE: "deutsch" })).toThrowError(
+      /TMDB_LANGUAGE: ungültiger Wert/,
+    );
   });
 
   it("meldet fehlende Pflichtvariablen mit Namen", () => {

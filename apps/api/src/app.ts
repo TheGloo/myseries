@@ -4,9 +4,11 @@ import { type PrismaClient, getPrisma } from "@myseries/db";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { authPlugin } from "./auth/plugin.js";
 import { authRoutes } from "./auth/routes.js";
+import { CatalogService, registerCatalogRoutes } from "./catalog/index.js";
 import type { TrustProxy } from "./env.js";
 import { createCsrfProtection, installJsonParser } from "./http/csrf.js";
 import { errorHandler, notFoundHandler } from "./http/errors.js";
+import type { TmdbClient } from "./tmdb/index.js";
 
 export interface AppConfig {
   /** Origin des Frontends (CSRF-Prüfung). */
@@ -27,8 +29,15 @@ export interface BuildAppOptions {
   /** Logger-Konfiguration; ohne Angabe ist das Logging deaktiviert (z. B. in Tests). */
   logger?: FastifyServerOptions["logger"];
   config?: Partial<AppConfig>;
-  /** Prisma-Client; Default ist der gemeinsame Client aus @myseries/db. */
+  /**
+   * TMDB-Client für die Katalog-Routen (/titles). Ohne Angabe werden die
+   * Katalog-Routen nicht registriert (z. B. in Tests, die sie nicht brauchen).
+   */
+  tmdb?: TmdbClient;
+  /** Prisma-Client (Auth und Katalog-Cache); Default ist der gemeinsame Client aus @myseries/db. */
   prisma?: PrismaClient;
+  /** Gültigkeit des Katalog-Caches in Stunden (TITLE_CACHE_TTL_HOURS, Default 24). */
+  titleCacheTtlHours?: number;
 }
 
 /** Pfade, die nie im Log erscheinen dürfen. */
@@ -73,6 +82,20 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.get("/health", async () => ({ status: "ok" as const }));
 
   void app.register(authRoutes, { prefix: "/auth", prisma, cookieSecure: config.cookieSecure });
+
+  if (options.tmdb) {
+    const catalog = new CatalogService({
+      tmdb: options.tmdb,
+      prisma,
+      cacheTtlHours: options.titleCacheTtlHours,
+      onStale: ({ id, error }) =>
+        app.log.warn(
+          { titleId: id, err: error },
+          "TMDB nicht erreichbar, liefere veralteten Eintrag",
+        ),
+    });
+    registerCatalogRoutes(app, catalog);
+  }
 
   return app;
 }

@@ -31,7 +31,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # Wegwerf-Datenbank des Postgres-Service (Integrationstests der API).
+      # Wegwerf-Datenbank des Postgres-Service (Postgres 16) für die Integrationstests der API.
       DATABASE_URL: postgresql://myseries:myseries@localhost:5432/myseries?schema=public
     steps:
       - name: Checkout
@@ -55,7 +55,7 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Migrationen anwenden
+      - name: Datenbank migrieren
         run: pnpm --filter @myseries/db migrate:deploy
 
       - name: Test

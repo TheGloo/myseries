@@ -31,6 +31,21 @@ const envSchema = z.object({
     .transform((value) => value === "true"),
   /** Hinter einem Reverse Proxy setzen, damit request.ip (Rate-Limits) stimmt. */
   TRUST_PROXY: z.string().default("false").transform(parseTrustProxy),
+  /** TMDB-API-Key (v3-Key oder v4-Read-Access-Token). Pflicht ausser bei NODE_ENV=test. */
+  TMDB_API_KEY: z.string().trim().min(1).optional(),
+  TMDB_LANGUAGE: z
+    .string()
+    .regex(/^[a-z]{2}(-[A-Z]{2})?$/, { error: "muss z. B. de-DE sein" })
+    .default("de-DE"),
+  /** Gültigkeit zwischengespeicherter Katalogdaten (Title.fetchedAt) in Stunden. */
+  TITLE_CACHE_TTL_HOURS: z.coerce.number().positive().max(8760).default(24),
+});
+
+/** Regeln, die von mehreren Variablen abhängen (z. B. TMDB-Key nur ausserhalb von Tests Pflicht). */
+const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
+  if (env.NODE_ENV !== "test" && env.TMDB_API_KEY === undefined) {
+    ctx.addIssue({ code: "custom", path: ["TMDB_API_KEY"], message: "fehlt" });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -44,14 +59,16 @@ export class EnvValidationError extends Error {
  * und Gründe, niemals die Werte (Secrets dürfen nicht geloggt werden).
  */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source);
+  const result = envSchemaWithRules.safeParse(source);
   if (result.success) {
     return result.data;
   }
   const details = result.error.issues
     .map((issue) => {
       const name = issue.path.join(".") || "(unbekannt)";
-      const reason = source[name] === undefined ? "fehlt (Pflichtvariable)" : "ungültiger Wert";
+      const value = source[name];
+      const reason =
+        value === undefined || value.trim() === "" ? "fehlt (Pflichtvariable)" : "ungültiger Wert";
       return `  - ${name}: ${reason}`;
     })
     .join("\n");
