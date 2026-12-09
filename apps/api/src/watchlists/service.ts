@@ -1,4 +1,10 @@
-import { type Prisma, type PrismaClient, type Watchlist, TitleType } from "@myseries/db";
+import {
+  type Prisma,
+  type PrismaClient,
+  type Watchlist,
+  TitleType,
+  WatchStatus,
+} from "@myseries/db";
 import { formatTitleId, type PublicTitleId } from "../catalog/ids.js";
 
 /** Name der Standardliste, die jeder User bei der Registrierung erhält. */
@@ -62,6 +68,27 @@ function findDefault(db: Db, userId: string): Promise<Watchlist | null> {
   });
 }
 
+/** `watchedAt` für einen neuen Eintrag: jetzt bei WATCHED, sonst `null`. */
+export function watchedAtOnCreate(status: WatchStatus | undefined, now = new Date()): Date | null {
+  return status === WatchStatus.WATCHED ? now : null;
+}
+
+/**
+ * `watchedAt` beim Ändern eines Eintrags (Prisma-Update-Wert; `undefined` = unverändert):
+ * Wechsel zu WATCHED setzt jetzt, Wechsel weg von WATCHED setzt `null`. Ohne Statuswechsel
+ * (auch beim reinen Verschieben) bleibt der Wert erhalten.
+ */
+export function watchedAtOnStatusChange(
+  current: WatchStatus,
+  next: WatchStatus | undefined,
+  now = new Date(),
+): Date | null | undefined {
+  if (next === undefined || next === current) {
+    return undefined;
+  }
+  return next === WatchStatus.WATCHED ? now : null;
+}
+
 /** Ausgewählte Felder eines Eintrags inkl. Titel für die API-Antworten. */
 export const watchlistItemSelect = {
   id: true,
@@ -69,6 +96,7 @@ export const watchlistItemSelect = {
   status: true,
   addedAt: true,
   updatedAt: true,
+  watchedAt: true,
   title: {
     select: { type: true, tmdbId: true, name: true, posterPath: true, releaseDate: true },
   },
@@ -85,6 +113,8 @@ export interface WatchlistItemDto {
   status: WatchlistItemRow["status"];
   addedAt: string;
   updatedAt: string;
+  /** Zeitpunkt des Wechsels zu WATCHED, sonst `null`. */
+  watchedAt: string | null;
   title: {
     id: PublicTitleId;
     type: "movie" | "tv";
@@ -105,6 +135,7 @@ export function toItemDto(row: WatchlistItemRow): WatchlistItemDto {
     status: row.status,
     addedAt: row.addedAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    watchedAt: row.watchedAt ? row.watchedAt.toISOString() : null,
     title: {
       id: titleId,
       type,
