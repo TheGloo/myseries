@@ -111,12 +111,25 @@ import { prisma } from "@myseries/db";
 const users = await prisma.user.findMany();
 ```
 
+Build und Auflösung:
+
+- `pnpm --filter @myseries/db build` führt `prisma generate` aus und kompiliert `src/` nach
+  `packages/db/dist` (JS und `.d.ts`). `pnpm build` (`pnpm -r`, topologisch) baut `@myseries/db`
+  vor `@myseries/api`.
+- `exports` zeigt standardmässig auf `dist/`. Unter der Bedingung `development` zeigt es auf
+  `src/index.ts`: Die API-Skripte `dev`, `dev:worker`, `tracker:run` und `alerts:run` starten tsx mit
+  `--conditions=development`, Vitest löst `development` automatisch auf, und `apps/api/tsconfig.json`
+  setzt `customConditions: ["development"]`. Für dev, Typecheck und Tests ist daher kein db-Build
+  nötig. `apps/api/tsconfig.build.json` setzt `customConditions: []` und baut gegen `dist/`.
+- `prisma` und `dotenv` (für `prisma.config.ts`) sind `dependencies`, damit
+  `pnpm --filter @myseries/db migrate:deploy` auch nach `pnpm install --prod` funktioniert.
+
 ## API und Worker (`@myseries/api`)
 
 ```bash
 pnpm --filter @myseries/api dev          # API mit tsx watch auf PORT (Default 3001, Host 0.0.0.0)
 pnpm --filter @myseries/api dev:worker   # Worker mit tsx watch
-pnpm --filter @myseries/api build        # kompiliert nach apps/api/dist
+pnpm build                               # baut zuerst @myseries/db, dann u. a. apps/api/dist
 pnpm --filter @myseries/api start        # API aus dist/
 pnpm --filter @myseries/api start:worker # Worker aus dist/
 ```

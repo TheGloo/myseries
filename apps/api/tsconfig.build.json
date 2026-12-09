@@ -3,7 +3,9 @@
   "compilerOptions": {
     "noEmit": false,
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    // Build gegen das kompilierte @myseries/db (dist), nicht gegen dessen Quellen.
+    "customConditions": []
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts", "src/**/*.test-utils.ts", "src/test"]
