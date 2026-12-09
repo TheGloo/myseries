@@ -39,6 +39,8 @@ describe("Titel-Detailseite", () => {
       "/login?next=%2Ftitles%2Fmovie-603",
     );
     expect(screen.queryByRole("button", { name: "Zur Watchlist" })).not.toBeInTheDocument();
+    // Alert-Einstellungen nur für eingeloggte User.
+    expect(screen.queryByRole("heading", { name: "Benachrichtigungen" })).not.toBeInTheDocument();
     expect(screen.getByText("Veröffentlicht")).toBeInTheDocument();
     expect(
       screen.getByText("Ein Hacker erfährt die Wahrheit über seine Realität."),
