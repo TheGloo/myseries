@@ -16,6 +16,7 @@ export async function SiteHeader() {
         <div className="site-account">
           {user ? (
             <>
+              <Link href="/freunde">Freunde</Link>
               <Link href="/profil">{user.displayName}</Link>
               <Link href="/einstellungen/privatsphaere">Einstellungen</Link>
               <LogoutButton />
