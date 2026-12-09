@@ -77,16 +77,29 @@ Erzeugt Benachrichtigungen (`Notification`) aus erkannten `ContentEvent`s und f�
   `reminderDaysBefore`). `dedupeKey` `reminder:{ref}:{YYYY-MM-DD}:{daysBefore}`: pro Termin genau
   eine Erinnerung, ein geänderter Termin ergibt eine neue. Die Uhr (`now`) ist injizierbar.
 - **Lauf** (`run.ts`, `runAlerts`): unter eigenem Postgres Advisory Lock (parallele Läufe werden
-  übersprungen, `alerts.skipped`), erst Fan-out, dann Erinnerungen, dann der optionale Hook
-  `afterNotifications` (Mail-Versand). Eine Logzeile `alerts.summary` pro Lauf.
+  übersprungen, `alerts.skipped`), erst Fan-out, dann Erinnerungen, dann der E-Mail-Sammelversand,
+  zuletzt der optionale Hook `afterNotifications`. Eine Logzeile `alerts.summary` pro Lauf.
+- **E-Mail-Sammelversand** (`email.ts`, `sendAlertEmails`): Notifications mit `emailedAt = null`,
+  `emailAttempts < 3`, jünger als 7 Tage, User mit `emailEnabled` (global; ohne Einstellungen an).
+  Pro User und Lauf genau eine Mail (Text und HTML, gruppiert nach Titel mit Link
+  `${WEB_URL}/titles/{id}`). Erfolg: `EmailDelivery` `SENT` und `emailedAt` in einer Transaktion.
+  Fehler: `EmailDelivery` `FAILED`, `emailAttempts + 1`, Notifications bleiben für den nächsten Lauf
+  offen. Transport über `MAIL_TRANSPORT` (`console` gibt Mails inkl. Abmeldelink im Log aus, nur
+  für die Entwicklung).
+- **Abmelden** (`unsubscribe.ts`): Token `{userId}.{HMAC-SHA256("alerts-email-unsubscribe:{userId}")}`
+  mit `ALERTS_UNSUBSCRIBE_SECRET`, timing-safe geprüft. Link `${WEB_URL}/email-abmelden?token=…` im
+  Mailtext und im Header `List-Unsubscribe`. Die Seite bestätigt per Button und ruft
+  `POST /alerts/unsubscribe {token}` auf (ohne Session, 10 Anfragen pro IP in 15 Minuten):
+  setzt `emailEnabled = false`, 204; ungültiges Token 400 `INVALID_TOKEN`.
 - **Scheduler** (`scheduler.ts`): im Worker sofort beim Start, danach alle
   `ALERTS_INTERVAL_MINUTES` und zusätzlich direkt nach jedem Tracker-Lauf.
 
-| Variable                  | Default         | Bedeutung                                  |
-| ------------------------- | --------------- | ------------------------------------------ |
-| `ALERTS_ENABLED`          | `true`          | Scheduler im Worker aktiv (`true`/`false`) |
-| `ALERTS_INTERVAL_MINUTES` | `60`            | Abstand zwischen zwei Läufen (1–10080)     |
-| `ALERTS_TIMEZONE`         | `Europe/Zurich` | IANA-Zeitzone für «heute» bei Erinnerungen |
+| Variable                    | Default                   | Bedeutung                                                              |
+| --------------------------- | ------------------------- | ---------------------------------------------------------------------- |
+| `ALERTS_ENABLED`            | `true`                    | Scheduler im Worker aktiv (`true`/`false`)                             |
+| `ALERTS_INTERVAL_MINUTES`   | `60`                      | Abstand zwischen zwei Läufen (1–10080)                                 |
+| `ALERTS_TIMEZONE`           | `Europe/Zurich`           | IANA-Zeitzone für «heute» bei Erinnerungen                             |
+| `ALERTS_UNSUBSCRIBE_SECRET` | – (Pflicht in production) | Schlüssel der Abmeldelinks, mind. 32 Zeichen, in API und Worker gleich |
 
 Ungültige Werte werden bei der Env-Validierung abgelehnt (Start mit Fehlermeldung).
 

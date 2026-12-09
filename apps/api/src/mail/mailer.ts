@@ -6,6 +6,8 @@ export interface MailMessage {
   subject: string;
   text: string;
   html?: string;
+  /** Zusätzliche Header, z. B. List-Unsubscribe (Name → Wert, ohne Zeilenumbrüche). */
+  headers?: Record<string, string>;
 }
 
 /** Versendet E-Mails. Implementierungen: SMTP, Konsole (Entwicklung), Speicher (Tests). */
@@ -50,6 +52,7 @@ export class SmtpMailer implements Mailer {
       subject: message.subject,
       text: message.text,
       ...(message.html === undefined ? {} : { html: message.html }),
+      ...(message.headers === undefined ? {} : { headers: message.headers }),
     });
   }
 }
@@ -64,6 +67,7 @@ export class ConsoleMailer implements Mailer {
         "----- E-Mail (MAIL_TRANSPORT=console) -----",
         `An: ${message.to}`,
         `Betreff: ${message.subject}`,
+        ...Object.entries(message.headers ?? {}).map(([name, value]) => `${name}: ${value}`),
         "",
         message.text,
         "-------------------------------------------",

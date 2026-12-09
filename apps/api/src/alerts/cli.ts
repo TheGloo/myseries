@@ -1,11 +1,12 @@
 /**
- * Manueller Alerts-Lauf: `pnpm --filter api alerts:run`. Fan-out der offenen ContentEvents und
- * fällige Erinnerungen. Exit-Code 0 auch bei übersprungenem Lauf (Lock belegt), sonst 1 bei Fehler.
+ * Manueller Alerts-Lauf: `pnpm --filter api alerts:run`. Fan-out der offenen ContentEvents,
+ * fällige Erinnerungen und E-Mail-Sammelversand (MAIL_TRANSPORT). Exit-Code 0 auch bei übersprungenem Lauf (Lock belegt), sonst 1 bei Fehler.
  */
 import { getPrisma } from "@myseries/db";
 import { pino } from "pino";
 import { redactPaths } from "../app.js";
 import { loadEnvOrExit } from "../env.js";
+import { alertEmailConfigFromEnv } from "./email.js";
 import { createAlertsLock, runAlerts } from "./run.js";
 
 const env = loadEnvOrExit();
@@ -23,6 +24,7 @@ try {
     lock: createAlertsLock(prisma),
     logger,
     timeZone: env.ALERTS_TIMEZONE,
+    email: alertEmailConfigFromEnv(env),
     signal: controller.signal,
   });
   console.log(JSON.stringify(result, null, 2));

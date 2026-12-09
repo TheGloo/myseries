@@ -118,6 +118,30 @@ describe("loadEnv", () => {
     );
   });
 
+  it("verlangt ALERTS_UNSUBSCRIBE_SECRET in production, ohne den Wert preiszugeben", () => {
+    const production = { DATABASE_URL, TMDB_API_KEY, NODE_ENV: "production" };
+    expect(() => loadEnv(production)).toThrowError(/ALERTS_UNSUBSCRIBE_SECRET: fehlt/);
+    expect(() => loadEnv({ ...production, ALERTS_UNSUBSCRIBE_SECRET: " " })).toThrowError(
+      /ALERTS_UNSUBSCRIBE_SECRET: fehlt/,
+    );
+
+    const tooShort = "zu-kurz-und-geheim";
+    let message = "";
+    try {
+      loadEnv({ ...production, ALERTS_UNSUBSCRIBE_SECRET: tooShort });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/ALERTS_UNSUBSCRIBE_SECRET: ungültiger Wert/);
+    expect(message).not.toContain(tooShort);
+
+    const secret = "a".repeat(32);
+    expect(
+      loadEnv({ ...production, ALERTS_UNSUBSCRIBE_SECRET: secret }).ALERTS_UNSUBSCRIBE_SECRET,
+    ).toBe(secret);
+    expect(loadEnv({ DATABASE_URL, TMDB_API_KEY }).ALERTS_UNSUBSCRIBE_SECRET).toBeUndefined();
+  });
+
   it("meldet fehlende Pflichtvariablen mit Namen", () => {
     expect(() => loadEnv({})).toThrowError(EnvValidationError);
     expect(() => loadEnv({})).toThrowError(/DATABASE_URL: fehlt/);

@@ -2,6 +2,7 @@ import type { PrismaClient } from "@myseries/db";
 import type { FastifyPluginAsync, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
 import { z } from "zod";
 import { ApiError, rateLimitedError } from "../http/errors.js";
+import { escapeHtml } from "../mail/html.js";
 import type { MailMessage } from "../mail/mailer.js";
 import { hashPassword } from "./password.js";
 import { generateToken, hashToken } from "./session.js";
@@ -43,14 +44,6 @@ function emailKey(request: FastifyRequest): string | undefined {
 
 export function resetLink(webUrl: string, token: string): string {
   return `${webUrl.replace(/\/+$/, "")}/passwort-neu?token=${encodeURIComponent(token)}`;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
 }
 
 function resetMail(to: string, link: string): MailMessage {

@@ -1,3 +1,4 @@
+import { resolveUnsubscribeSecret } from "./alerts/unsubscribe.js";
 import { buildApp, redactPaths } from "./app.js";
 import { loadEnvOrExit } from "./env.js";
 import { createMailerFromEnv } from "./mail/mailer.js";
@@ -11,6 +12,7 @@ const app = buildApp({
     webUrl: env.WEB_URL,
     cookieSecure: env.COOKIE_SECURE,
     trustProxy: env.TRUST_PROXY,
+    unsubscribeSecret: resolveUnsubscribeSecret(env.ALERTS_UNSUBSCRIBE_SECRET),
   },
   tmdb: createTmdbClientFromEnv(env),
   titleCacheTtlHours: env.TITLE_CACHE_TTL_HOURS,
