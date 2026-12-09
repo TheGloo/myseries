@@ -34,7 +34,7 @@ describe("WatchlistButton", () => {
 
   it("zeigt nicht eingeloggt nur einen Link zum Login", () => {
     const fetchMock = api(() => ({ status: 500 }));
-    render(<WatchlistButton titleId="movie-603" loggedIn={false} />);
+    render(<WatchlistButton titlePublicId="movie-603" loggedIn={false} />);
 
     expect(screen.getByRole("link", { name: "Melde dich an" })).toHaveAttribute(
       "href",
@@ -57,7 +57,7 @@ describe("WatchlistButton", () => {
         },
       ],
     );
-    render(<WatchlistButton titleId="movie-603" loggedIn />);
+    render(<WatchlistButton titlePublicId="movie-603" loggedIn />);
 
     const memberships = await screen.findByRole("list", { name: "Bereits in deinen Listen" });
     expect(memberships).toHaveTextContent("In Wochenende (Läuft)");
@@ -74,7 +74,7 @@ describe("WatchlistButton", () => {
       status: 201,
       body: { item: itemFixture("i1", "WATCHED", { name: "The Matrix" }) },
     }));
-    render(<WatchlistButton titleId="movie-603" loggedIn />);
+    render(<WatchlistButton titlePublicId="movie-603" loggedIn />);
 
     expect(
       await screen.findByText("Dieser Titel ist noch in keiner deiner Listen."),
@@ -101,7 +101,7 @@ describe("WatchlistButton", () => {
       status: 409,
       body: { error: { code: "ALREADY_IN_WATCHLIST", message: "x" } },
     }));
-    render(<WatchlistButton titleId="movie-603" loggedIn />);
+    render(<WatchlistButton titlePublicId="movie-603" loggedIn />);
 
     fireEvent.change(await screen.findByLabelText("Liste"), { target: { value: "wl-2" } });
     fireEvent.click(screen.getByRole("button", { name: "Zur Watchlist" }));
@@ -113,14 +113,14 @@ describe("WatchlistButton", () => {
 
   it("zeigt bei abgelaufener Session den Login-Link", async () => {
     mockWatchlistApi(() => ({ status: 401, body: { error: { code: "UNAUTHENTICATED" } } }));
-    render(<WatchlistButton titleId="movie-603" loggedIn />);
+    render(<WatchlistButton titlePublicId="movie-603" loggedIn />);
 
     expect(await screen.findByRole("link", { name: "Melde dich an" })).toBeInTheDocument();
   });
 
   it("zeigt einen Fehler, wenn die Listen nicht geladen werden können", async () => {
     mockWatchlistApi(() => ({ status: 500, body: { error: { code: "INTERNAL_ERROR" } } }));
-    render(<WatchlistButton titleId="movie-603" loggedIn />);
+    render(<WatchlistButton titlePublicId="movie-603" loggedIn />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Deine Watchlists konnten nicht geladen werden.",

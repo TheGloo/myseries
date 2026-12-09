@@ -68,6 +68,7 @@ describe.skipIf(!dbReady)("GET /titles/:id (mit Test-DB)", () => {
     });
     expect(body).toEqual({
       id: stored.id,
+      publicId: `movie-${MOVIE_ID}`,
       type: "movie",
       tmdbId: MOVIE_ID,
       name: "Matrix",
@@ -94,6 +95,7 @@ describe.skipIf(!dbReady)("GET /titles/:id (mit Test-DB)", () => {
     expect(response.statusCode).toBe(200);
     const body = response.json();
     expect(body).toMatchObject({
+      publicId: `tv-${TV_ID}`,
       type: "tv",
       tmdbId: TV_ID,
       name: "Game of Thrones",
@@ -102,6 +104,8 @@ describe.skipIf(!dbReady)("GET /titles/:id (mit Test-DB)", () => {
       genres: ["Drama"],
     });
     expect(typeof body.id).toBe("string");
+    // Interne ID (cuid) und öffentliche ID sind verschieden.
+    expect(body.id).not.toBe(body.publicId);
     expect(body.seasons.map((s: { seasonNumber: number }) => s.seasonNumber)).toEqual([0, 1, 2]);
     expect(body.seasons[1].episodes.map((e: { episodeNumber: number }) => e.episodeNumber)).toEqual(
       [1, 2, 3],

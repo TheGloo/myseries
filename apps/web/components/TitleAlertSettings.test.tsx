@@ -99,7 +99,7 @@ describe("TitleAlertSettings", () => {
   it("ist ohne Login nicht sichtbar und lädt nichts", () => {
     const fetchMock = api();
     const { container } = render(
-      <TitleAlertSettings titleId="tv-1399" titleType="tv" loggedIn={false} />,
+      <TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn={false} />,
     );
 
     expect(container).toBeEmptyDOMElement();
@@ -112,7 +112,7 @@ describe("TitleAlertSettings", () => {
       overrides: { ...defaults, newEpisode: true },
       isCustomized: true,
     });
-    render(<TitleAlertSettings titleId="tv-1399" titleType="tv" loggedIn />);
+    render(<TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn />);
 
     expect(await screen.findByRole("checkbox", { name: "Alerts für diesen Titel" })).toBeChecked();
     expect(screen.getByLabelText("Neue Staffel")).toHaveValue("default");
@@ -144,7 +144,7 @@ describe("TitleAlertSettings", () => {
     const fetchMock = api({
       onWrite: () => ({ body: settingsResponse("tv-1399", saved, true) }),
     });
-    render(<TitleAlertSettings titleId="tv-1399" titleType="tv" loggedIn />);
+    render(<TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn />);
 
     fireEvent.change(await screen.findByLabelText("Neue Staffel"), { target: { value: "off" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Eigene Erinnerung für diesen Titel" }));
@@ -173,7 +173,7 @@ describe("TitleAlertSettings", () => {
         body: settingsResponse("tv-1399", { ...defaults, enabled: false }, true),
       }),
     });
-    render(<TitleAlertSettings titleId="tv-1399" titleType="tv" loggedIn />);
+    render(<TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn />);
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "Alerts für diesen Titel" }));
     expect(screen.queryByLabelText("Neue Staffel")).not.toBeInTheDocument();
@@ -199,7 +199,7 @@ describe("TitleAlertSettings", () => {
       isCustomized: true,
       onWrite: () => ({ status: 204 }),
     });
-    render(<TitleAlertSettings titleId="tv-1399" titleType="tv" loggedIn />);
+    render(<TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn />);
 
     expect(await screen.findByLabelText("Neue Staffel")).toHaveValue("off");
     expect(screen.getByLabelText("Erinnerung")).toHaveValue("same-day");
@@ -231,7 +231,7 @@ describe("TitleAlertSettings", () => {
         body: settingsResponse("movie-603", { ...defaults, releaseDate: false }, true),
       }),
     });
-    render(<TitleAlertSettings titleId="movie-603" titleType="movie" loggedIn />);
+    render(<TitleAlertSettings titlePublicId="movie-603" titleType="movie" loggedIn />);
 
     const releaseDate = await screen.findByLabelText("Erscheinungstermin");
     expect(screen.queryByLabelText("Neue Staffel")).not.toBeInTheDocument();
@@ -248,7 +248,7 @@ describe("TitleAlertSettings", () => {
 
   it("weist darauf hin, wenn der Titel in keiner Watchlist ist", async () => {
     api({ memberships: [] });
-    render(<TitleAlertSettings titleId="tv-1399" titleType="tv" loggedIn />);
+    render(<TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn />);
 
     expect(
       await screen.findByText(
@@ -259,7 +259,7 @@ describe("TitleAlertSettings", () => {
 
   it("zeigt Validierungsfehler beim Reminder-Override und sendet nichts", async () => {
     const fetchMock = api();
-    render(<TitleAlertSettings titleId="tv-1399" titleType="tv" loggedIn />);
+    render(<TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn />);
 
     fireEvent.click(
       await screen.findByRole("checkbox", { name: "Eigene Erinnerung für diesen Titel" }),
@@ -282,7 +282,7 @@ describe("TitleAlertSettings", () => {
           ? { status: 400, body: { error: { code: "VALIDATION_ERROR" } } }
           : { status: 503, body: { error: { code: "UNAVAILABLE" } } },
     });
-    render(<TitleAlertSettings titleId="tv-1399" titleType="tv" loggedIn />);
+    render(<TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Speichern" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Die Eingaben sind ungültig.");
@@ -296,7 +296,7 @@ describe("TitleAlertSettings", () => {
 
   it("zeigt einen Fehlerzustand, wenn das Laden fehlschlägt", async () => {
     mockWatchlistApi(() => ({ status: 500, body: { error: { code: "INTERNAL" } } }));
-    render(<TitleAlertSettings titleId="tv-1399" titleType="tv" loggedIn />);
+    render(<TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Die Benachrichtigungen konnten nicht geladen werden.",
@@ -306,7 +306,9 @@ describe("TitleAlertSettings", () => {
 
   it("blendet den Bereich bei abgelaufener Session aus", async () => {
     mockWatchlistApi(() => ({ status: 401, body: { error: { code: "UNAUTHENTICATED" } } }));
-    const { container } = render(<TitleAlertSettings titleId="tv-1399" titleType="tv" loggedIn />);
+    const { container } = render(
+      <TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn />,
+    );
 
     expect(screen.getByRole("status")).toHaveTextContent("Benachrichtigungen werden geladen");
     await vi.waitFor(() => expect(container).toBeEmptyDOMElement());

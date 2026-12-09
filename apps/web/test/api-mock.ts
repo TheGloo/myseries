@@ -45,8 +45,13 @@ export const searchPageFixture: SearchPage = {
   ],
 };
 
+/**
+ * Titel-Fixtures: interne ID (`id`, cuid-artig) und öffentliche ID (`publicId`) sind absichtlich
+ * verschieden, damit eine Verwechslung in Tests auffällt (API-Routen erwarten die öffentliche ID).
+ */
 export const movieFixture: Title = {
-  id: "movie-603",
+  id: "clx0internal603",
+  publicId: "movie-603",
   type: "movie",
   tmdbId: 603,
   name: "The Matrix",
@@ -62,7 +67,8 @@ export const movieFixture: Title = {
 };
 
 export const seriesFixture: Title = {
-  id: "tv-1399",
+  id: "clx0internal1399",
+  publicId: "tv-1399",
   type: "tv",
   tmdbId: 1399,
   name: "Game of Thrones",
