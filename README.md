@@ -112,7 +112,7 @@ pnpm --filter @myseries/api start:worker # Worker aus dist/
 Beim Start werden die Umgebungsvariablen mit zod validiert (die `.env` im Repo-Root wird geladen,
 bereits gesetzte Variablen haben Vorrang). Pflicht sind `DATABASE_URL` und `TMDB_API_KEY` (letzterer
 nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV`, `TMDB_LANGUAGE`
-(Default `de-DE`) und `TITLE_CACHE_TTL_HOURS` (Default `24`). Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
+(Default `de-DE`), `TMDB_REGION` (Region für Kino-/Digitaltermine, Default `CH`, Fallback DE, US) und `TITLE_CACHE_TTL_HOURS` (Default `24`). Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
 die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei `SIGTERM`/`SIGINT`.
 
 ### TMDB-Client (`apps/api/src/tmdb`)
