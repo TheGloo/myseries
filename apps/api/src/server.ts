@@ -6,6 +6,11 @@ const env = loadEnvOrExit();
 
 const app = buildApp({
   logger: { level: env.LOG_LEVEL, redact: redactPaths },
+  config: {
+    webUrl: env.WEB_URL,
+    cookieSecure: env.COOKIE_SECURE,
+    trustProxy: env.TRUST_PROXY,
+  },
   tmdb: createTmdbClientFromEnv(env),
   titleCacheTtlHours: env.TITLE_CACHE_TTL_HOURS,
 });

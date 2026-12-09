@@ -139,7 +139,9 @@ describe("GET /titles/search", () => {
     const response = await app.inject({ method: "GET", url: "/titles/search?q=matrix" });
 
     expect(response.statusCode).toBe(502);
-    expect(response.json()).toMatchObject({ statusCode: 502, error: "Bad Gateway" });
+    expect(response.json()).toEqual({
+      error: { code: "TMDB_UNAVAILABLE", message: "TMDB ist nicht erreichbar" },
+    });
   });
 });
 
@@ -170,6 +172,7 @@ describe("GET /titles/:id (Validierung)", () => {
     const response = await app.inject({ method: "GET", url: `/titles/${id}` });
 
     expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: { code: expect.any(String) as unknown } });
     expect(tmdb.getMovie).not.toHaveBeenCalled();
     expect(tmdb.getTv).not.toHaveBeenCalled();
   });

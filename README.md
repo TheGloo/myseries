@@ -56,7 +56,8 @@ Für neue Schemaänderungen: `pnpm --filter @myseries/db exec prisma migrate dev
 pnpm --filter @myseries/db exec prisma db seed
 ```
 
-Legt den Testuser `test@myseries.local` (Anzeigename «Testuser») an. Der Seed ist idempotent.
+Legt den Testuser `test@myseries.local` (Benutzername `testuser`, Anzeigename «Testuser», Passwort
+`testpasswort`, nur lokal) an. Der Seed ist idempotent.
 
 ## Entwicklung starten
 
@@ -86,8 +87,17 @@ mitgestartet (`pnpm --filter @myseries/api dev:worker`).
 | `pnpm format`    | formatiert das Repo mit Prettier                        |
 
 Einzelne Pakete lassen sich mit `--filter` prüfen, z. B. `pnpm --filter @myseries/web test`.
-CI (`.github/workflows/ci.yml`) führt `pnpm install --frozen-lockfile`, `pnpm lint`,
-`pnpm typecheck` und `pnpm test` aus.
+CI (`.github/workflows/ci.yml`) startet einen Postgres-Service und führt `pnpm install --frozen-lockfile`,
+`pnpm lint`, `pnpm typecheck`, `pnpm --filter @myseries/db migrate:deploy` und `pnpm test` aus.
+
+Die API-Integrationstests (`auth.test.ts`, `catalog.db.test.ts`) brauchen eine laufende Datenbank mit
+angewendeten Migrationen (`docker compose up -d`, dann `pnpm --filter @myseries/db migrate:deploy`).
+In CI (Variable `CI` gesetzt) ist die DB Pflicht, ohne sie schlägt der Testlauf fehl. Lokal werden die
+DB-Tests übersprungen, wenn keine migrierte DB unter `DATABASE_URL` erreichbar ist (Helfer
+`requireDatabaseInCi()`). **Achtung:** Die Tests
+leeren alle Tabellen der Datenbank aus `DATABASE_URL` (Helfer `resetDatabase()` in
+`apps/api/src/test/db.ts`, nur unter `NODE_ENV=test`). Wer lokale Daten behalten will, setzt beim
+Testlauf eine eigene `DATABASE_URL`.
 
 ## Verwendung von `@myseries/db`
 
@@ -111,9 +121,42 @@ pnpm --filter @myseries/api start:worker # Worker aus dist/
 
 Beim Start werden die Umgebungsvariablen mit zod validiert (die `.env` im Repo-Root wird geladen,
 bereits gesetzte Variablen haben Vorrang). Pflicht sind `DATABASE_URL` und `TMDB_API_KEY` (letzterer
-nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV`, `TMDB_LANGUAGE`
-(Default `de-DE`), `TMDB_REGION` (Region für Kino-/Digitaltermine, Default `CH`, Fallback DE, US) und `TITLE_CACHE_TTL_HOURS` (Default `24`). Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
-die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei `SIGTERM`/`SIGINT`.
+nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV`, `WEB_URL`,
+`COOKIE_SECURE`, `TRUST_PROXY`, `TMDB_LANGUAGE` (Default `de-DE`), `TMDB_REGION` (Region für
+Kino-/Digitaltermine, Default `CH`, Fallback DE, US) und `TITLE_CACHE_TTL_HOURS` (Default `24`),
+siehe `.env.example`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
+ab, die nur die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei
+`SIGTERM`/`SIGINT`.
+
+### Authentifizierung
+
+Session-basiert: Das Cookie `myseries_session` (HttpOnly, SameSite=Lax, `Secure` ausser bei
+`COOKIE_SECURE=false`, 30 Tage) enthält ein zufälliges 32-Byte-Token; in der DB steht nur dessen
+SHA-256-Hash. Passwörter werden mit Argon2id gehasht.
+
+| Endpunkt              | Beschreibung                                                                    |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `POST /auth/register` | `{ email, username, password, displayName? }` → `201 { user }` + Cookie         |
+| `POST /auth/login`    | `{ email, password }` → `200 { user }` + Cookie, sonst `401` (ohne Enumeration) |
+| `POST /auth/logout`   | löscht Session und Cookie → `204`                                               |
+| `GET /auth/me`        | `200 { user }` oder `401`                                                       |
+
+Profil (`apps/api/src/routes/me.ts`, alle mit Session, sonst `401`):
+
+| Endpunkt            | Beschreibung                                                                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PATCH /me/profile` | `{ displayName?, username?, avatarUrl? \| null }` → `200 { user }` wie `GET /auth/me`; `displayName` 1–50 Zeichen, `username` 3–30 `[a-z0-9_]` (`409 USERNAME_TAKEN`), `avatarUrl` nur `https:`, ≤ 2048 |
+| `POST /me/password` | `{ currentPassword, newPassword }` (≥ 10 Zeichen) → `204`; falsches aktuelles Passwort `401`; alle anderen Sessions des Users werden beendet, die aktuelle bleibt                                       |
+
+- **Geschützte Routen:** `app.get("/x", { preHandler: app.requireAuth }, handler)`; im Handler liefert
+  `getAuthUser(request)` (aus `src/auth/plugin.ts`) den angemeldeten User.
+- **CSRF:** POST/PUT/PATCH/DELETE brauchen `Origin` = Origin von `WEB_URL` (sonst `403`) und
+  `Content-Type: application/json` (sonst `415`), auch bei leerem Body.
+- **Rate-Limits:** Login 10/15 min pro IP und 5/15 min pro E-Mail, Registrierung 5/h pro IP (`429`).
+  Hinter einem Reverse Proxy `TRUST_PROXY` setzen, sonst zählt die IP des Proxys.
+- **Fehlerformat:** `{ "error": { "code": "…", "message": "…", "details"?: … } }`, z. B.
+  `VALIDATION_ERROR` (400, `details` mit `path`/`message`), `INVALID_CREDENTIALS`, `UNAUTHENTICATED`,
+  `INVALID_ORIGIN`, `EMAIL_TAKEN`, `USERNAME_TAKEN`, `RATE_LIMITED`.
 
 ### TMDB-Client (`apps/api/src/tmdb`)
 
@@ -148,8 +191,8 @@ Format `movie-<tmdbId>` bzw. `tv-<tmdbId>`.
   einer Transaktion aktualisiert (entfallene Staffeln/Episoden werden gelöscht). Ist TMDB dann nicht
   erreichbar, wird der veraltete Eintrag geliefert. Die Antwort enthält die interne `id`, die Felder
   des Titles und bei Serien `seasons` mit `episodes` (aufsteigend sortiert).
-- Fehler: ungültige Parameter `400`, Titel bei TMDB unbekannt `404`, TMDB nicht erreichbar ohne
-  Cache-Eintrag `502`.
+- Fehler (einheitliches Fehlerformat): ungültige Parameter `400`, Titel bei TMDB unbekannt `404`
+  (`NOT_FOUND`), TMDB nicht erreichbar ohne Cache-Eintrag `502` (`TMDB_UNAVAILABLE`).
 
 Die DB-Tests (`catalog.db.test.ts`) brauchen eine migrierte DB unter `DATABASE_URL`. In CI sind sie
 Pflicht, lokal werden sie übersprungen, wenn keine DB erreichbar ist. Sie verwenden nur TMDB-IDs ab

@@ -1,17 +1,41 @@
-import { getPrisma, type PrismaClient } from "@myseries/db";
+import cookie from "@fastify/cookie";
+import rateLimit from "@fastify/rate-limit";
+import { type PrismaClient, getPrisma } from "@myseries/db";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import { authPlugin } from "./auth/plugin.js";
+import { authRoutes } from "./auth/routes.js";
+import { meRoutes } from "./routes/me.js";
 import { CatalogService, registerCatalogRoutes } from "./catalog/index.js";
+import type { TrustProxy } from "./env.js";
+import { createCsrfProtection, installJsonParser } from "./http/csrf.js";
+import { errorHandler, notFoundHandler } from "./http/errors.js";
 import type { TmdbClient } from "./tmdb/index.js";
+
+export interface AppConfig {
+  /** Origin des Frontends (CSRF-Prüfung). */
+  webUrl: string;
+  /** Secure-Flag am Session-Cookie. */
+  cookieSecure: boolean;
+  /** Fastify `trustProxy` (beeinflusst request.ip und damit die Rate-Limits). */
+  trustProxy: TrustProxy;
+}
+
+export const defaultAppConfig: AppConfig = {
+  webUrl: "http://localhost:3000",
+  cookieSecure: true,
+  trustProxy: false,
+};
 
 export interface BuildAppOptions {
   /** Logger-Konfiguration; ohne Angabe ist das Logging deaktiviert (z. B. in Tests). */
   logger?: FastifyServerOptions["logger"];
+  config?: Partial<AppConfig>;
   /**
    * TMDB-Client für die Katalog-Routen (/titles). Ohne Angabe werden die
    * Katalog-Routen nicht registriert (z. B. in Tests, die sie nicht brauchen).
    */
   tmdb?: TmdbClient;
-  /** Prisma-Client für den Katalog-Cache; Default ist der gemeinsame Client aus @myseries/db. */
+  /** Prisma-Client (Auth und Katalog-Cache); Default ist der gemeinsame Client aus @myseries/db. */
   prisma?: PrismaClient;
   /** Gültigkeit des Katalog-Caches in Stunden (TITLE_CACHE_TTL_HOURS, Default 24). */
   titleCacheTtlHours?: number;
@@ -24,17 +48,47 @@ export const redactPaths = [
   'res.headers["set-cookie"]',
 ];
 
+/**
+ * Fastify akzeptiert zur Laufzeit auch eine Hop-Anzahl, die Typen aber nicht. Die Funktion
+ * entspricht exakt der Fastify-Semantik für Zahlen (den ersten n Hops vertrauen).
+ */
+function toFastifyTrustProxy(
+  value: TrustProxy,
+): boolean | string[] | ((address: string, hop: number) => boolean) {
+  if (typeof value === "number") {
+    return (_address, hop) => hop < value;
+  }
+  return value;
+}
+
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
+  const config: AppConfig = { ...defaultAppConfig, ...options.config };
+  const prisma = options.prisma ?? getPrisma();
+
   const app = Fastify({
     logger: options.logger ?? false,
+    trustProxy: toFastifyTrustProxy(config.trustProxy),
   });
 
+  installJsonParser(app);
+  app.setErrorHandler(errorHandler);
+  app.setNotFoundHandler(notFoundHandler);
+
+  app.addHook("onRequest", createCsrfProtection(config.webUrl));
+
+  void app.register(cookie);
+  void app.register(rateLimit, { global: false });
+  void app.register(authPlugin, { prisma });
+
   app.get("/health", async () => ({ status: "ok" as const }));
+
+  void app.register(authRoutes, { prefix: "/auth", prisma, cookieSecure: config.cookieSecure });
+  void app.register(meRoutes, { prefix: "/me", prisma });
 
   if (options.tmdb) {
     const catalog = new CatalogService({
       tmdb: options.tmdb,
-      prisma: options.prisma ?? getPrisma(),
+      prisma,
       cacheTtlHours: options.titleCacheTtlHours,
       onStale: ({ id, error }) =>
         app.log.warn(

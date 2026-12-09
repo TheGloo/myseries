@@ -2,6 +2,7 @@ import { getPrisma, TitleType } from "@myseries/db";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
+import { requireDatabaseInCi } from "../test/db.js";
 import { TmdbNotFoundError, TmdbUnavailableError } from "../tmdb/index.js";
 import { createTmdbMock, episode, movie, season, tvShow } from "./fixtures.test-utils.js";
 
@@ -12,22 +13,7 @@ import { createTmdbMock, episode, movie, season, tvShow } from "./fixtures.test-
  */
 const prisma = getPrisma();
 
-async function isDatabaseReady(): Promise<boolean> {
-  if (!process.env.DATABASE_URL) {
-    return false;
-  }
-  const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 5_000).unref());
-  const probe = prisma.title
-    .count({ where: { tmdbId: -1 } })
-    .then(() => true)
-    .catch(() => false);
-  return Promise.race([probe, timeout]);
-}
-
-const dbReady = await isDatabaseReady();
-if (!dbReady && process.env.CI) {
-  throw new Error("Test-DB nicht erreichbar oder nicht migriert (DATABASE_URL prüfen)");
-}
+const dbReady = await requireDatabaseInCi(prisma);
 
 const MOVIE_ID = 990000001;
 const TV_ID = 990000002;
@@ -214,7 +200,7 @@ describe.skipIf(!dbReady)("GET /titles/:id (mit Test-DB)", () => {
     const response = await app.inject({ method: "GET", url: `/titles/movie-${MISSING_ID}` });
 
     expect(response.statusCode).toBe(404);
-    expect(response.json()).toMatchObject({ statusCode: 404, error: "Not Found" });
+    expect(response.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
     expect(await prisma.title.count({ where: { tmdbId: MISSING_ID } })).toBe(0);
   });
 
@@ -224,7 +210,7 @@ describe.skipIf(!dbReady)("GET /titles/:id (mit Test-DB)", () => {
     const response = await app.inject({ method: "GET", url: `/titles/tv-${MISSING_ID}` });
 
     expect(response.statusCode).toBe(502);
-    expect(response.json()).toMatchObject({ statusCode: 502, error: "Bad Gateway" });
+    expect(response.json()).toMatchObject({ error: { code: "TMDB_UNAVAILABLE" } });
     expect(await prisma.title.count({ where: { tmdbId: MISSING_ID } })).toBe(0);
   });
 
