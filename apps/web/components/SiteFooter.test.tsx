@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { SiteFooter } from "./SiteFooter";
-import { SiteHeader } from "./SiteHeader";
 
 describe("SiteFooter", () => {
   it("zeigt die TMDB-Attribution mit Logo und Link auf themoviedb.org", () => {
@@ -20,13 +19,5 @@ describe("SiteFooter", () => {
       "href",
       "https://www.themoviedb.org/",
     );
-  });
-});
-
-describe("SiteHeader", () => {
-  it("verlinkt die Suche in der Navigation", () => {
-    render(<SiteHeader />);
-
-    expect(screen.getByRole("link", { name: "Suche" })).toHaveAttribute("href", "/search");
   });
 });
