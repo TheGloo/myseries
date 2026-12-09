@@ -16,7 +16,8 @@ function rule(css: string, selector: string): string {
 }
 
 function token(name: string): string | undefined {
-  return new RegExp(`${name}:\\s*([^;]+);`).exec(globals)?.[1]?.trim();
+  // Nur echte Deklarationen (Zeilenanfang), nicht die Erwähnungen in Kommentaren.
+  return new RegExp(`^\\s*${name}:\\s*([^;]+);`, "m").exec(globals)?.[1]?.trim();
 }
 
 describe("Fluides Grundlayout", () => {
@@ -42,6 +43,11 @@ describe("Fluides Grundlayout", () => {
     expect(body).toMatch(/max-width:\s*var\(--content-max-width\);/);
     expect(body).toMatch(/margin:\s*0 auto;/);
     expect(body).toMatch(/padding:\s*var\(--space-\d\) var\(--page-gutter\);/);
+  });
+
+  it("definiert die Breakpoint-Tokens für grosse Bildschirme (Poster-Raster 7 und 8 Spalten)", () => {
+    expect(token("--bp-2xl")).toBe("1600px");
+    expect(token("--bp-3xl")).toBe("1920px");
   });
 
   it("verwendet in Kopf- und Fusszeile keine Hex-Werte", () => {
