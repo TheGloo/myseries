@@ -13,6 +13,7 @@ import { errorHandler, notFoundHandler } from "./http/errors.js";
 import { ConsoleMailer, type Mailer } from "./mail/mailer.js";
 import { progressRoutes } from "./progress/index.js";
 import type { TmdbClient } from "./tmdb/index.js";
+import { usersRoutes } from "./users/index.js";
 import { watchlistRoutes } from "./watchlists/index.js";
 
 export interface AppConfig {
@@ -98,6 +99,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   });
   void app.register(meRoutes, { prefix: "/me", prisma });
   void app.register(friendsRoutes, { prisma });
+  void app.register(usersRoutes, { prisma });
 
   const catalog = options.tmdb
     ? new CatalogService({
