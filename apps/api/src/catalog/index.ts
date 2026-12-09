@@ -11,5 +11,6 @@ export {
   type CatalogSearchPage,
   type CatalogSeason,
   type CatalogServiceOptions,
+  type CatalogSyncResult,
   type CatalogTitle,
 } from "./service.js";

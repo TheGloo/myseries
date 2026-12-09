@@ -1,0 +1,62 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { mockFetchResponse, routerMock, userFixture } from "@/test/auth-mock";
+
+import { SiteHeader } from "./SiteHeader";
+
+const getCurrentUser = vi.fn();
+
+vi.mock("next/navigation", () => ({ useRouter: () => routerMock }));
+vi.mock("@/lib/session", () => ({ getCurrentUser: () => getCurrentUser() }));
+
+describe("SiteHeader", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("zeigt ohne Login die Links Anmelden und Registrieren", async () => {
+    getCurrentUser.mockResolvedValue(null);
+    render(await SiteHeader());
+
+    expect(screen.getByRole("link", { name: "Suche" })).toHaveAttribute("href", "/search");
+    expect(screen.getByRole("link", { name: "Anmelden" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Registrieren" })).toHaveAttribute(
+      "href",
+      "/registrieren",
+    );
+    expect(screen.queryByRole("button", { name: "Abmelden" })).not.toBeInTheDocument();
+  });
+
+  it("zeigt eingeloggt den Anzeigenamen und meldet per Button ab", async () => {
+    getCurrentUser.mockResolvedValue(userFixture);
+    const fetchMock = mockFetchResponse(204);
+    render(await SiteHeader());
+
+    expect(screen.getByRole("link", { name: "Anna Muster" })).toHaveAttribute("href", "/profil");
+    expect(screen.queryByRole("link", { name: "Anmelden" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Abmelden" }));
+
+    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith("/login"));
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/auth/logout");
+    expect(init.method).toBe("POST");
+    expect(new Headers(init.headers).get("content-type")).toBe("application/json");
+  });
+
+  it("zeigt einen Fehler, wenn das Abmelden scheitert", async () => {
+    getCurrentUser.mockResolvedValue(userFixture);
+    mockFetchResponse(500, { error: { code: "INTERNAL_ERROR", message: "x" } });
+    render(await SiteHeader());
+
+    fireEvent.click(screen.getByRole("button", { name: "Abmelden" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Abmelden fehlgeschlagen");
+    expect(routerMock.replace).not.toHaveBeenCalled();
+  });
+});

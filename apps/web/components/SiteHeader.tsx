@@ -1,6 +1,11 @@
 import Link from "next/link";
 
-export function SiteHeader() {
+import { LogoutButton } from "@/components/LogoutButton";
+import { getCurrentUser } from "@/lib/session";
+
+export async function SiteHeader() {
+  const user = await getCurrentUser();
+
   return (
     <header className="site-header">
       <nav aria-label="Hauptnavigation">
@@ -8,6 +13,19 @@ export function SiteHeader() {
           MySeries
         </Link>
         <Link href="/search">Suche</Link>
+        <div className="site-account">
+          {user ? (
+            <>
+              <Link href="/profil">{user.displayName}</Link>
+              <LogoutButton />
+            </>
+          ) : (
+            <>
+              <Link href="/login">Anmelden</Link>
+              <Link href="/registrieren">Registrieren</Link>
+            </>
+          )}
+        </div>
       </nav>
     </header>
   );

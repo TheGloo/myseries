@@ -1,4 +1,4 @@
-import { TitleType, type Prisma, type PrismaClient } from "@myseries/db";
+import { TitleType, type ContentEventType, type Prisma, type PrismaClient } from "@myseries/db";
 import {
   TmdbError,
   TmdbNotFoundError,
@@ -99,6 +99,22 @@ const TITLE_INCLUDE = {
 } satisfies Prisma.TitleInclude;
 
 type TitleWithSeasons = Prisma.TitleGetPayload<{ include: typeof TITLE_INCLUDE }>;
+
+/** Ergebnis eines expliziten Syncs (Tracker). */
+export interface CatalogSyncResult {
+  /** Öffentliche ID des Titels. */
+  id: PublicTitleId;
+  /** `true`, wenn der Titel neu angelegt wurde. */
+  created: boolean;
+  /** Neu gespeicherte ContentEvents je Typ (Duplikate nicht mitgezählt). */
+  events: Partial<Record<ContentEventType, number>>;
+}
+
+interface SaveResult {
+  title: TitleWithSeasons;
+  created: boolean;
+  events: Partial<Record<ContentEventType, number>>;
+}
 
 /** Daten für Title, unabhängig vom Medientyp. */
 interface TitleData {
@@ -210,7 +226,44 @@ export class CatalogService {
     }
 
     const saved = await this.save(type, parsed.tmdbId, fresh.title, fresh.seasons);
-    return toCatalogTitle(saved);
+    return toCatalogTitle(saved.title);
+  }
+
+  /**
+   * Gleicht einen Titel unabhängig vom Cache mit TMDB ab (Tracker) und setzt
+   * dabei fetchedAt/lastCheckedAt. Fehler werden nicht abgefangen: TMDB-Fehler
+   * (z. B. TmdbNotFoundError, TmdbUnavailableError nach allen Versuchen) gehen
+   * an den Aufrufer.
+   */
+  async syncTitle(id: string): Promise<CatalogSyncResult> {
+    const parsed = parseTitleId(id);
+    if (!parsed) {
+      throw new TitleNotFoundError(`Ungültige Titel-ID: ${id}`);
+    }
+    const type = toTitleType(parsed.type);
+    let fresh: { title: TitleData; seasons: SeasonData[] };
+    if (parsed.type === "movie") {
+      fresh = fromMovie(await this.tmdb.getMovie(parsed.tmdbId));
+    } else {
+      const known = await this.prisma.season.findMany({
+        where: { title: { type, tmdbId: parsed.tmdbId } },
+        select: { seasonNumber: true, episodeCount: true },
+      });
+      // Bekannte Staffeln mitgeben: TMDB-Staffeldetails nur, wo sich etwas geändert haben kann.
+      fresh = fromTv(
+        known.length > 0
+          ? await this.tmdb.getTv(parsed.tmdbId, {
+              knownSeasons: new Map(known.map((s) => [s.seasonNumber, s.episodeCount])),
+            })
+          : await this.tmdb.getTv(parsed.tmdbId),
+      );
+    }
+    const saved = await this.save(type, parsed.tmdbId, fresh.title, fresh.seasons);
+    return {
+      id: formatTitleId(parsed.type, parsed.tmdbId),
+      created: saved.created,
+      events: saved.events,
+    };
   }
 
   /**
@@ -224,7 +277,7 @@ export class CatalogService {
     tmdbId: number,
     data: TitleData,
     seasons: SeasonData[],
-  ): Promise<TitleWithSeasons> {
+  ): Promise<SaveResult> {
     const fetchedAt = this.now();
     return this.prisma.$transaction(
       async (tx) => {
@@ -286,23 +339,37 @@ export class CatalogService {
         }
 
         const events = detectContentEvents(previous, trackedFromData(type, data, seasons));
-        if (events.length > 0) {
-          await tx.contentEvent.createMany({
-            data: events.map((event) => ({
-              ...event,
-              titleId: title.id,
-              seasonId: event.seasonNumber === null ? null : seasonIds.get(event.seasonNumber),
-              episodeId:
-                event.seasonNumber === null || event.episodeNumber === null
-                  ? null
-                  : episodeIds.get(episodeKey(event.seasonNumber, event.episodeNumber)),
-              detectedAt: fetchedAt,
-            })),
+        const inserted: Partial<Record<ContentEventType, number>> = {};
+        // Je Typ einzeln einfügen, damit die tatsächlich neuen Events pro Typ gezählt werden.
+        for (const eventType of new Set(events.map((event) => event.type))) {
+          const { count } = await tx.contentEvent.createMany({
+            data: events
+              .filter((event) => event.type === eventType)
+              .map((event) => ({
+                ...event,
+                titleId: title.id,
+                seasonId: event.seasonNumber === null ? null : seasonIds.get(event.seasonNumber),
+                episodeId:
+                  event.seasonNumber === null || event.episodeNumber === null
+                    ? null
+                    : episodeIds.get(episodeKey(event.seasonNumber, event.episodeNumber)),
+                detectedAt: fetchedAt,
+              })),
             skipDuplicates: true,
           });
+          if (count > 0) {
+            inserted[eventType] = count;
+          }
         }
 
-        return tx.title.findUniqueOrThrow({ where: { id: title.id }, include: TITLE_INCLUDE });
+        return {
+          title: await tx.title.findUniqueOrThrow({
+            where: { id: title.id },
+            include: TITLE_INCLUDE,
+          }),
+          created: existing === null,
+          events: inserted,
+        };
       },
       // Serien mit vielen Episoden brauchen mehr als den Default von 5 s.
       { timeout: 60_000, maxWait: 10_000 },

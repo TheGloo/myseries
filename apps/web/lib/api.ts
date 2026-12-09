@@ -76,8 +76,12 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Basis-URL der API für serverseitige Aufrufe (Server Components, Proxy, Rewrite in next.config).
+ * Der Browser spricht die API nie direkt an, sondern immer über `/api/...` (Rewrite).
+ */
 export function apiBaseUrl(): string {
-  const url = process.env.NEXT_PUBLIC_API_URL?.trim() || DEFAULT_API_URL;
+  const url = process.env.API_URL?.trim() || DEFAULT_API_URL;
   return url.replace(/\/+$/, "");
 }
 
