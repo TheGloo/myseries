@@ -31,6 +31,34 @@ describe("loadEnv", () => {
     expect(env.TMDB_REGION).toBe("CH");
   });
 
+  it("setzt Defaults für Alerts und validiert ALERTS_*", () => {
+    const env = loadEnv({ DATABASE_URL, TMDB_API_KEY });
+    expect(env.ALERTS_ENABLED).toBe(true);
+    expect(env.ALERTS_INTERVAL_MINUTES).toBe(60);
+    expect(env.ALERTS_TIMEZONE).toBe("Europe/Zurich");
+
+    const custom = loadEnv({
+      DATABASE_URL,
+      TMDB_API_KEY,
+      ALERTS_ENABLED: "false",
+      ALERTS_INTERVAL_MINUTES: "15",
+      ALERTS_TIMEZONE: "America/New_York",
+    });
+    expect(custom.ALERTS_ENABLED).toBe(false);
+    expect(custom.ALERTS_INTERVAL_MINUTES).toBe(15);
+    expect(custom.ALERTS_TIMEZONE).toBe("America/New_York");
+
+    expect(() => loadEnv({ DATABASE_URL, TMDB_API_KEY, ALERTS_ENABLED: "ja" })).toThrowError(
+      /ALERTS_ENABLED: ungültiger Wert/,
+    );
+    expect(() =>
+      loadEnv({ DATABASE_URL, TMDB_API_KEY, ALERTS_INTERVAL_MINUTES: "0" }),
+    ).toThrowError(/ALERTS_INTERVAL_MINUTES: ungültiger Wert/);
+    expect(() =>
+      loadEnv({ DATABASE_URL, TMDB_API_KEY, ALERTS_TIMEZONE: "Mars/Olympus" }),
+    ).toThrowError(/ALERTS_TIMEZONE: ungültiger Wert/);
+  });
+
   it("validiert TMDB_REGION", () => {
     expect(loadEnv({ DATABASE_URL, TMDB_API_KEY, TMDB_REGION: "DE" }).TMDB_REGION).toBe("DE");
     expect(() => loadEnv({ DATABASE_URL, TMDB_API_KEY, TMDB_REGION: "ch" })).toThrowError(

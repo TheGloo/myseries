@@ -60,3 +60,40 @@ Env), `2` bei ungültigen Argumenten.
 `tracker.db.test.ts` (Advisory Lock, keine Duplikat-Events, Titelauswahl über Watchlists) braucht wie `catalog.db.test.ts` eine
 migrierte DB unter `DATABASE_URL`; lokal ohne DB übersprungen, in CI Pflicht. Verwendet nur TMDB-IDs
 ab 990000101.
+
+## Alerts-Worker (`src/alerts`)
+
+Erzeugt Benachrichtigungen (`Notification`) aus erkannten `ContentEvent`s und fällige Erinnerungen.
+
+- **Fan-out** (`fanout.ts`, `fanOutContentEvents`): verarbeitet ContentEvents mit `notifiedAt = null`
+  in Batches. Berechtigt ist ein User, wenn der Titel in einer seiner Watchlists steht, der früheste
+  Eintrag (`WatchlistItem.addedAt`) vor `detectedAt` liegt, der Titel-Alert aktiv ist und der Typ
+  effektiv aktiv ist (`NEW_SEASON` → `newSeason`, `NEW_EPISODE` → `newEpisode`,
+  `RELEASE_DATE`/`DATE_CHANGED` → `releaseDate`). Pro User und Ereignis höchstens eine
+  Notification (`dedupeKey` `event:{id}`); danach wird `notifiedAt` gesetzt.
+- **Erinnerungen** (`reminders.ts`, `createDueReminders`): künftige `Episode.airDate`,
+  `Title.theatricalReleaseDate` und `Title.digitalReleaseDate` der Watchlist-Titel. Fällig, wenn in
+  `ALERTS_TIMEZONE` gilt: heute ≥ Termin − `daysBefore` und heute ≤ Termin (effektives
+  `reminderDaysBefore`). `dedupeKey` `reminder:{ref}:{YYYY-MM-DD}:{daysBefore}`: pro Termin genau
+  eine Erinnerung, ein geänderter Termin ergibt eine neue. Die Uhr (`now`) ist injizierbar.
+- **Lauf** (`run.ts`, `runAlerts`): unter eigenem Postgres Advisory Lock (parallele Läufe werden
+  übersprungen, `alerts.skipped`), erst Fan-out, dann Erinnerungen, dann der optionale Hook
+  `afterNotifications` (Mail-Versand). Eine Logzeile `alerts.summary` pro Lauf.
+- **Scheduler** (`scheduler.ts`): im Worker sofort beim Start, danach alle
+  `ALERTS_INTERVAL_MINUTES` und zusätzlich direkt nach jedem Tracker-Lauf.
+
+| Variable                  | Default         | Bedeutung                                  |
+| ------------------------- | --------------- | ------------------------------------------ |
+| `ALERTS_ENABLED`          | `true`          | Scheduler im Worker aktiv (`true`/`false`) |
+| `ALERTS_INTERVAL_MINUTES` | `60`            | Abstand zwischen zwei Läufen (1–10080)     |
+| `ALERTS_TIMEZONE`         | `Europe/Zurich` | IANA-Zeitzone für «heute» bei Erinnerungen |
+
+Ungültige Werte werden bei der Env-Validierung abgelehnt (Start mit Fehlermeldung).
+
+```bash
+pnpm --filter api alerts:run        # manueller Lauf
+pnpm --filter api alerts:run:prod   # aus dist/ (nach build)
+```
+
+`worker.test.ts` (Datumslogik, Scheduler, Lock) läuft ohne DB; `worker.db.test.ts` (Zuordnung,
+Erinnerungen, Advisory Lock) braucht eine migrierte DB unter `DATABASE_URL`.

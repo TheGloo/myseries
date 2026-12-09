@@ -14,7 +14,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "tracker:run": "tsx src/tracker/cli.ts",
-    "tracker:run:prod": "node dist/tracker/cli.js"
+    "tracker:run:prod": "node dist/tracker/cli.js",
+    "alerts:run": "tsx src/alerts/cli.ts",
+    "alerts:run:prod": "node dist/alerts/cli.js"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

@@ -1,5 +1,7 @@
 import { getPrisma } from "@myseries/db";
 import { pino } from "pino";
+import { createAlertsLock, runAlerts } from "./alerts/run.js";
+import { startAlertsScheduler } from "./alerts/scheduler.js";
 import { redactPaths } from "./app.js";
 import { loadEnvOrExit } from "./env.js";
 import { loadTrackerConfig } from "./tracker/config.js";
@@ -17,9 +19,32 @@ for (const name of invalid) {
 
 const prisma = getPrisma();
 const tracker = createTrackerRunner({ env, config: trackerConfig, prisma, logger });
+const alertsLock = createAlertsLock(prisma, {
+  onReleaseError: (error) =>
+    logger.warn(
+      {
+        event: "alerts.lock_release_failed",
+        errorClass: error instanceof Error ? error.name : typeof error,
+      },
+      "Alerts: Advisory Lock konnte nicht sauber freigegeben werden",
+    ),
+});
+const alertsScheduler = startAlertsScheduler({
+  config: { enabled: env.ALERTS_ENABLED, intervalMinutes: env.ALERTS_INTERVAL_MINUTES },
+  run: (signal) =>
+    runAlerts({ prisma, lock: alertsLock, logger, timeZone: env.ALERTS_TIMEZONE, signal }),
+  logger,
+});
 const scheduler = startTrackerScheduler({
   config: trackerConfig,
-  run: (signal) => tracker.run({ signal }),
+  run: async (signal) => {
+    try {
+      return await tracker.run({ signal });
+    } finally {
+      // Neue ContentEvents direkt verteilen (auch nach einem teilweise fehlgeschlagenen Lauf).
+      alertsScheduler.trigger();
+    }
+  },
   logger,
 });
 
@@ -43,6 +68,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   try {
     // Laufender Tracker-Lauf beendet die aktuellen Titel und stoppt dann.
     await scheduler.stop();
+    await alertsScheduler.stop();
     await prisma.$disconnect();
   } catch (error) {
     exitCode = 1;
@@ -62,6 +88,11 @@ logger.info(
   {
     nodeEnv: env.NODE_ENV,
     tracker: { enabled: trackerConfig.enabled, intervalHours: trackerConfig.intervalHours },
+    alerts: {
+      enabled: env.ALERTS_ENABLED,
+      intervalMinutes: env.ALERTS_INTERVAL_MINUTES,
+      timeZone: env.ALERTS_TIMEZONE,
+    },
   },
   "Worker gestartet",
 );
