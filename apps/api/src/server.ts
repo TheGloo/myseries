@@ -1,5 +1,6 @@
 import { buildApp, redactPaths } from "./app.js";
 import { loadEnvOrExit } from "./env.js";
+import { createMailerFromEnv } from "./mail/mailer.js";
 import { createTmdbClientFromEnv } from "./tmdb/index.js";
 
 const env = loadEnvOrExit();
@@ -13,6 +14,7 @@ const app = buildApp({
   },
   tmdb: createTmdbClientFromEnv(env),
   titleCacheTtlHours: env.TITLE_CACHE_TTL_HOURS,
+  mailer: createMailerFromEnv(env),
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

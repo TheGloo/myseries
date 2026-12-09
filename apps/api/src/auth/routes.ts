@@ -2,6 +2,7 @@ import { type PrismaClient, Prisma } from "@myseries/db";
 import type { FastifyPluginAsync, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
 import { z } from "zod";
 import { ApiError, rateLimitedError } from "../http/errors.js";
+import { passwordResetRoutes } from "./password-reset.js";
 import { getAuthUser } from "./plugin.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { clearSessionCookie, publicUserSelect, setSessionCookie } from "./session.js";
@@ -9,6 +10,8 @@ import { clearSessionCookie, publicUserSelect, setSessionCookie } from "./sessio
 export interface AuthRoutesOptions {
   prisma: PrismaClient;
   cookieSecure: boolean;
+  /** Basis-URL des Frontends (Links in Mails). */
+  webUrl: string;
 }
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
@@ -151,5 +154,11 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
 
   app.get("/me", { preHandler: app.requireAuth }, async (request) => {
     return { user: getAuthUser(request) };
+  });
+
+  await app.register(passwordResetRoutes, {
+    prefix: "/password-reset",
+    prisma,
+    webUrl: options.webUrl,
   });
 };
