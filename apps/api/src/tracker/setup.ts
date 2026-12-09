@@ -5,7 +5,7 @@ import { createTmdbClientFromEnv } from "../tmdb/index.js";
 import type { TrackerConfig } from "./config.js";
 import { createAdvisoryLock } from "./lock.js";
 import {
-  allTitlesSource,
+  watchlistTitlesSource,
   createRedactor,
   runTracker,
   type TrackedTitleSource,
@@ -37,7 +37,7 @@ export function createTrackerRunner(options: TrackerRunnerOptions): TrackerRunne
         "Tracker: Advisory Lock konnte nicht sauber freigegeben werden",
       ),
   });
-  const defaultSource = allTitlesSource(prisma);
+  const defaultSource = watchlistTitlesSource(prisma);
 
   return {
     run: (runOptions = {}) =>

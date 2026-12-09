@@ -19,7 +19,7 @@ export type TrackedTitleSource = () => Promise<string[]>;
 export type TitleSync = (id: string) => Promise<Pick<CatalogSyncResult, "events">>;
 
 export interface RunTrackerOptions {
-  /** Titelquelle (getTrackedTitleIds). */
+  /** Titelquelle (getTrackedTitleIds), Standard: watchlistTitlesSource. */
   source: TrackedTitleSource;
   sync: TitleSync;
   /** Verhindert parallele Läufe (Postgres Advisory Lock). */
@@ -145,12 +145,15 @@ async function runLocked(options: RunTrackerOptions): Promise<TrackerRunSummary>
 }
 
 /**
- * Vorläufige Standardquelle: alle Titel in der DB, am längsten nicht geprüfte
- * zuerst. Wird ersetzt, sobald Watchlists existieren.
+ * Standardquelle (getTrackedTitleIds): alle Titel mit mindestens einem
+ * Watchlist-Eintrag, am längsten nicht geprüfte zuerst. Eine einzige Abfrage
+ * auf `Title` mit EXISTS-Subquery auf `WatchlistItem`: jeder Titel erscheint
+ * genau einmal, auch wenn er in mehreren Watchlists steht.
  */
-export function allTitlesSource(prisma: PrismaClient): TrackedTitleSource {
+export function watchlistTitlesSource(prisma: PrismaClient): TrackedTitleSource {
   return async () => {
     const titles = await prisma.title.findMany({
+      where: { watchlistItems: { some: {} } },
       select: { type: true, tmdbId: true },
       orderBy: [{ lastCheckedAt: { sort: "asc", nulls: "first" } }, { id: "asc" }],
     });
