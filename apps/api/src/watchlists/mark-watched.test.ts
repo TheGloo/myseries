@@ -361,5 +361,6 @@ describe.skipIf(!dbReady)("Serie als gesehen markieren (mit Test-DB)", () => {
 
     expect(durationMs).toBeLessThan(2_000);
     expect(await watchedIds()).toEqual(expected.map((e) => e.id).sort());
-  });
+    // Erstabruf über den Katalog darf bis 5 s dauern (MYS-55): Default-Timeout von 5 s reicht nicht.
+  }, 20_000);
 });
