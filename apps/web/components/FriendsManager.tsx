@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import type { AuthRequestError } from "@/lib/auth";
 import type { AuthResult } from "@/lib/auth-client";
@@ -24,6 +24,9 @@ import {
   withdrawFriendRequest,
 } from "@/lib/friends";
 import { profileHref } from "@/lib/users";
+
+import { Avatar, type AvatarSize } from "./Avatar";
+import styles from "./FriendsManager.module.css";
 
 interface Lists {
   friends: Friend[];
@@ -50,15 +53,41 @@ async function fetchLists(): Promise<Lists | AuthRequestError> {
   };
 }
 
-function UserLabel({ user }: { user: FriendUser }) {
+/** Zeile mit Avatar, Name (Link aufs Profil), Benutzername und Aktionen. */
+function UserRow({
+  user,
+  avatarSize = "md",
+  children,
+}: {
+  user: FriendUser;
+  avatarSize?: AvatarSize;
+  children: ReactNode;
+}) {
   return (
-    <span className="friend-name">
-      <strong>
-        <Link href={profileHref(user.username)}>{user.displayName}</Link>
-      </strong>{" "}
-      <span className="friend-username">@{user.username}</span>
-    </span>
+    <li className={styles.row}>
+      <span className={styles.identity}>
+        <Avatar
+          name={user.displayName}
+          username={user.username}
+          src={user.avatarUrl}
+          size={avatarSize}
+          decorative
+        />
+        <span className={styles.names}>
+          <Link className={styles.name} href={profileHref(user.username)}>
+            {user.displayName}
+          </Link>
+          <span className={styles.username}>@{user.username}</span>
+        </span>
+      </span>
+      <span className={styles.actions}>{children}</span>
+    </li>
   );
+}
+
+/** Gestaltete Hinweisfläche für leere Zustände. */
+function EmptyState({ children }: { children: ReactNode }) {
+  return <p className={styles.empty}>{children}</p>;
 }
 
 /**
@@ -219,25 +248,35 @@ export function FriendsManager() {
     switch (user.relation) {
       case "friends":
         return (
-          <button type="button" disabled>
+          <button type="button" className="btn btn-secondary" disabled>
             Befreundet
           </button>
         );
       case "outgoing":
         return (
-          <button type="button" disabled>
+          <button type="button" className="btn btn-secondary" disabled>
             Angefragt
           </button>
         );
       case "incoming":
         return (
-          <button type="button" disabled={busy} onClick={() => handleAcceptFromSearch(user)}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => handleAcceptFromSearch(user)}
+          >
             Annehmen
           </button>
         );
       default:
         return (
-          <button type="button" disabled={busy} onClick={() => handleSend(user)}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => handleSend(user)}
+          >
             Anfrage senden
           </button>
         );
@@ -246,22 +285,100 @@ export function FriendsManager() {
 
   const term = query.trim();
 
+  const hasIncoming = (lists?.incoming.length ?? 0) > 0;
+
   return (
-    <div className="friends">
+    <div className={styles.friends}>
       {actionError ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${styles.message}`}>
           {actionError}
         </p>
       ) : null}
       {notice ? (
-        <p role="status" className="notice">
+        <p role="status" className={`notice ${styles.message}`}>
           {notice}
         </p>
       ) : null}
 
-      <section aria-labelledby="freunde-suchen">
-        <h2 id="freunde-suchen">Freunde finden</h2>
-        <div className="form-field">
+      {loadError ? (
+        <p role="alert" className={`error ${styles.message}`}>
+          {loadError}
+        </p>
+      ) : null}
+      {!lists && !loadError ? <p className={styles.loading}>Wird geladen …</p> : null}
+
+      {lists ? (
+        <section
+          aria-labelledby="offene-anfragen"
+          className={`${styles.section} ${styles.requests} ${hasIncoming ? styles.requestsActive : ""}`}
+        >
+          <h2 id="offene-anfragen" className={styles.sectionTitle}>
+            Offene Anfragen
+            {hasIncoming ? (
+              <span className="badge badge-accent">
+                {lists.incoming.length}
+                <span className="visually-hidden"> eingehend</span>
+              </span>
+            ) : null}
+          </h2>
+          <h3 id="anfragen-eingehend" className={styles.subTitle}>
+            Eingehend
+          </h3>
+          {lists.incoming.length === 0 ? (
+            <EmptyState>Keine eingehenden Anfragen.</EmptyState>
+          ) : (
+            <ul className={styles.list} aria-labelledby="anfragen-eingehend">
+              {lists.incoming.map((request) => (
+                <UserRow key={request.id} user={request.user}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy}
+                    onClick={() => handleAccept(request)}
+                  >
+                    Annehmen
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={busy}
+                    onClick={() => handleDecline(request)}
+                  >
+                    Ablehnen
+                  </button>
+                </UserRow>
+              ))}
+            </ul>
+          )}
+          <h3 id="anfragen-ausgehend" className={styles.subTitle}>
+            Ausgehend
+          </h3>
+          {lists.outgoing.length === 0 ? (
+            <EmptyState>Keine ausgehenden Anfragen.</EmptyState>
+          ) : (
+            <ul className={styles.list} aria-labelledby="anfragen-ausgehend">
+              {lists.outgoing.map((request) => (
+                <UserRow key={request.id} user={request.user} avatarSize="sm">
+                  <button
+                    type="button"
+                    className="btn btn-text"
+                    disabled={busy}
+                    onClick={() => handleWithdraw(request)}
+                  >
+                    Zurückziehen
+                  </button>
+                </UserRow>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+
+      <section aria-labelledby="freunde-suchen" className={`card ${styles.section}`}>
+        <h2 id="freunde-suchen" className={styles.sectionTitle}>
+          Freunde finden
+        </h2>
+        <div className={`form-field ${styles.searchField}`}>
           <label htmlFor="friend-search">Benutzername</label>
           <input
             id="friend-search"
@@ -269,105 +386,61 @@ export function FriendsManager() {
             value={query}
             maxLength={SEARCH_MAX_LENGTH}
             autoComplete="off"
-            aria-describedby="friend-search-hint"
+            aria-invalid={searchError ? true : undefined}
+            aria-describedby={
+              searchError ? "friend-search-hint friend-search-error" : "friend-search-hint"
+            }
             onChange={handleQueryChange}
           />
           <p id="friend-search-hint" className="form-hint">
             Mindestens {SEARCH_MIN_LENGTH} Zeichen eingeben.
           </p>
+          {searchError ? (
+            <p id="friend-search-error" role="alert" className="form-error">
+              {searchError}
+            </p>
+          ) : null}
         </div>
-        {searchError ? (
-          <p role="alert" className="error">
-            {searchError}
-          </p>
-        ) : null}
         {searching ? <p className="form-hint">Suche läuft …</p> : null}
         {results && term.length >= SEARCH_MIN_LENGTH ? (
           results.length === 0 ? (
-            <p>Keine Benutzer gefunden.</p>
+            <EmptyState>Keine Benutzer gefunden.</EmptyState>
           ) : (
-            <ul className="friend-list" aria-label="Suchergebnisse">
+            <ul className={styles.list} aria-label="Suchergebnisse">
               {results.map((user) => (
-                <li key={user.id} className="friend-item">
-                  <UserLabel user={user} />
-                  <span className="friend-actions">{searchAction(user)}</span>
-                </li>
+                <UserRow key={user.id} user={user} avatarSize="sm">
+                  {searchAction(user)}
+                </UserRow>
               ))}
             </ul>
           )
         ) : null}
       </section>
 
-      {loadError ? (
-        <p role="alert" className="error">
-          {loadError}
-        </p>
-      ) : null}
-      {!lists && !loadError ? <p>Wird geladen …</p> : null}
-
       {lists ? (
-        <>
-          <section aria-labelledby="offene-anfragen">
-            <h2 id="offene-anfragen">Offene Anfragen</h2>
-            <h3 id="anfragen-eingehend">Eingehend</h3>
-            {lists.incoming.length === 0 ? (
-              <p>Keine eingehenden Anfragen.</p>
-            ) : (
-              <ul className="friend-list" aria-labelledby="anfragen-eingehend">
-                {lists.incoming.map((request) => (
-                  <li key={request.id} className="friend-item">
-                    <UserLabel user={request.user} />
-                    <span className="friend-actions">
-                      <button type="button" disabled={busy} onClick={() => handleAccept(request)}>
-                        Annehmen
-                      </button>
-                      <button type="button" disabled={busy} onClick={() => handleDecline(request)}>
-                        Ablehnen
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <h3 id="anfragen-ausgehend">Ausgehend</h3>
-            {lists.outgoing.length === 0 ? (
-              <p>Keine ausgehenden Anfragen.</p>
-            ) : (
-              <ul className="friend-list" aria-labelledby="anfragen-ausgehend">
-                {lists.outgoing.map((request) => (
-                  <li key={request.id} className="friend-item">
-                    <UserLabel user={request.user} />
-                    <span className="friend-actions">
-                      <button type="button" disabled={busy} onClick={() => handleWithdraw(request)}>
-                        Zurückziehen
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section aria-labelledby="freunde-liste">
-            <h2 id="freunde-liste">Freunde</h2>
-            {lists.friends.length === 0 ? (
-              <p>Du hast noch keine Freunde. Suche oben nach Benutzernamen.</p>
-            ) : (
-              <ul className="friend-list" aria-labelledby="freunde-liste">
-                {lists.friends.map((friend) => (
-                  <li key={friend.id} className="friend-item">
-                    <UserLabel user={friend} />
-                    <span className="friend-actions">
-                      <button type="button" disabled={busy} onClick={() => handleRemove(friend)}>
-                        Entfernen
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+        <section aria-labelledby="freunde-liste" className={styles.section}>
+          <h2 id="freunde-liste" className={styles.sectionTitle}>
+            Freunde
+          </h2>
+          {lists.friends.length === 0 ? (
+            <EmptyState>Du hast noch keine Freunde. Suche oben nach Benutzernamen.</EmptyState>
+          ) : (
+            <ul className={`${styles.list} ${styles.friendCards}`} aria-labelledby="freunde-liste">
+              {lists.friends.map((friend) => (
+                <UserRow key={friend.id} user={friend}>
+                  <button
+                    type="button"
+                    className={`btn btn-text ${styles.dangerText}`}
+                    disabled={busy}
+                    onClick={() => handleRemove(friend)}
+                  >
+                    Entfernen
+                  </button>
+                </UserRow>
+              ))}
+            </ul>
+          )}
+        </section>
       ) : null}
     </div>
   );

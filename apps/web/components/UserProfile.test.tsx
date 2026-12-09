@@ -169,8 +169,8 @@ describe("UserProfile", () => {
     expect(weeks).toHaveLength(12);
     expect(weeks[1]).toHaveAttribute("aria-label", "KW 40: 2 Episoden, 1 Filme");
     // Höchster Wert (4 + 0) ergibt 100 %, 2 + 1 ergibt 75 %.
-    expect(weeks[10]?.querySelector(".activity-bar")).toHaveStyle({ height: "100%" });
-    expect(weeks[1]?.querySelector(".activity-bar")).toHaveStyle({ height: "75%" });
+    expect(weeks[10]?.querySelector("[style]")).toHaveStyle({ height: "100%" });
+    expect(weeks[1]?.querySelector("[style]")).toHaveStyle({ height: "75%" });
 
     const running = screen.getByRole("list", { name: "Aktuell laufende Serien" });
     expect(within(running).getByRole("link", { name: "Game of Thrones" })).toHaveAttribute(
@@ -290,7 +290,29 @@ describe("UserProfile", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Bruno Beispiel" })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Watchlists" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Bruno Beispiel hat keine Statistiken und keine Watchlists für dich freigegeben.",
+      ),
+    ).toBeInTheDocument();
+    // Avatar ohne https-URL: Initialen aus dem Anzeigenamen.
+    expect(screen.getByText("BB")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("@bruno")).toBeInTheDocument();
     expect(requestedUrls(fetchMock)).toEqual(["/api/users/bruno/profile"]);
+  });
+
+  it("zeigt einen leeren Zustand ohne freigegebene Watchlists", async () => {
+    mockRoutes({
+      "/api/users/bruno/profile": {
+        body: { ...brunoProfile, can: { stats: false, watchlists: true } },
+      },
+      "/api/users/bruno/watchlists": { body: [] },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername="anna" />);
+
+    expect(await screen.findByText("Keine Watchlists.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Watchlists" })).not.toBeInTheDocument();
   });
 
   it("meldet einen Fehler im Watchlists-Bereich, wenn die Listen nicht geladen werden", async () => {
@@ -376,7 +398,7 @@ describe("UserProfile", () => {
     ).getAllByRole("listitem");
     expect(weeks).toHaveLength(12);
     for (const week of weeks) {
-      expect(week.querySelector(".activity-bar")).toHaveStyle({ height: "0%" });
+      expect(week.querySelector("[style]")).toHaveStyle({ height: "0%" });
     }
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
