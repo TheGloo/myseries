@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
   },
+  images: {
+    // Poster und Backdrops kommen ausschliesslich vom TMDB-Bild-CDN.
+    remotePatterns: [{ protocol: "https", hostname: "image.tmdb.org", pathname: "/t/p/**" }],
+  },
 };
 
 export default nextConfig;

@@ -1,0 +1,122 @@
+/**
+ * Zugriff auf die MySeries-API (apps/api) aus Server Components.
+ * Die Web-App spricht nie direkt mit TMDB; alle Katalogdaten kommen über die API.
+ */
+
+export type TitleType = "movie" | "tv";
+
+export interface SearchItem {
+  id: string;
+  type: TitleType;
+  tmdbId: number;
+  name: string;
+  posterPath: string | null;
+  releaseDate: string | null;
+  overview: string | null;
+}
+
+export interface SearchPage {
+  page: number;
+  totalPages: number;
+  results: SearchItem[];
+}
+
+export interface Episode {
+  episodeNumber: number;
+  name: string;
+  overview: string | null;
+  airDate: string | null;
+  runtime: number | null;
+}
+
+export interface Season {
+  seasonNumber: number;
+  name: string;
+  overview: string | null;
+  airDate: string | null;
+  posterPath: string | null;
+  episodeCount: number;
+  episodes: Episode[];
+}
+
+export interface Title {
+  id: string;
+  type: TitleType;
+  tmdbId: number;
+  name: string;
+  originalName: string | null;
+  posterPath: string | null;
+  backdropPath: string | null;
+  overview: string | null;
+  genres: string[];
+  releaseDate: string | null;
+  runtime: number | null;
+  status: string | null;
+  fetchedAt: string;
+  seasons?: Season[];
+}
+
+/** Maximale Seitenzahl der Suche (TMDB-Limit, identisch mit der API). */
+export const MAX_SEARCH_PAGE = 500;
+/** Maximale Länge des Suchbegriffs (identisch mit der API-Validierung). */
+export const MAX_QUERY_LENGTH = 100;
+
+/** Format der öffentlichen Titel-ID, z. B. `movie-603` oder `tv-1399`. */
+export const TITLE_ID_PATTERN = /^(movie|tv)-[1-9][0-9]{0,9}$/;
+
+const DEFAULT_API_URL = "http://localhost:3001";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export function apiBaseUrl(): string {
+  const url = process.env.NEXT_PUBLIC_API_URL?.trim() || DEFAULT_API_URL;
+  return url.replace(/\/+$/, "");
+}
+
+async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}${path}`, {
+      headers: { accept: "application/json" },
+      ...init,
+    });
+  } catch (error) {
+    throw new ApiError(0, `API nicht erreichbar: ${(error as Error).message}`);
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, `API antwortete mit Status ${response.status}`);
+  }
+  return (await response.json()) as T;
+}
+
+/** Sucht Filme und Serien über GET /titles/search. */
+export function searchTitles(query: string, page = 1): Promise<SearchPage> {
+  const params = new URLSearchParams({ q: query, page: String(page) });
+  return getJson<SearchPage>(`/titles/search?${params.toString()}`, { cache: "no-store" });
+}
+
+/** Lädt einen Titel über GET /titles/:id; liefert `null`, wenn der Titel unbekannt ist. */
+export async function getTitle(id: string): Promise<Title | null> {
+  if (!TITLE_ID_PATTERN.test(id)) {
+    return null;
+  }
+  try {
+    return await getJson<Title>(`/titles/${encodeURIComponent(id)}`, {
+      next: { revalidate: 3600 },
+    });
+  } catch (error) {
+    // 400 = ID ausserhalb des gültigen Bereichs, 404 = bei TMDB unbekannt.
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
+      return null;
+    }
+    throw error;
+  }
+}

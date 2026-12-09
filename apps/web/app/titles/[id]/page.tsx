@@ -1,0 +1,32 @@
+import { notFound } from "next/navigation";
+
+import { TitleDetail } from "@/components/TitleDetail";
+import { getTitle, type Title } from "@/lib/api";
+
+export default async function TitleRoute({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+
+  let title: Title | null;
+  try {
+    title = await getTitle(id);
+  } catch {
+    return (
+      <main>
+        <h1>Titel nicht verfügbar</h1>
+        <p role="alert" className="error">
+          Die Daten konnten gerade nicht geladen werden. Bitte versuche es später erneut.
+        </p>
+      </main>
+    );
+  }
+
+  if (!title) {
+    notFound();
+  }
+
+  return (
+    <main>
+      <TitleDetail title={title} />
+    </main>
+  );
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 185.04 133.4" role="img" aria-label="The Movie Database (TMDB)">
+  <!--
+    TMDB-Logo (Primärfarben gemäss https://www.themoviedb.org/about/logos-attribution).
+    Platzhalter-Nachbau: vor dem Go-Live durch die offizielle SVG-Datei von TMDB ersetzen.
+  -->
+  <defs>
+    <linearGradient id="tmdb-gradient" y1="66.7" x2="185.04" y2="66.7" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#90cea1"/>
+      <stop offset="0.56" stop-color="#3cbec9"/>
+      <stop offset="1" stop-color="#00b3e5"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="181.04" height="129.4" rx="24" fill="#0d253f" stroke="url(#tmdb-gradient)" stroke-width="4"/>
+  <text x="92.52" y="62" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="44" fill="url(#tmdb-gradient)">TMDB</text>
+  <rect x="24" y="80" width="137.04" height="14" rx="7" fill="url(#tmdb-gradient)"/>
+</svg>
