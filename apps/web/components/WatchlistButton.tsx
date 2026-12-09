@@ -16,6 +16,8 @@ import {
   type WatchStatus,
 } from "@/lib/watchlists";
 
+import styles from "./WatchlistButton.module.css";
+
 interface WatchlistButtonProps {
   /** Öffentliche Titel-ID, z. B. `movie-603`. */
   titlePublicId: string;
@@ -106,23 +108,32 @@ export function WatchlistButton({ titlePublicId, loggedIn }: WatchlistButtonProp
   }
 
   return (
-    <section aria-labelledby="watchlist-heading" className="watchlist-button">
-      <h2 id="watchlist-heading">Watchlist</h2>
+    <section aria-labelledby="watchlist-heading" className={styles.panel}>
+      <div className={styles.header}>
+        <h2 id="watchlist-heading" className={styles.heading}>
+          Watchlist
+        </h2>
+        {state === "ready" && memberships.length > 0 ? (
+          <span className="badge badge-accent">In deiner Watchlist</span>
+        ) : null}
+      </div>
       {state === "unauthenticated" ? (
-        <p>
+        <p className={styles.text}>
           <Link href={loginUrlFor(`/titles/${titlePublicId}`)}>Melde dich an</Link>, um diesen Titel
           zu einer Watchlist hinzuzufügen.
         </p>
       ) : state === "loading" ? (
-        <p role="status">Watchlists werden geladen …</p>
+        <p role="status" className={styles.loading}>
+          Watchlists werden geladen …
+        </p>
       ) : state === "error" ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${styles.text}`}>
           Deine Watchlists konnten nicht geladen werden. Bitte versuche es später erneut.
         </p>
       ) : (
         <>
           {memberships.length > 0 ? (
-            <ul aria-label="Bereits in deinen Listen" className="memberships">
+            <ul aria-label="Bereits in deinen Listen" className={styles.memberships}>
               {memberships.map((membership) => (
                 <li key={membership.itemId}>
                   In{" "}
@@ -134,50 +145,59 @@ export function WatchlistButton({ titlePublicId, loggedIn }: WatchlistButtonProp
               ))}
             </ul>
           ) : (
-            <p>Dieser Titel ist noch in keiner deiner Listen.</p>
+            <p className={styles.text}>Dieser Titel ist noch in keiner deiner Listen.</p>
           )}
           {error ? (
-            <p role="alert" className="error">
+            <p role="alert" className={`error ${styles.text}`}>
               {error}
             </p>
           ) : null}
           {notice ? (
-            <p role="status" className="notice">
+            <p role="status" className={`notice ${styles.text}`}>
               {notice}
             </p>
           ) : null}
-          <form className="inline-form" onSubmit={handleSubmit} noValidate>
-            <label htmlFor="watchlist-target">Liste</label>
-            <select
-              id="watchlist-target"
-              value={listId}
-              onChange={(event) => setListId(event.target.value)}
+          <form className={styles.form} onSubmit={handleSubmit} noValidate>
+            <div className={`form-field ${styles.field}`}>
+              <label htmlFor="watchlist-target">Liste</label>
+              <select
+                id="watchlist-target"
+                value={listId}
+                onChange={(event) => setListId(event.target.value)}
+              >
+                {lists.map((list) => (
+                  <option key={list.id} value={list.id}>
+                    {list.name}
+                    {list.isDefault ? " (Standard)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className={`form-field ${styles.field}`}>
+              <label htmlFor="watchlist-status">Status</label>
+              <select
+                id="watchlist-status"
+                value={status}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (isWatchStatus(next)) {
+                    setStatus(next);
+                  }
+                }}
+              >
+                {WATCH_STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="submit"
+              className={`btn btn-primary ${styles.submit}`}
+              disabled={pending || lists.length === 0}
+              aria-busy={pending || undefined}
             >
-              {lists.map((list) => (
-                <option key={list.id} value={list.id}>
-                  {list.name}
-                  {list.isDefault ? " (Standard)" : ""}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="watchlist-status">Status</label>
-            <select
-              id="watchlist-status"
-              value={status}
-              onChange={(event) => {
-                const next = event.target.value;
-                if (isWatchStatus(next)) {
-                  setStatus(next);
-                }
-              }}
-            >
-              {WATCH_STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <button type="submit" disabled={pending || lists.length === 0}>
               Zur Watchlist
             </button>
           </form>
