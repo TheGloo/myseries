@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import type { AuthRequestError } from "@/lib/auth";
@@ -22,6 +23,7 @@ import {
   sendFriendRequest,
   withdrawFriendRequest,
 } from "@/lib/friends";
+import { profileHref } from "@/lib/users";
 
 interface Lists {
   friends: Friend[];
@@ -51,7 +53,10 @@ async function fetchLists(): Promise<Lists | AuthRequestError> {
 function UserLabel({ user }: { user: FriendUser }) {
   return (
     <span className="friend-name">
-      <strong>{user.displayName}</strong> <span className="friend-username">@{user.username}</span>
+      <strong>
+        <Link href={profileHref(user.username)}>{user.displayName}</Link>
+      </strong>{" "}
+      <span className="friend-username">@{user.username}</span>
     </span>
   );
 }
