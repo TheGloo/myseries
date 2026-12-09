@@ -268,7 +268,23 @@ liefern einheitlich `404 NOT_FOUND`. Status: `PLANNED`, `WATCHING`, `WATCHED`.
 - **Titel:** Ist der Titel noch nicht in der DB, wird er über den Katalog von TMDB geladen (nur wenn
   `buildApp` einen `TmdbClient` erhält); TMDB nicht erreichbar → `502 TMDB_UNAVAILABLE`.
 - Item-Antworten: `{ id, watchlistId, titleId, status, addedAt, updatedAt, title: { id, type, tmdbId, name, posterPath, releaseDate } }`.
-- `EpisodeProgress` (gesehene Episoden pro User) ist im Schema angelegt, aber noch ohne API.
+
+### Episodenfortschritt (`apps/api/src/progress`)
+
+Gesehene Episoden pro User (`EpisodeProgress`). Alle Routen brauchen eine Session (`401`), schreibende
+zusätzlich Origin/Content-Type (CSRF, `403`/`415`). Titel-IDs im öffentlichen Format (`tv-1399`),
+Episoden-IDs sind die internen IDs aus `GET /titles/:id` (`seasons[].episodes[].id`).
+
+| Endpunkt                                                    | Beschreibung                                                                     |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /me/progress/titles/:titleId`                          | `{ watchedEpisodeIds }` (nach Staffel/Episode sortiert); unbekannter Titel `404` |
+| `PUT /me/progress/episodes/:episodeId`                      | `204`, idempotent; unbekannte Episode `404`                                      |
+| `DELETE /me/progress/episodes/:episodeId`                   | `204`, idempotent; unbekannte Episode `404`                                      |
+| `PUT /me/progress/titles/:titleId/seasons/:seasonNumber`    | `204`: markiert alle Episoden der Staffel (`createMany` mit `skipDuplicates`)    |
+| `DELETE /me/progress/titles/:titleId/seasons/:seasonNumber` | `204`: entfernt nur den Fortschritt dieser Staffel                               |
+
+Unbekannter Titel/Staffel `404`, Film bei Staffel-Routen `400 NOT_A_SERIES`, ungültige Parameter
+(Titel-ID, Episoden-ID, Staffelnummer ausserhalb 0–9999) `400`.
 
 ### Tracker (`apps/api/src/tracker`)
 

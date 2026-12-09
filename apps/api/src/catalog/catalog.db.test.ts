@@ -112,6 +112,7 @@ describe.skipIf(!dbReady)("GET /titles/:id (mit Test-DB)", () => {
       airDate: "2011-04-17",
     });
     expect(body.seasons[1].episodes[0]).toEqual({
+      id: expect.any(String),
       episodeNumber: 1,
       name: "S1E1",
       overview: null,

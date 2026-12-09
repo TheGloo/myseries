@@ -11,6 +11,7 @@ import type { TrustProxy } from "./env.js";
 import { createCsrfProtection, installJsonParser } from "./http/csrf.js";
 import { errorHandler, notFoundHandler } from "./http/errors.js";
 import { ConsoleMailer, type Mailer } from "./mail/mailer.js";
+import { progressRoutes } from "./progress/index.js";
 import type { TmdbClient } from "./tmdb/index.js";
 import { watchlistRoutes } from "./watchlists/index.js";
 
@@ -115,6 +116,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   }
 
   void app.register(watchlistRoutes, { prisma, catalog });
+  void app.register(progressRoutes, { prefix: "/me/progress", prisma });
 
   return app;
 }
