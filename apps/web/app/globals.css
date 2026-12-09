@@ -473,3 +473,99 @@ a {
   display: flex;
   gap: 0.5rem;
 }
+
+.notification-bell {
+  position: relative;
+}
+
+.notification-bell-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  color: #fff;
+  border: 0;
+  padding: 0.25rem;
+  cursor: pointer;
+}
+
+.notification-badge {
+  position: absolute;
+  top: -0.35rem;
+  right: -0.6rem;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--tmdb-light-green);
+  color: var(--tmdb-dark-blue);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.notification-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+  width: min(22rem, 90vw);
+  max-height: 24rem;
+  overflow-y: auto;
+  background: #fff;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 15%);
+}
+
+.notification-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.notification-mark-all {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #0b5cad;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.notification-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notification-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.site-header .notification-list a {
+  display: block;
+  padding: 0.6rem 0.75rem;
+  color: var(--text);
+}
+
+.site-header .notification-list a:hover,
+.site-header .notification-list a:focus-visible {
+  background: #f2f5f8;
+}
+
+.notification-empty,
+.notification-error {
+  margin: 0;
+  padding: 0.75rem;
+  color: var(--muted);
+}
+
+.notification-error {
+  color: #b00020;
+}
