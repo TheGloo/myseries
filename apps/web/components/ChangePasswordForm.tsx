@@ -14,6 +14,8 @@ import {
 } from "@/lib/auth";
 import { changePassword } from "@/lib/auth-client";
 
+import formStyles from "./SettingsForm.module.css";
+
 /** Formular «Passwort ändern» (POST /api/me/password); andere Sessions werden abgemeldet. */
 export function ChangePasswordForm() {
   const [errors, setErrors] = useState<FieldErrors<ChangePasswordInput>>({});
@@ -54,14 +56,19 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit} noValidate aria-label="Passwort ändern">
+    <form
+      className={formStyles.form}
+      onSubmit={handleSubmit}
+      noValidate
+      aria-label="Passwort ändern"
+    >
       {formError ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${formStyles.message}`}>
           {formError}
         </p>
       ) : null}
       {success ? (
-        <p role="status" className="notice">
+        <p role="status" className={`notice ${formStyles.message}`}>
           {success}
         </p>
       ) : null}
@@ -94,9 +101,16 @@ export function ChangePasswordForm() {
         maxLength={PASSWORD_MAX_LENGTH}
         error={errors.newPasswordConfirm}
       />
-      <button type="submit" disabled={pending}>
-        {pending ? "Wird gespeichert …" : "Passwort ändern"}
-      </button>
+      <div className={formStyles.actions}>
+        <button
+          type="submit"
+          className={`btn btn-primary ${formStyles.submit}`}
+          disabled={pending}
+          aria-busy={pending || undefined}
+        >
+          {pending ? "Wird gespeichert …" : "Passwort ändern"}
+        </button>
+      </div>
     </form>
   );
 }
