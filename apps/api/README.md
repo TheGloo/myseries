@@ -85,7 +85,7 @@ Erzeugt Benachrichtigungen (`Notification`) aus erkannten `ContentEvent`s und f�
   `${WEB_URL}/titles/{id}`). Erfolg: `EmailDelivery` `SENT` und `emailedAt` in einer Transaktion.
   Fehler: `EmailDelivery` `FAILED`, `emailAttempts + 1`, Notifications bleiben für den nächsten Lauf
   offen. Transport über `MAIL_TRANSPORT` (`console` gibt Mails inkl. Abmeldelink im Log aus, nur
-  für die Entwicklung).
+  für die Entwicklung; in production verweigern API und Worker den Start mit `console`).
 - **Abmelden** (`unsubscribe.ts`): Token `{userId}.{HMAC-SHA256("alerts-email-unsubscribe:{userId}")}`
   mit `ALERTS_UNSUBSCRIBE_SECRET`, timing-safe geprüft. Link `${WEB_URL}/email-abmelden?token=…` im
   Mailtext und im Header `List-Unsubscribe`. Die Seite bestätigt per Button und ruft

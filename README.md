@@ -129,7 +129,9 @@ nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV
 `COOKIE_SECURE`, `TRUST_PROXY`, `TMDB_LANGUAGE` (Default `de-DE`), `TMDB_REGION` (Region für
 Kino-/Digitaltermine, Default `CH`, Fallback DE, US) und `TITLE_CACHE_TTL_HOURS` (Default `24`),
 `MAIL_TRANSPORT` (`smtp` oder `console`, Default `console`) mit `SMTP_*` (bei `smtp` ist
-`SMTP_HOST` Pflicht), siehe `.env.example`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
+`SMTP_HOST` Pflicht), siehe `.env.example`. Bei `NODE_ENV=production` ist `MAIL_TRANSPORT=smtp`
+Pflicht: `console` (auch als Default) bricht den Start ab, weil sonst Reset- und Abmelde-Tokens im
+Log landen würden. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
 ab, die nur die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei
 `SIGTERM`/`SIGINT`.
 
