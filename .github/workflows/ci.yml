@@ -85,7 +85,11 @@ jobs:
       PORT: "3001"
       TMDB_API_KEY: ci-dummy-key
       ALERTS_UNSUBSCRIBE_SECRET: ci-only-unsubscribe-secret-0123456789abcdef
-      MAIL_TRANSPORT: console
+      # In Produktion ist nur MAIL_TRANSPORT=smtp erlaubt (MYS-45). Der Transport wird beim Start
+      # nur konfiguriert, nicht verbunden; der Boot-Test verschickt keine Mails.
+      MAIL_TRANSPORT: smtp
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
