@@ -205,10 +205,26 @@ pnpm --filter @myseries/web test   # Vitest mit jsdom und Testing Library
 Lint läuft über die gemeinsame Flat Config im Root (`eslint.config.js`) inkl. der Regeln von
 `@next/eslint-plugin-next` (recommended + Core Web Vitals) und `eslint-plugin-react-hooks`.
 
-`NEXT_PUBLIC_API_URL` (Default `http://localhost:3001`, siehe `.env.example`) ist die Basis-URL der API
-für den Browser. Next.js lädt Env-Dateien nur aus `apps/web`; lokal daher bei Bedarf
-`apps/web/.env.local` anlegen (wird nicht eingecheckt). `NEXT_PUBLIC_*`-Werte landen im Client-Bundle,
-dort also nie Secrets ablegen.
+`API_URL` (Default `http://localhost:3001`, siehe `.env.example`) ist die Basis-URL der API und nur
+serverseitig bekannt. Der Browser spricht die API nie direkt an: `next.config.ts` leitet
+`/api/:path*` per Rewrite auf `${API_URL}/:path*` weiter (gleiche Origin, das Session-Cookie wird
+mitgesendet). Rewrites werden beim Build ausgewertet, `API_URL` muss also auch beim Build gesetzt sein.
+Next.js lädt Env-Dateien nur aus `apps/web`; lokal daher bei Bedarf `apps/web/.env.local` anlegen
+(wird nicht eingecheckt).
+
+Auth-Oberfläche:
+
+- `/registrieren` und `/login`: Formulare mit Client-Validierung analog API (Passwort mind. 10
+  Zeichen) und deutschen Fehlermeldungen (409, 401, 429). Nach Erfolg Weiterleitung auf `next`.
+- Navigation: eingeloggt Anzeigename (Link auf `/profil`) und «Abmelden» (POST `/api/auth/logout`,
+  danach `/login`), sonst «Anmelden» und «Registrieren».
+- `getCurrentUser()` (`lib/session.ts`) ruft in Server Components `/auth/me` mit dem Session-Cookie auf.
+- Routenschutz in `proxy.ts` (Next.js 16, früher `middleware.ts`): Geschützte Pfade
+  (`PROTECTED_PATHS` in `lib/auth.ts`, aktuell `/profil`) leiten ohne Session-Cookie auf
+  `/login?next=…` um. `next` wird nur als relativer Pfad akzeptiert (kein Open Redirect).
+  Eingeloggte werden von `/login` und `/registrieren` weitergeleitet; ein ungültiges Cookie wird dabei
+  gelöscht.
+- Lokal: In `.env` der API `WEB_URL="http://localhost:3000"` und `COOKIE_SECURE="false"` setzen.
 
 Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMDB-Key im Web):
 
@@ -222,7 +238,8 @@ Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMD
 
 - **Web → Vercel:** Projekt mit _Root Directory_ `apps/web` anlegen (Framework Preset Next.js).
   Vercel erkennt den pnpm-Workspace und installiert vom Repo-Root aus. Env-Variable
-  `NEXT_PUBLIC_API_URL` auf die öffentliche URL der API setzen.
+  `API_URL` auf die öffentliche URL der API setzen (für Build und Laufzeit). In der API `WEB_URL`
+  auf die Vercel-URL setzen (Origin-Prüfung).
 - **API → Railway:** Service mit Root Directory `apps/api` bzw. Build-/Start-Befehlen
   `pnpm --filter @myseries/api build` und `pnpm --filter @myseries/api start`. Railway setzt `PORT`
   automatisch; `DATABASE_URL` und weitere Secrets ausschliesslich als Service-Variablen hinterlegen.
