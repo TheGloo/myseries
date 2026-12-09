@@ -20,10 +20,55 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  /// Wer das Profil sehen darf (Grundvoraussetzung für alle weiteren Bereiche).
+  profileVisibility   Visibility @default(FRIENDS)
+  /// Wer die Watchlists sehen darf (nur wirksam, wenn auch das Profil sichtbar ist).
+  watchlistVisibility Visibility @default(FRIENDS)
+  /// Wer die Statistiken sehen darf (nur wirksam, wenn auch das Profil sichtbar ist).
+  statsVisibility     Visibility @default(FRIENDS)
+
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
   watchlists          Watchlist[]
   episodeProgress     EpisodeProgress[]
+  sentFriendships    Friendship[]         @relation("FriendshipRequester")
+  receivedFriendships Friendship[]         @relation("FriendshipAddressee")
+}
+
+/// Sichtbarkeit eines Profilbereichs (siehe apps/api/src/friends/visibility.ts).
+enum Visibility {
+  NOBODY
+  FRIENDS
+  PUBLIC
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+/// Freundschaft bzw. Freundschaftsanfrage zwischen zwei Usern. Pro Paar gibt es höchstens einen
+/// Datensatz, unabhängig von der Richtung (userLowId/userHighId = sortierte IDs des Paars).
+model Friendship {
+  id          String           @id @default(cuid())
+  requesterId String
+  addresseeId String
+  /// Lexikografisch kleinere der beiden User-IDs (richtungsunabhängige Eindeutigkeit).
+  userLowId   String
+  /// Lexikografisch grössere der beiden User-IDs.
+  userHighId  String
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  /// Zeitpunkt der Annahme bzw. Ablehnung.
+  respondedAt DateTime?
+
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([userLowId, userHighId])
+  @@index([addresseeId, status])
+  @@index([requesterId, status])
 }
 
 model Session {
