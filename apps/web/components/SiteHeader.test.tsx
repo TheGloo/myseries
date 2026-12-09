@@ -38,6 +38,10 @@ describe("SiteHeader", () => {
     render(await SiteHeader());
 
     expect(screen.getByRole("link", { name: "Anna Muster" })).toHaveAttribute("href", "/profil");
+    expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
+      "href",
+      "/einstellungen/privatsphaere",
+    );
     expect(screen.queryByRole("link", { name: "Anmelden" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Abmelden" }));

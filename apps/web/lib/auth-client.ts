@@ -7,6 +7,7 @@ import type {
   PublicUser,
   RegisterInput,
 } from "@/lib/auth";
+import type { PrivacySettings } from "@/lib/privacy";
 
 /** Ergebnis einer Auth-Anfrage aus dem Browser. */
 export type AuthResult<T> = { ok: true; data: T } | { ok: false; error: AuthRequestError };
@@ -90,6 +91,14 @@ export function updateProfile(input: ProfileInput) {
     displayName: input.displayName.trim(),
     username: input.username.trim().toLowerCase(),
     avatarUrl: avatarUrl.length > 0 ? avatarUrl : null,
+  });
+}
+
+export function updatePrivacy(settings: PrivacySettings) {
+  return requestApi<{ privacy: PrivacySettings }>("PATCH", "/api/me/privacy", {
+    profileVisibility: settings.profileVisibility,
+    watchlistVisibility: settings.watchlistVisibility,
+    statsVisibility: settings.statsVisibility,
   });
 }
 
