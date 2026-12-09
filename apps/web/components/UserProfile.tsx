@@ -9,12 +9,17 @@ import {
   type ActivityWeek,
   fetchUserProfile,
   fetchUserStats,
+  fetchUserWatchlists,
   formatHours,
   formatNumber,
   relationLabel,
+  type SharedWatchlist,
+  sharedWatchlistHref,
   type UserProfile as Profile,
   type UserStats,
 } from "@/lib/users";
+
+import { ProfileNotFound } from "./ProfileNotFound";
 
 interface UserProfileProps {
   /** Benutzername aus der URL. */
@@ -34,6 +39,8 @@ type LoadState =
       stats: UserStats | null | "error";
       /** Eigene Stats für den Vergleich (nur eingeloggt, fremdes Profil, Stats lesbar). */
       ownStats: UserStats | null;
+      /** Freigegebene Listen (nur fremde Profile): `null` ohne Freigabe, `"error"` bei Fehler. */
+      watchlists: SharedWatchlist[] | null | "error";
     };
 
 async function loadProfile(username: string, viewerUsername: string | null): Promise<LoadState> {
@@ -43,20 +50,21 @@ async function loadProfile(username: string, viewerUsername: string | null): Pro
     return status === 404 || status === 400 ? { kind: "not-found" } : { kind: "error" };
   }
   const profile = profileResult.data;
-  if (!profile.can?.stats) {
-    return { kind: "loaded", profile, stats: null, ownStats: null };
-  }
-
-  const compare = viewerUsername !== null && !profile.isSelf;
-  const [statsResult, ownResult] = await Promise.all([
-    fetchUserStats(profile.username),
+  const canStats = profile.can?.stats === true;
+  // Eigene Listen werden nicht read-only geladen; das Profil verlinkt auf /watchlists.
+  const loadLists = profile.can?.watchlists === true && !profile.isSelf;
+  const compare = canStats && viewerUsername !== null && !profile.isSelf;
+  const [statsResult, ownResult, listsResult] = await Promise.all([
+    canStats ? fetchUserStats(profile.username) : Promise.resolve(null),
     compare ? fetchUserStats(viewerUsername) : Promise.resolve(null),
+    loadLists ? fetchUserWatchlists(profile.username) : Promise.resolve(null),
   ]);
   return {
     kind: "loaded",
     profile,
-    stats: statsResult.ok ? statsResult.data : "error",
+    stats: statsResult === null ? null : statsResult.ok ? statsResult.data : "error",
     ownStats: ownResult?.ok ? ownResult.data : null,
+    watchlists: listsResult === null ? null : listsResult.ok ? listsResult.data : "error",
   };
 }
 
@@ -279,15 +287,7 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
     return <p>Wird geladen …</p>;
   }
   if (state.kind === "not-found") {
-    return (
-      <>
-        <h1>Profil nicht gefunden oder nicht freigegeben</h1>
-        <p>
-          Dieses Profil gibt es nicht, oder es ist für dich nicht sichtbar.{" "}
-          <Link href="/">Zur Startseite</Link>
-        </p>
-      </>
-    );
+    return <ProfileNotFound />;
   }
   if (state.kind === "error") {
     return (
@@ -300,7 +300,7 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
     );
   }
 
-  const { profile, stats, ownStats } = state;
+  const { profile, stats, ownStats, watchlists } = state;
   return (
     <>
       <ProfileHeader profile={profile} loggedIn={viewerUsername !== null} />
@@ -316,6 +316,50 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
           ) : null}
         </>
       ) : null}
+      {profile.isSelf ? (
+        <section aria-labelledby="profil-watchlists" className="profile-watchlists">
+          <h2 id="profil-watchlists">Watchlists</h2>
+          <p>
+            <Link href="/watchlists">Meine Watchlists verwalten</Link>
+          </p>
+        </section>
+      ) : watchlists !== null ? (
+        <WatchlistsSection username={profile.username} watchlists={watchlists} />
+      ) : null}
     </>
+  );
+}
+
+function WatchlistsSection({
+  username,
+  watchlists,
+}: {
+  username: string;
+  watchlists: SharedWatchlist[] | "error";
+}) {
+  return (
+    <section aria-labelledby="profil-watchlists" className="profile-watchlists">
+      <h2 id="profil-watchlists">Watchlists</h2>
+      {watchlists === "error" ? (
+        <p role="alert" className="error">
+          Die Watchlists konnten nicht geladen werden.
+        </p>
+      ) : watchlists.length === 0 ? (
+        <p>Keine Watchlists.</p>
+      ) : (
+        <ul className="watchlist-list" aria-labelledby="profil-watchlists">
+          {watchlists.map((list) => (
+            <li key={list.id} className="watchlist-row">
+              <Link className="watchlist-name" href={sharedWatchlistHref(username, list.id)}>
+                {list.name}
+              </Link>
+              <span className="watchlist-count">
+                {list.itemCount === 1 ? "1 Eintrag" : `${formatNumber(list.itemCount)} Einträge`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

@@ -1,6 +1,7 @@
 import type { AuthResult } from "@/lib/auth-client";
 import { requestApi } from "@/lib/auth-client";
 import type { Relation } from "@/lib/friends";
+import type { StatusFilter, WatchlistItem } from "@/lib/watchlists";
 
 /** Antwort von GET /users/:username/profile (öffentliche Felder, nie E-Mail). */
 export interface UserProfile {
@@ -120,4 +121,74 @@ export function formatNumber(value: number): string {
 /** Sehzeit in Stunden, z. B. «12.5 Std.». */
 export function formatHours(hours: number): string {
   return `${formatNumber(hours)} Std.`;
+}
+
+/** Eintrag von GET /users/:username/watchlists (freigegebene Listen eines Users). */
+export interface SharedWatchlist {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  itemCount: number;
+}
+
+/** Antwort von GET /users/:username/watchlists/:id (read-only, Einträge nach Status gefiltert). */
+export interface SharedWatchlistDetail {
+  watchlist: SharedWatchlist;
+  items: WatchlistItem[];
+}
+
+function watchlistsPath(username: string): string {
+  return `/api/users/${encodeURIComponent(username)}/watchlists`;
+}
+
+export async function fetchUserWatchlists(
+  username: string,
+): Promise<AuthResult<SharedWatchlist[]>> {
+  const result = await requestApi<unknown>("GET", watchlistsPath(username));
+  return result.ok
+    ? {
+        ok: true,
+        data: list<SharedWatchlist>(result.data).map((entry) => ({
+          ...entry,
+          itemCount: count(entry.itemCount),
+        })),
+      }
+    : result;
+}
+
+/** Lädt eine freigegebene Liste; den Statusfilter wendet die API an. */
+export async function fetchUserWatchlist(
+  username: string,
+  id: string,
+  filter: StatusFilter = "all",
+): Promise<AuthResult<SharedWatchlistDetail>> {
+  const query = filter === "all" ? "" : `?status=${filter}`;
+  const result = await requestApi<Partial<SharedWatchlistDetail> | null>(
+    "GET",
+    `${watchlistsPath(username)}/${encodeURIComponent(id)}${query}`,
+  );
+  if (!result.ok) {
+    return result;
+  }
+  const watchlist = result.data?.watchlist;
+  if (!watchlist) {
+    return { ok: false, error: { status: 500 } };
+  }
+  return {
+    ok: true,
+    data: {
+      watchlist: { ...watchlist, itemCount: count(watchlist.itemCount) },
+      items: list<WatchlistItem>(result.data?.items),
+    },
+  };
+}
+
+/** URL der read-only Listendetailseite einer fremden Watchlist, z. B. `/u/anna/watchlists/w1`. */
+export function sharedWatchlistHref(
+  username: string,
+  id: string,
+  filter: StatusFilter = "all",
+): string {
+  const base = `${profileHref(username)}/watchlists/${encodeURIComponent(id)}`;
+  return filter === "all" ? base : `${base}?status=${filter.toLowerCase()}`;
 }
