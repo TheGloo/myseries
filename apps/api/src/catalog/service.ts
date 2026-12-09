@@ -40,6 +40,8 @@ export interface CatalogSearchPage {
 }
 
 export interface CatalogEpisode {
+  /** Interne ID (Episode.id), u. a. für den Episodenfortschritt (/me/progress). */
+  id: string;
   episodeNumber: number;
   name: string;
   overview: string | null;
@@ -548,6 +550,7 @@ function toCatalogTitle(title: TitleWithSeasons): CatalogTitle {
       posterPath: season.posterPath,
       episodeCount: season.episodeCount,
       episodes: season.episodes.map((episode) => ({
+        id: episode.id,
         episodeNumber: episode.episodeNumber,
         name: episode.name,
         overview: episode.overview,
