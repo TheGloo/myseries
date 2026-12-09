@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AuthCard } from "@/components/AuthCard";
 import { ResetPasswordForm } from "@/components/ResetPasswordForm";
 
 export const metadata: Metadata = {
@@ -16,9 +17,8 @@ export default async function NewPasswordPage({ searchParams }: { searchParams: 
   const token = typeof raw === "string" && raw.length > 0 && raw.length <= 200 ? raw : null;
 
   return (
-    <main className="auth-page">
-      <h1>Neues Passwort setzen</h1>
+    <AuthCard title="Neues Passwort setzen">
       <ResetPasswordForm token={token} />
-    </main>
+    </AuthCard>
   );
 }

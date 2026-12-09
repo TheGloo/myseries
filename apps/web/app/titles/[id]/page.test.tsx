@@ -181,7 +181,13 @@ describe("Titel-Detailseite", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe("http://localhost:3001/titles/movie-603");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The Matrix");
     expect(screen.getByText("Film")).toBeInTheDocument();
-    expect(screen.getByText("Action, Science Fiction")).toBeInTheDocument();
+    expect(screen.getByText("(1999)")).toBeInTheDocument();
+    const genres = screen.getByRole("list", { name: "Genres" });
+    expect(
+      within(genres)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Action", "Science Fiction"]);
     expect(screen.getByText("Erscheinungsdatum")).toBeInTheDocument();
     expect(screen.getByText("31. März 1999")).toBeInTheDocument();
     expect(screen.getByText("2 Std. 16 Min.")).toBeInTheDocument();
@@ -202,7 +208,8 @@ describe("Titel-Detailseite", () => {
     expect(decodeURIComponent(poster.getAttribute("src") ?? "")).toContain(
       "https://image.tmdb.org/t/p/w500/matrix.jpg",
     );
-    const backdrop = document.querySelector("img.backdrop-image");
+    const backdrop = screen.getByTestId("title-backdrop").querySelector("img");
+    expect(backdrop).toHaveAttribute("alt", "");
     expect(decodeURIComponent(backdrop?.getAttribute("src") ?? "")).toContain(
       "https://image.tmdb.org/t/p/w1280/matrix-backdrop.jpg",
     );
@@ -220,6 +227,8 @@ describe("Titel-Detailseite", () => {
     expect(
       screen.getByRole("img", { name: "Kein Poster für Game of Thrones" }),
     ).toBeInTheDocument();
+    // Ohne Backdrop: kein Backdrop-Bereich, nur das Poster bzw. der Platzhalter.
+    expect(screen.queryByTestId("title-backdrop")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Staffeln" })).toBeInTheDocument();
 
     const seasons = document.querySelectorAll("details");
@@ -227,26 +236,16 @@ describe("Titel-Detailseite", () => {
     expect(seasons[0]?.querySelector("summary")).toHaveTextContent("Staffel 1 (2 Episoden)");
     expect(seasons[1]?.querySelector("summary")).toHaveTextContent("Staffel 2 (1 Episode)");
 
-    const rows = within(seasons[0] as HTMLElement).getAllByRole("row");
-    // Kopfzeile + 2 Episoden
-    expect(rows).toHaveLength(3);
-    const first = within(rows[1]!).getAllByRole("cell");
-    expect(first.map((cell) => cell.textContent)).toEqual([
-      "1",
-      "Der Winter naht",
-      "17. April 2011",
-      "1 Std. 2 Min.",
-    ]);
+    const episodes = within(seasons[0] as HTMLElement).getAllByRole("listitem");
+    expect(episodes).toHaveLength(2);
+    expect(episodes[0]).toHaveTextContent("Episode 1: Der Winter naht");
+    expect(episodes[0]).toHaveTextContent("Ausstrahlung: 17. April 2011");
+    expect(episodes[0]).toHaveTextContent("Laufzeit: 1 Std. 2 Min.");
 
-    const missing = within(within(seasons[1] as HTMLElement).getAllByRole("row")[1]!).getAllByRole(
-      "cell",
-    );
-    expect(missing.map((cell) => cell.textContent)).toEqual([
-      "1",
-      "Der Norden vergisst nicht",
-      "–",
-      "–",
-    ]);
+    const missing = within(seasons[1] as HTMLElement).getAllByRole("listitem")[0]!;
+    expect(missing).toHaveTextContent("Episode 1: Der Norden vergisst nicht");
+    expect(missing).toHaveTextContent("Ausstrahlung: –");
+    expect(missing).toHaveTextContent("Laufzeit: –");
   });
 
   it("löst bei unbekannter ID die 404-Seite aus", async () => {
