@@ -58,51 +58,99 @@ enum TitleType {
 }
 
 model Title {
-  id           String    @id @default(cuid())
-  tmdbId       Int
-  type         TitleType
-  name         String
-  originalName String?
-  posterPath   String?
-  backdropPath String?
-  overview     String?
-  genres       String[]
-  releaseDate  DateTime?
-  runtime      Int?
-  status       String?
+  id                    String         @id @default(cuid())
+  tmdbId                Int
+  type                  TitleType
+  name                  String
+  originalName          String?
+  posterPath            String?
+  backdropPath          String?
+  overview              String?
+  genres                String[]
+  releaseDate           DateTime?
+  runtime               Int?
+  status                String?
+  /// Nur Filme: Kinostart (TMDB release_dates Typ 3, sonst 2) in TMDB_REGION bzw. Fallback-Region.
+  theatricalReleaseDate DateTime?
+  /// Nur Filme: digitale Veröffentlichung (TMDB release_dates Typ 4).
+  digitalReleaseDate    DateTime?
   /// Zeitpunkt des letzten Abgleichs mit TMDB (massgebend für TITLE_CACHE_TTL_HOURS).
-  fetchedAt    DateTime
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  seasons      Season[]
+  fetchedAt             DateTime
+  /// Zeitpunkt der letzten Änderungsprüfung (ContentEvent-Erkennung).
+  lastCheckedAt         DateTime?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  seasons               Season[]
+  contentEvents         ContentEvent[]
 
   @@unique([type, tmdbId])
 }
 
 model Season {
-  id           String    @id @default(cuid())
-  titleId      String
-  title        Title     @relation(fields: [titleId], references: [id], onDelete: Cascade)
-  seasonNumber Int
-  name         String
-  overview     String?
-  airDate      DateTime?
-  posterPath   String?
-  episodeCount Int
-  episodes     Episode[]
+  id            String         @id @default(cuid())
+  titleId       String
+  title         Title          @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  seasonNumber  Int
+  name          String
+  overview      String?
+  airDate       DateTime?
+  posterPath    String?
+  episodeCount  Int
+  episodes      Episode[]
+  contentEvents ContentEvent[]
 
   @@unique([titleId, seasonNumber])
 }
 
 model Episode {
-  id            String    @id @default(cuid())
+  id            String         @id @default(cuid())
   seasonId      String
-  season        Season    @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  season        Season         @relation(fields: [seasonId], references: [id], onDelete: Cascade)
   episodeNumber Int
   name          String
   overview      String?
   airDate       DateTime?
   runtime       Int?
+  contentEvents ContentEvent[]
 
   @@unique([seasonId, episodeNumber])
+}
+
+/// Tracker: beim Sync gegen TMDB erkannte Änderungen an einem Titel.
+enum ContentEventType {
+  NEW_SEASON
+  NEW_EPISODE
+  RELEASE_DATE
+  DATE_CHANGED
+}
+
+enum ReleaseKind {
+  THEATRICAL
+  DIGITAL
+  EPISODE_AIR
+  SEASON_AIR
+}
+
+model ContentEvent {
+  id            String           @id @default(cuid())
+  titleId       String
+  title         Title            @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  type          ContentEventType
+  releaseKind   ReleaseKind?
+  seasonId      String?
+  season        Season?          @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+  episodeId     String?
+  episode       Episode?         @relation(fields: [episodeId], references: [id], onDelete: SetNull)
+  seasonNumber  Int?
+  episodeNumber Int?
+  /// Betroffener Termin (UTC Mitternacht), z. B. neuer Kinostart oder Ausstrahlung.
+  eventDate     DateTime?
+  /// Nur bei DATE_CHANGED: bisheriger Termin.
+  previousDate  DateTime?
+  /// Fachlicher Schlüssel zur Deduplizierung pro Titel (siehe apps/api/src/tracker/detect.ts).
+  dedupeKey     String
+  detectedAt    DateTime         @default(now())
+
+  @@unique([titleId, dedupeKey])
+  @@index([detectedAt])
 }

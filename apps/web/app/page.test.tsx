@@ -15,4 +15,13 @@ describe("HomePage", () => {
 
     expect(screen.getByText(/Watchlists für Filme und Serien/)).toBeInTheDocument();
   });
+
+  it("verlinkt auf die Suche", () => {
+    render(<HomePage />);
+
+    expect(screen.getByRole("link", { name: "Filme und Serien suchen" })).toHaveAttribute(
+      "href",
+      "/search",
+    );
+  });
 });

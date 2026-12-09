@@ -122,8 +122,9 @@ pnpm --filter @myseries/api start:worker # Worker aus dist/
 Beim Start werden die Umgebungsvariablen mit zod validiert (die `.env` im Repo-Root wird geladen,
 bereits gesetzte Variablen haben Vorrang). Pflicht sind `DATABASE_URL` und `TMDB_API_KEY` (letzterer
 nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV`, `WEB_URL`,
-`COOKIE_SECURE`, `TRUST_PROXY`, `TMDB_LANGUAGE` (Default `de-DE`) und `TITLE_CACHE_TTL_HOURS`
-(Default `24`), siehe `.env.example`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
+`COOKIE_SECURE`, `TRUST_PROXY`, `TMDB_LANGUAGE` (Default `de-DE`), `TMDB_REGION` (Region für
+Kino-/Digitaltermine, Default `CH`, Fallback DE, US) und `TITLE_CACHE_TTL_HOURS` (Default `24`),
+siehe `.env.example`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
 ab, die nur die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei
 `SIGTERM`/`SIGINT`.
 
@@ -208,6 +209,14 @@ Lint läuft über die gemeinsame Flat Config im Root (`eslint.config.js`) inkl. 
 für den Browser. Next.js lädt Env-Dateien nur aus `apps/web`; lokal daher bei Bedarf
 `apps/web/.env.local` anlegen (wird nicht eingecheckt). `NEXT_PUBLIC_*`-Werte landen im Client-Bundle,
 dort also nie Secrets ablegen.
+
+Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMDB-Key im Web):
+
+- `/search?q=…&page=…`: Suche mit Ergebnisliste, Pagination sowie Leer- und Fehlerzuständen.
+- `/titles/{id}` (z. B. `movie-603`, `tv-1399`): Film- bzw. Serien-Detail, bei Serien Staffeln mit
+  Episoden; unbekannte IDs liefern die 404-Seite.
+- Bilder kommen von `image.tmdb.org` (`images.remotePatterns` in `next.config.ts`).
+- Die TMDB-Attribution (Logo `public/tmdb-logo.svg` und Hinweistext) steht im Footer des Layouts.
 
 ## Hosting
 

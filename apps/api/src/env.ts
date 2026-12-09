@@ -37,6 +37,11 @@ const envSchema = z.object({
     .string()
     .regex(/^[a-z]{2}(-[A-Z]{2})?$/, { error: "muss z. B. de-DE sein" })
     .default("de-DE"),
+  /** Region (ISO 3166-1) für Kino- und Digitaltermine; Fallback DE, dann US. */
+  TMDB_REGION: z
+    .string()
+    .regex(/^[A-Z]{2}$/, { error: "muss ein Ländercode wie CH sein" })
+    .default("CH"),
   /** Gültigkeit zwischengespeicherter Katalogdaten (Title.fetchedAt) in Stunden. */
   TITLE_CACHE_TTL_HOURS: z.coerce.number().positive().max(8760).default(24),
 });

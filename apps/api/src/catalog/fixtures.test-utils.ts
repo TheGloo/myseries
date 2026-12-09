@@ -26,11 +26,17 @@ export function movie(id: number, overrides: Partial<TmdbMovie> = {}): TmdbMovie
       { id: 28, name: "Action" },
       { id: 878, name: "Science Fiction" },
     ],
+    theatricalReleaseDate: "1999-06-17",
+    digitalReleaseDate: null,
     ...overrides,
   };
 }
 
-export function episode(seasonNumber: number, episodeNumber: number): TmdbEpisode {
+export function episode(
+  seasonNumber: number,
+  episodeNumber: number,
+  overrides: Partial<TmdbEpisode> = {},
+): TmdbEpisode {
   return {
     id: seasonNumber * 1000 + episodeNumber,
     seasonNumber,
@@ -40,10 +46,15 @@ export function episode(seasonNumber: number, episodeNumber: number): TmdbEpisod
     airDate: `2011-04-${String(10 + episodeNumber).padStart(2, "0")}`,
     runtime: 55,
     stillPath: null,
+    ...overrides,
   };
 }
 
-export function season(seasonNumber: number, episodeNumbers: number[]): TmdbSeason {
+export function season(
+  seasonNumber: number,
+  episodeNumbers: number[],
+  overrides: Partial<TmdbSeason> = {},
+): TmdbSeason {
   return {
     id: seasonNumber,
     seasonNumber,
@@ -53,6 +64,8 @@ export function season(seasonNumber: number, episodeNumbers: number[]): TmdbSeas
     posterPath: null,
     episodeCount: episodeNumbers.length,
     episodes: episodeNumbers.map((n) => episode(seasonNumber, n)),
+    episodesLoaded: true,
+    ...overrides,
   };
 }
 

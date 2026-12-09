@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
 import { requireDatabaseInCi } from "../test/db.js";
 import { TmdbNotFoundError, TmdbUnavailableError } from "../tmdb/index.js";
-import { createTmdbMock, movie, season, tvShow } from "./fixtures.test-utils.js";
+import { createTmdbMock, episode, movie, season, tvShow } from "./fixtures.test-utils.js";
 
 /**
  * Tests gegen die Test-DB (DATABASE_URL, migriert). In CI ist die DB Pflicht;
@@ -224,5 +224,161 @@ describe.skipIf(!dbReady)("GET /titles/:id (mit Test-DB)", () => {
     await app.inject({ method: "GET", url: `/titles/movie-${MOVIE_ID}` });
 
     expect(tmdb.getMovie).toHaveBeenCalledTimes(2);
+  });
+
+  describe("ContentEvents beim Sync", () => {
+    const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
+
+    async function events(tmdbId: number) {
+      return prisma.contentEvent.findMany({
+        where: { title: { tmdbId } },
+        orderBy: { dedupeKey: "asc" },
+      });
+    }
+
+    it("erzeugt bei Erstanlage keine Events", async () => {
+      tmdb.getMovie.mockResolvedValue(movie(MOVIE_ID, { digitalReleaseDate: "1999-09-21" }));
+      tmdb.getTv.mockResolvedValue(tvShow(TV_ID, [season(1, [1, 2])]));
+
+      await app.inject({ method: "GET", url: `/titles/movie-${MOVIE_ID}` });
+      await app.inject({ method: "GET", url: `/titles/tv-${TV_ID}` });
+
+      expect(await events(MOVIE_ID)).toEqual([]);
+      expect(await events(TV_ID)).toEqual([]);
+      const stored = await prisma.title.findUniqueOrThrow({
+        where: { type_tmdbId: { type: TitleType.MOVIE, tmdbId: MOVIE_ID } },
+      });
+      expect(stored.theatricalReleaseDate).toEqual(day("1999-06-17"));
+      expect(stored.digitalReleaseDate).toEqual(day("1999-09-21"));
+      expect(stored.lastCheckedAt).toEqual(stored.fetchedAt);
+    });
+
+    it("erzeugt nach Ablauf der TTL Events für Filmtermine", async () => {
+      tmdb.getMovie.mockResolvedValue(movie(MOVIE_ID));
+      await app.inject({ method: "GET", url: `/titles/movie-${MOVIE_ID}` });
+      await ageTitle(TitleType.MOVIE, MOVIE_ID, 25);
+      tmdb.getMovie.mockResolvedValue(
+        movie(MOVIE_ID, { theatricalReleaseDate: "1999-06-24", digitalReleaseDate: "1999-11-30" }),
+      );
+
+      const response = await app.inject({ method: "GET", url: `/titles/movie-${MOVIE_ID}` });
+
+      expect(response.statusCode).toBe(200);
+      expect(await events(MOVIE_ID)).toEqual([
+        expect.objectContaining({
+          type: "RELEASE_DATE",
+          releaseKind: "DIGITAL",
+          eventDate: day("1999-11-30"),
+          previousDate: null,
+          seasonId: null,
+          episodeId: null,
+        }),
+        expect.objectContaining({
+          type: "DATE_CHANGED",
+          releaseKind: "THEATRICAL",
+          eventDate: day("1999-06-24"),
+          previousDate: day("1999-06-17"),
+        }),
+      ]);
+    });
+
+    it("erzeugt nach Ablauf der TTL Events für Staffeln und Episoden mit Verknüpfung", async () => {
+      tmdb.getTv.mockResolvedValue(tvShow(TV_ID, [season(1, [1, 2])]));
+      await app.inject({ method: "GET", url: `/titles/tv-${TV_ID}` });
+      await ageTitle(TitleType.TV, TV_ID, 25);
+      tmdb.getTv.mockResolvedValue(
+        tvShow(TV_ID, [
+          season(1, [1, 2, 3], {
+            episodes: [
+              episode(1, 1),
+              episode(1, 2, { airDate: "2011-05-01" }),
+              episode(1, 3, { airDate: null }),
+            ],
+          }),
+          season(2, [1], { airDate: "2012-04-01" }),
+        ]),
+      );
+
+      await app.inject({ method: "GET", url: `/titles/tv-${TV_ID}` });
+
+      expect(tmdb.getTv).toHaveBeenLastCalledWith(TV_ID, { knownSeasons: new Map([[1, 2]]) });
+      const seasons = await prisma.season.findMany({
+        where: { title: { tmdbId: TV_ID } },
+        include: { episodes: true },
+      });
+      const season1 = seasons.find((s) => s.seasonNumber === 1);
+      const season2 = seasons.find((s) => s.seasonNumber === 2);
+      const episode2 = season1?.episodes.find((e) => e.episodeNumber === 2);
+      const episode3 = season1?.episodes.find((e) => e.episodeNumber === 3);
+      expect(await events(TV_ID)).toEqual([
+        expect.objectContaining({
+          type: "DATE_CHANGED",
+          releaseKind: "EPISODE_AIR",
+          seasonNumber: 1,
+          episodeNumber: 2,
+          seasonId: season1?.id,
+          episodeId: episode2?.id,
+          eventDate: day("2011-05-01"),
+          previousDate: day("2011-04-12"),
+        }),
+        expect.objectContaining({
+          type: "NEW_EPISODE",
+          seasonNumber: 1,
+          episodeNumber: 3,
+          seasonId: season1?.id,
+          episodeId: episode3?.id,
+          eventDate: null,
+        }),
+        expect.objectContaining({
+          type: "NEW_SEASON",
+          releaseKind: "SEASON_AIR",
+          seasonNumber: 2,
+          episodeNumber: null,
+          seasonId: season2?.id,
+          episodeId: null,
+          eventDate: day("2012-04-01"),
+        }),
+      ]);
+    });
+
+    it("erzeugt bei wiederholtem Sync keine Duplikate", async () => {
+      tmdb.getMovie.mockResolvedValue(movie(MOVIE_ID));
+      await app.inject({ method: "GET", url: `/titles/movie-${MOVIE_ID}` });
+      tmdb.getMovie.mockResolvedValue(movie(MOVIE_ID, { digitalReleaseDate: "1999-11-30" }));
+
+      await ageTitle(TitleType.MOVIE, MOVIE_ID, 25);
+      await app.inject({ method: "GET", url: `/titles/movie-${MOVIE_ID}` });
+      const afterFirst = await events(MOVIE_ID);
+      // Gleiches Ereignis erneut erkannt: alter Stand ohne Termin, neuer Stand mit Termin.
+      await prisma.title.update({
+        where: { type_tmdbId: { type: TitleType.MOVIE, tmdbId: MOVIE_ID } },
+        data: { digitalReleaseDate: null },
+      });
+      await ageTitle(TitleType.MOVIE, MOVIE_ID, 25);
+      await app.inject({ method: "GET", url: `/titles/movie-${MOVIE_ID}` });
+      // Unveränderter Stand.
+      await ageTitle(TitleType.MOVIE, MOVIE_ID, 25);
+      await app.inject({ method: "GET", url: `/titles/movie-${MOVIE_ID}` });
+
+      expect(tmdb.getMovie).toHaveBeenCalledTimes(4);
+      expect(afterFirst).toHaveLength(1);
+      expect(await events(MOVIE_ID)).toEqual(afterFirst);
+    });
+
+    it("behält Episoden von Staffeln, deren Details nicht geladen wurden", async () => {
+      tmdb.getTv.mockResolvedValue(tvShow(TV_ID, [season(1, [1, 2]), season(2, [1])]));
+      await app.inject({ method: "GET", url: `/titles/tv-${TV_ID}` });
+      await ageTitle(TitleType.TV, TV_ID, 25);
+      tmdb.getTv.mockResolvedValue(
+        tvShow(TV_ID, [season(1, [], { episodeCount: 2, episodesLoaded: false }), season(2, [1])]),
+      );
+
+      const response = await app.inject({ method: "GET", url: `/titles/tv-${TV_ID}` });
+
+      expect(
+        response.json().seasons.map((s: { episodes: unknown[] }) => s.episodes.length) as number[],
+      ).toEqual([2, 1]);
+      expect(await events(TV_ID)).toEqual([]);
+    });
   });
 });

@@ -1,0 +1,243 @@
+:root {
+  --tmdb-dark-blue: #0d253f;
+  --tmdb-light-blue: #01b4e4;
+  --tmdb-light-green: #90cea1;
+  --text: #1b1b1b;
+  --muted: #5c6670;
+  --border: #d9dee3;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--text);
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+a {
+  color: #0b5cad;
+}
+
+.site-header {
+  background: var(--tmdb-dark-blue);
+}
+
+.site-header nav {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.site-header a {
+  color: #fff;
+  text-decoration: none;
+}
+
+.site-brand {
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.site-footer p {
+  margin: 0.5rem 0 0;
+}
+
+.search-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.search-form label {
+  width: 100%;
+  font-weight: 600;
+}
+
+.search-form input {
+  flex: 1;
+  min-width: 200px;
+  padding: 0.5rem;
+  font-size: 1rem;
+}
+
+.search-form button {
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+}
+
+.search-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.search-result {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+}
+
+.search-result-name {
+  font-weight: 600;
+}
+
+.search-result-year {
+  color: var(--muted);
+}
+
+.poster,
+.poster-placeholder {
+  flex-shrink: 0;
+  border-radius: 4px;
+  height: auto;
+}
+
+.poster-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.75rem;
+  background: #e8ebee;
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.badge-movie {
+  background: var(--tmdb-light-blue);
+  color: var(--tmdb-dark-blue);
+}
+
+.badge-tv {
+  background: var(--tmdb-light-green);
+  color: var(--tmdb-dark-blue);
+}
+
+.pagination {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.error {
+  color: #a4161a;
+}
+
+.backdrop {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 360px;
+  overflow: hidden;
+  border-radius: 6px;
+  margin-bottom: 1.5rem;
+}
+
+.backdrop-image {
+  object-fit: cover;
+}
+
+.title-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+
+.title-head > div {
+  flex: 1;
+  min-width: 260px;
+}
+
+.original-name {
+  color: var(--muted);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.facts dt {
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.seasons {
+  margin-top: 2rem;
+}
+
+.season {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.season summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.season table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.5rem;
+}
+
+.season th,
+.season td {
+  text-align: left;
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}

@@ -92,21 +92,88 @@ export const searchPageSchema = z.object({
   results: z.array(z.looseObject({ media_type: z.string().optional() })),
 });
 
-export const movieSchema = z
-  .object({
-    id,
-    title: z.string(),
-    original_title: optionalText,
-    overview: optionalText,
-    poster_path: optionalText,
-    backdrop_path: optionalText,
-    release_date: optionalText,
-    runtime: optionalNumber,
-    status: optionalText,
-    imdb_id: optionalText,
-    genres,
+/** Ein Eintrag aus `release_dates.results[].release_dates` (unbrauchbare werden verworfen). */
+const releaseDateEntrySchema = z.looseObject({
+  release_date: z.string().nullish(),
+  type: z.number().int().nullish(),
+});
+
+/** `append_to_response=release_dates`: Termine je Land (ISO 3166-1). */
+const releaseDatesSchema = z
+  .looseObject({
+    results: z
+      .array(
+        z.looseObject({
+          iso_3166_1: z.string(),
+          release_dates: z
+            .array(releaseDateEntrySchema)
+            .nullish()
+            .transform((value) => value ?? []),
+        }),
+      )
+      .nullish()
+      .transform((value) => value ?? []),
   })
-  .transform((raw): TmdbMovie => ({
+  .nullish()
+  .transform((value) => value?.results ?? []);
+export type RawReleaseDates = z.output<typeof releaseDatesSchema>;
+
+export const movieSchema = z.object({
+  id,
+  title: z.string(),
+  original_title: optionalText,
+  overview: optionalText,
+  poster_path: optionalText,
+  backdrop_path: optionalText,
+  release_date: optionalText,
+  runtime: optionalNumber,
+  status: optionalText,
+  imdb_id: optionalText,
+  genres,
+  release_dates: releaseDatesSchema,
+});
+export type RawMovie = z.output<typeof movieSchema>;
+
+/** TMDB-Release-Typen (https://developer.themoviedb.org/reference/movie-release-dates). */
+export const RELEASE_TYPE_THEATRICAL_LIMITED = 2;
+export const RELEASE_TYPE_THEATRICAL = 3;
+export const RELEASE_TYPE_DIGITAL = 4;
+
+/** Fallback-Regionen, falls die konfigurierte Region keinen passenden Termin hat. */
+export const RELEASE_FALLBACK_REGIONS = ["DE", "US"] as const;
+
+/**
+ * Wählt den frühesten Termin der bevorzugten Typen: Pro Region (konfigurierte
+ * zuerst, dann Fallbacks) wird jeder Typ in `typePriority` der Reihe nach
+ * geprüft; die erste Region mit Treffer gewinnt. Ergebnis als YYYY-MM-DD.
+ */
+export function pickReleaseDate(
+  results: RawReleaseDates,
+  region: string,
+  typePriority: readonly number[],
+): string | null {
+  const regions = [region, ...RELEASE_FALLBACK_REGIONS.filter((r) => r !== region)];
+  for (const country of regions) {
+    const entry = results.find((r) => r.iso_3166_1.toUpperCase() === country);
+    if (!entry) {
+      continue;
+    }
+    for (const type of typePriority) {
+      const dates = entry.release_dates
+        .filter((d) => d.type === type)
+        .map((d) => d.release_date?.slice(0, 10) ?? "")
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .sort();
+      if (dates[0]) {
+        return dates[0];
+      }
+    }
+  }
+  return null;
+}
+
+export function movieFromRaw(raw: RawMovie, region: string): TmdbMovie {
+  return {
     id: raw.id,
     title: raw.title,
     originalTitle: raw.original_title,
@@ -118,7 +185,13 @@ export const movieSchema = z
     status: raw.status,
     imdbId: raw.imdb_id,
     genres: raw.genres,
-  }));
+    theatricalReleaseDate: pickReleaseDate(raw.release_dates, region, [
+      RELEASE_TYPE_THEATRICAL,
+      RELEASE_TYPE_THEATRICAL_LIMITED,
+    ]),
+    digitalReleaseDate: pickReleaseDate(raw.release_dates, region, [RELEASE_TYPE_DIGITAL]),
+  };
+}
 
 export const episodeSchema = z
   .object({
@@ -177,6 +250,7 @@ export const seasonDetailsSchema = z
     posterPath: raw.poster_path,
     episodeCount: raw.episodes.length,
     episodes: raw.episodes,
+    episodesLoaded: true,
   }));
 
 export function seasonFromSummary(raw: RawSeasonSummary): TmdbSeason {
@@ -189,6 +263,7 @@ export function seasonFromSummary(raw: RawSeasonSummary): TmdbSeason {
     posterPath: raw.poster_path,
     episodeCount: raw.episode_count ?? 0,
     episodes: [],
+    episodesLoaded: false,
   };
 }
 
