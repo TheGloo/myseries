@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
 import { FormField } from "@/components/FormField";
 import {
@@ -13,6 +13,8 @@ import {
   validatePasswordResetRequest,
 } from "@/lib/auth";
 import { requestPasswordReset } from "@/lib/auth-client";
+
+import styles from "./AuthForm.module.css";
 
 export const RESET_REQUESTED_MESSAGE =
   "Falls ein Konto mit dieser E-Mail-Adresse existiert, haben wir dir einen Link zum Zurücksetzen " +
@@ -28,9 +30,14 @@ export function ForgotPasswordForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
+  // Sperre gegen Doppelabsendung (greift auch vor dem nächsten Render).
+  const submitting = useRef(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) {
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const input: PasswordResetRequestInput = { email: String(data.get("email") ?? "") };
     const fieldErrors = validatePasswordResetRequest(input);
@@ -40,8 +47,10 @@ export function ForgotPasswordForm() {
       return;
     }
 
+    submitting.current = true;
     setPending(true);
     const result = await requestPasswordReset(input);
+    submitting.current = false;
     setPending(false);
     if (!result.ok) {
       const { status } = result.error;
@@ -55,26 +64,28 @@ export function ForgotPasswordForm() {
 
   if (done) {
     return (
-      <div className="auth-form">
-        <p role="status" className="notice">
+      <div className={styles.form}>
+        <p role="status" className={`notice ${styles.message}`}>
           {RESET_REQUESTED_MESSAGE}
         </p>
-        <p>
-          <Link href="/login">Zurück zur Anmeldung</Link>
-        </p>
+        <div className={styles.links}>
+          <p>
+            <Link href="/login">Zurück zur Anmeldung</Link>
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
     <form
-      className="auth-form"
+      className={styles.form}
       onSubmit={handleSubmit}
       noValidate
       aria-label="Passwort zurücksetzen"
     >
       {formError ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${styles.message}`}>
           {formError}
         </p>
       ) : null}
@@ -87,12 +98,19 @@ export function ForgotPasswordForm() {
         maxLength={EMAIL_MAX_LENGTH}
         error={errors.email}
       />
-      <button type="submit" disabled={pending}>
+      <button
+        type="submit"
+        className={`btn btn-primary ${styles.submit}`}
+        disabled={pending}
+        aria-busy={pending}
+      >
         {pending ? "Wird gesendet …" : "Link anfordern"}
       </button>
-      <p>
-        <Link href="/login">Zurück zur Anmeldung</Link>
-      </p>
+      <div className={styles.links}>
+        <p>
+          <Link href="/login">Zurück zur Anmeldung</Link>
+        </p>
+      </div>
     </form>
   );
 }

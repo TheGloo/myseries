@@ -158,6 +158,35 @@ und künftige Stellen (Header, Kommentare).
 - Initialen sind immer `aria-hidden`. Bild-Alt «Avatar von …»; mit `decorative` (Name steht
   daneben) `alt=""`.
 
+### AuthCard und Auth-Formulare
+
+`components/AuthCard.tsx` (Stile in `AuthCard.module.css`) ist der Rahmen für Login,
+Registrierung, Passwort vergessen/neu, E-Mail-Abmeldung und die 404-Seite.
+
+```tsx
+import { AuthCard } from "@/components/AuthCard";
+
+<AuthCard
+  title="Anmelden"
+  footer={{ text: "Noch kein Konto?", href: "/registrieren", label: "Registrieren" }}
+>
+  <LoginForm next={next} />
+</AuthCard>;
+```
+
+- Rendert das `<main>` der Seite, darin eine zentrierte Karte (`surface`, max. 28rem breit) mit
+  dem Schriftzug «MySeries» als Text, dem Titel als `<h1>` (beschriftet die Karte per
+  `aria-labelledby`), dem Inhalt und optional einem Fusszeilen-Link (`footer`).
+- Ab 360px ohne horizontales Scrollen: Karte `width: 100%`, Eingabefelder `width: 100%`, lange
+  Wörter brechen um (`overflow-wrap: anywhere`).
+- Formulare darin nutzen `components/AuthForm.module.css`: `.form` (Spalte mit Abstand),
+  `.submit` (Primär-Button über volle Breite, zusammen mit `.btn .btn-primary`), `.message`
+  (umrandete Box für `.error`/`.notice`), `.links` (Sekundär-Links).
+- Barrierefreiheit: Feldfehler über `FormField` (`id`, `aria-describedby`, `aria-invalid`),
+  Formularfehler mit `role="alert"`, Erfolg mit `role="status"`. Während des Absendens ist der
+  Button `disabled` mit `aria-busy="true"` und Lade-Text («Wird angemeldet …»); ein Ref sperrt
+  zusätzlich eine zweite Absendung, bis die Antwort da ist.
+
 ## Konventionen
 
 1. Seiten und Komponenten verwenden **nur Tokens** (`var(--color-…)`, `var(--space-…)` usw.),
@@ -195,18 +224,18 @@ Regeln für die Folgetasks:
 | `search-result`              | `components/SearchResults.tsx`                                                                                                                                                                                                                                                                                    | MYS-58           | offen                          |
 | `search-result-name`         | `components/SearchResults.tsx`                                                                                                                                                                                                                                                                                    | MYS-58           | offen                          |
 | `search-result-year`         | `components/SearchResults.tsx`, _`components/WatchlistDetail.tsx`_, _`components/SharedWatchlist.tsx`_                                                                                                                                                                                                            | MYS-58           | offen                          |
-| `backdrop`                   | `components/TitleDetail.tsx`                                                                                                                                                                                                                                                                                      | MYS-58           | offen                          |
-| `backdrop-image`             | `components/TitleDetail.tsx`                                                                                                                                                                                                                                                                                      | MYS-58           | offen                          |
-| `title-head`                 | `components/TitleDetail.tsx`                                                                                                                                                                                                                                                                                      | MYS-58           | offen                          |
-| `facts`                      | `components/TitleDetail.tsx`, _`app/profil/page.tsx`_                                                                                                                                                                                                                                                             | MYS-58           | offen                          |
-| `original-name`              | `components/TitleDetail.tsx`                                                                                                                                                                                                                                                                                      | MYS-58           | offen                          |
+| `backdrop`                   | `components/TitleDetail.tsx`                                                                                                                                                                                                                                                                                      | MYS-58           | migriert (MYS-69)              |
+| `backdrop-image`             | `components/TitleDetail.tsx`                                                                                                                                                                                                                                                                                      | MYS-58           | migriert (MYS-69)              |
+| `title-head`                 | `components/TitleDetail.tsx`                                                                                                                                                                                                                                                                                      | MYS-58           | migriert (MYS-69)              |
+| `facts`                      | `components/TitleDetail.tsx`, _`app/profil/page.tsx`_                                                                                                                                                                                                                                                             | MYS-58           | teilw. migriert (MYS-69)       |
+| `original-name`              | `components/TitleDetail.tsx`                                                                                                                                                                                                                                                                                      | MYS-58           | migriert (MYS-69)              |
 | `seasons`                    | `components/SeasonList.tsx`                                                                                                                                                                                                                                                                                       | MYS-58           | offen                          |
 | `season`                     | `components/SeasonList.tsx`                                                                                                                                                                                                                                                                                       | MYS-58           | offen                          |
 | `season-progress`            | `components/SeasonList.tsx`                                                                                                                                                                                                                                                                                       | MYS-58           | offen                          |
 | `season-actions`             | `components/SeasonList.tsx`                                                                                                                                                                                                                                                                                       | MYS-58           | offen                          |
-| `title-alerts`               | `components/TitleAlertSettings.tsx`                                                                                                                                                                                                                                                                               | MYS-58           | offen                          |
-| `watchlist-button`           | `components/WatchlistButton.tsx` (auf der Titel-Detailseite)                                                                                                                                                                                                                                                      | MYS-58           | offen                          |
-| `memberships`                | `components/WatchlistButton.tsx` (auf der Titel-Detailseite)                                                                                                                                                                                                                                                      | MYS-58           | offen                          |
+| `title-alerts`               | `components/TitleAlertSettings.tsx`                                                                                                                                                                                                                                                                               | MYS-58           | migriert (MYS-69)              |
+| `watchlist-button`           | `components/WatchlistButton.tsx` (auf der Titel-Detailseite)                                                                                                                                                                                                                                                      | MYS-58           | migriert (MYS-69)              |
+| `memberships`                | `components/WatchlistButton.tsx` (auf der Titel-Detailseite)                                                                                                                                                                                                                                                      | MYS-58           | migriert (MYS-69)              |
 | `watchlist-list`             | `components/WatchlistOverview.tsx`, _`components/UserProfile.tsx`_                                                                                                                                                                                                                                                | MYS-59           | offen                          |
 | `watchlist-row`              | `components/WatchlistOverview.tsx`, _`components/UserProfile.tsx`_                                                                                                                                                                                                                                                | MYS-59           | offen                          |
 | `watchlist-name`             | `components/WatchlistOverview.tsx`, _`components/UserProfile.tsx`_                                                                                                                                                                                                                                                | MYS-59           | offen                          |
@@ -256,6 +285,10 @@ Hinweise:
 - `auth-page` und `auth-form` wurden in MYS-66 zusätzlich aus `app/email-abmelden/page.tsx` und
   `components/UnsubscribeForm.tsx` (Rest, E-Mail-Abmeldung) entfernt; die globalen Regeln bleiben,
   bis MYS-61 die übrigen Verwendungen migriert hat.
+- MYS-71 hat `auth-page` aus `app/login`, `app/registrieren`, `app/passwort-vergessen` und
+  `app/passwort-neu` sowie `auth-form` aus `LoginForm`, `RegisterForm`, `ForgotPasswordForm` und
+  `ResetPasswordForm` entfernt (ersetzt durch `AuthCard` bzw. `AuthForm.module.css`). Übrig sind
+  die Verwendungen in Profil und Einstellungen (MYS-61); erst danach die globalen Regeln löschen.
 - `site-header` kam im Abschnitt nur als Elternselektor der Benachrichtigungsliste vor; die Klasse
   selbst steht im Abschnitt «Header, Footer» und gehört zu MYS-63. Ebenso gehören die Klassen
   dieses Abschnitts (`site-*`, `logout-*`, `theme-*`) zu MYS-63; sie sind keine Altklassen im
@@ -268,6 +301,32 @@ Hinweise:
   Aufräum-Task entfernt. `profile-page` bleibt, bis MYS-59 `app/u/[username]/watchlists/[id]`
   migriert hat.
 - Kursiv markierte Dateien gehören einem anderen Task als die Klasse (geteilte Verwendung).
-- Rest-Stellen ohne Altklassen (`app/not-found.tsx`, `components/ProfileNotFound.tsx`,
+- Rest-Stellen ohne Altklassen (`app/not-found.tsx` – seit MYS-71 mit `AuthCard` –,
+  `components/ProfileNotFound.tsx`,
   `components/FormField.tsx`, `components/ReminderField.tsx`) nutzen nur Basis-Stile und mussten
   nicht migriert werden.
+- MYS-69 (Titel-Detailseite, Teil von MYS-58) hat `TitleDetail.tsx`, `WatchlistButton.tsx`,
+  `TitleAlertSettings.tsx`, `ReminderField.tsx` und `app/titles/[id]/page.tsx` auf CSS Modules
+  umgestellt. Die Altklassen mit Status «migriert (MYS-69)» kommen dort nicht mehr vor; ihre Regeln
+  stehen aber noch in `globals.css` (der Task durfte `globals.css` nicht ändern) und werden von
+  einem eigenen Aufräum-Task entfernt. `facts` wird noch in `app/profil/page.tsx` verwendet,
+  `auth-form` nicht mehr in `TitleAlertSettings.tsx`, `inline-form` nur noch in
+  `WatchlistOverview.tsx`. Die Typ-Badges der Detailseite nutzen `.badge-accent` (Film) bzw.
+  `.badge-primary` (Serie) statt `.badge-movie`/`.badge-tv`.
+
+### Titel-Detailseite
+
+`components/TitleDetail.tsx` (Stile in `TitleDetail.module.css`) rendert den Kopfbereich und nimmt
+die Aktionen über die Prop `actions` entgegen (die Seite übergibt `WatchlistButton` und
+`TitleAlertSettings`).
+
+- Unter 768px einspaltig (Poster zentriert, max. 13rem), ab 768px zweispaltig (Poster 16rem | Infos).
+- Backdrop nur, wenn `backdropPath` gesetzt ist (`tmdbImageUrl(…, "w1280")`); abgedunkelt mit
+  `color-mix(in srgb, var(--color-bg) 85–92%, transparent)`, unten deckend `--color-bg`. Ohne
+  Backdrop nur Poster bzw. Platzhalter.
+- Titel mit Jahr, Typ als Badge, Genres als `.badge`-Liste, Fakten, Handlung.
+- Aktionen als Panels (`surface`): «Zur Watchlist» als `.btn-primary`, Alerts «Speichern» als
+  `.btn-secondary`, «Auf Standard zurücksetzen» als `.btn-text`. Ladezustand mit `role="status"`
+  und Kreis-Indikator (ohne Animation bei `prefers-reduced-motion`), Fehler mit `role="alert"`,
+  aktive Zustände als Badge («In deiner Watchlist», «Alerts aktiv»/«Alerts pausiert»), laufende
+  Aktionen mit `aria-busy`.

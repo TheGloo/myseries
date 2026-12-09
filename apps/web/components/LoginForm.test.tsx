@@ -67,6 +67,62 @@ describe("LoginForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Zu viele Versuche.");
   });
 
+  it("verknüpft Feldfehler per aria-describedby und markiert Felder als ungültig", async () => {
+    mockFetchResponse(200, { user: userFixture });
+    render(<LoginForm next="/" />);
+
+    const email = screen.getByLabelText("E-Mail");
+    const password = screen.getByLabelText("Passwort");
+    expect(email).not.toHaveAttribute("aria-invalid");
+    expect(email).not.toHaveAttribute("aria-describedby");
+
+    fillAndSubmit("", "");
+
+    const emailError = await screen.findByText("Bitte gib deine E-Mail-Adresse ein.");
+    const passwordError = screen.getByText("Bitte gib dein Passwort ein.");
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(password).toHaveAttribute("aria-invalid", "true");
+    expect(emailError.id).not.toBe("");
+    expect(email).toHaveAttribute("aria-describedby", emailError.id);
+    expect(password).toHaveAttribute("aria-describedby", passwordError.id);
+    expect(email).toHaveAccessibleDescription("Bitte gib deine E-Mail-Adresse ein.");
+  });
+
+  it("zeigt den Lade-Zustand und verhindert eine Doppelabsendung", async () => {
+    let resolveFetch: (response: Response) => void = () => undefined;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<LoginForm next="/" />);
+
+    fillAndSubmit("anna@example.com", "falsch");
+
+    const button = await screen.findByRole("button", { name: "Wird angemeldet …" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+
+    // Erneutes Absenden (z. B. Enter im Feld) löst keine zweite Anfrage aus.
+    fireEvent.submit(screen.getByRole("form", { name: "Anmelden" }));
+    fireEvent.submit(screen.getByRole("form", { name: "Anmelden" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    resolveFetch(
+      new Response(JSON.stringify({ error: { code: "INVALID_CREDENTIALS", message: "x" } }), {
+        status: 401,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("E-Mail oder Passwort ist falsch.");
+    const idle = screen.getByRole("button", { name: "Anmelden" });
+    expect(idle).toBeEnabled();
+    expect(idle).toHaveAttribute("aria-busy", "false");
+  });
+
   it("verlinkt die Registrierung mit dem next-Parameter", () => {
     render(<LoginForm next="/profil" />);
     expect(screen.getByRole("link", { name: "Registrieren" })).toHaveAttribute(

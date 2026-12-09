@@ -1,5 +1,7 @@
 import { isReminderMode, MAX_REMINDER_DAYS_BEFORE, type ReminderDraft } from "@/lib/alerts";
 
+import styles from "./ReminderField.module.css";
+
 interface ReminderFieldProps {
   /** Präfix für die Element-IDs (eindeutig pro Seite). */
   idPrefix: string;
@@ -48,9 +50,10 @@ export function ReminderField({
         </p>
       ) : null}
       {value.mode === "before" ? (
-        <>
+        <div className={styles.days}>
           <label htmlFor={daysId}>Tage vorher</label>
           <input
+            className={styles.daysInput}
             id={daysId}
             type="number"
             inputMode="numeric"
@@ -62,7 +65,7 @@ export function ReminderField({
             aria-describedby={errorId}
             onChange={(event) => onChange({ ...value, days: event.target.value })}
           />
-        </>
+        </div>
       ) : null}
       {error ? (
         <p id={errorId} className="form-error">
