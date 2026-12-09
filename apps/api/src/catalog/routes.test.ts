@@ -1,0 +1,200 @@
+import type { FastifyInstance } from "fastify";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "../app.js";
+import { TmdbAuthError, TmdbUnavailableError } from "../tmdb/index.js";
+import { createTmdbMock } from "./fixtures.test-utils.js";
+import { parseTitleId } from "./ids.js";
+
+// Diese Tests brauchen keine Datenbank: Suche wird nicht persistiert, und
+// ungültige Parameter werden vor dem Handler per JSON-Schema abgewiesen.
+
+describe("GET /titles/search", () => {
+  let app: FastifyInstance;
+  let tmdb: ReturnType<typeof createTmdbMock>;
+
+  beforeEach(() => {
+    tmdb = createTmdbMock();
+    app = buildApp({ tmdb });
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it("liefert Filme und Serien direkt aus TMDB", async () => {
+    tmdb.searchMulti.mockResolvedValue({
+      page: 2,
+      totalPages: 3,
+      totalResults: 42,
+      results: [
+        {
+          mediaType: "movie",
+          id: 603,
+          title: "Matrix",
+          originalTitle: "The Matrix",
+          overview: "Neo erwacht.",
+          posterPath: "/matrix.jpg",
+          backdropPath: null,
+          releaseDate: "1999-03-30",
+          popularity: 80,
+          voteAverage: 8.2,
+        },
+        {
+          mediaType: "tv",
+          id: 1399,
+          name: "Game of Thrones",
+          originalName: "Game of Thrones",
+          overview: null,
+          posterPath: null,
+          backdropPath: null,
+          firstAirDate: "2011-04-17",
+          popularity: 300,
+          voteAverage: 8.4,
+        },
+      ],
+    });
+
+    const response = await app.inject({ method: "GET", url: "/titles/search?q=matrix&page=2" });
+
+    expect(response.statusCode).toBe(200);
+    expect(tmdb.searchMulti).toHaveBeenCalledWith("matrix", 2);
+    expect(response.json()).toEqual({
+      page: 2,
+      totalPages: 3,
+      results: [
+        {
+          id: "movie-603",
+          type: "movie",
+          tmdbId: 603,
+          name: "Matrix",
+          posterPath: "/matrix.jpg",
+          releaseDate: "1999-03-30",
+          overview: "Neo erwacht.",
+        },
+        {
+          id: "tv-1399",
+          type: "tv",
+          tmdbId: 1399,
+          name: "Game of Thrones",
+          posterPath: null,
+          releaseDate: "2011-04-17",
+          overview: null,
+        },
+      ],
+    });
+  });
+
+  it("verwendet page=1 als Default und begrenzt totalPages auf 500", async () => {
+    tmdb.searchMulti.mockResolvedValue({
+      page: 1,
+      totalPages: 900,
+      totalResults: 18000,
+      results: [],
+    });
+
+    const response = await app.inject({ method: "GET", url: "/titles/search?q=a" });
+
+    expect(response.statusCode).toBe(200);
+    expect(tmdb.searchMulti).toHaveBeenCalledWith("a", 1);
+    expect(response.json()).toEqual({ page: 1, totalPages: 500, results: [] });
+  });
+
+  it.each([
+    ["ohne q", "/titles/search"],
+    ["mit leerem q", "/titles/search?q="],
+    ["mit q nur aus Leerzeichen", "/titles/search?q=%20%20"],
+    ["mit q über 100 Zeichen", `/titles/search?q=${"a".repeat(101)}`],
+    ["mit page=0", "/titles/search?q=matrix&page=0"],
+    ["mit page=501", "/titles/search?q=matrix&page=501"],
+    ["mit page=abc", "/titles/search?q=matrix&page=abc"],
+    ["mit page=1.5", "/titles/search?q=matrix&page=1.5"],
+  ])("liefert 400 %s", async (_name, url) => {
+    const response = await app.inject({ method: "GET", url });
+
+    expect(response.statusCode).toBe(400);
+    expect(tmdb.searchMulti).not.toHaveBeenCalled();
+  });
+
+  it("akzeptiert q mit genau 100 Zeichen und page=500", async () => {
+    tmdb.searchMulti.mockResolvedValue({
+      page: 500,
+      totalPages: 500,
+      totalResults: 0,
+      results: [],
+    });
+    const q = "a".repeat(100);
+
+    const response = await app.inject({ method: "GET", url: `/titles/search?q=${q}&page=500` });
+
+    expect(response.statusCode).toBe(200);
+    expect(tmdb.searchMulti).toHaveBeenCalledWith(q, 500);
+  });
+
+  it.each([
+    ["nicht erreichbar", new TmdbUnavailableError("TMDB nicht erreichbar")],
+    ["mit Auth-Fehler", new TmdbAuthError("ungültiger Key")],
+  ])("liefert 502, wenn TMDB %s ist", async (_name, error) => {
+    tmdb.searchMulti.mockRejectedValue(error);
+
+    const response = await app.inject({ method: "GET", url: "/titles/search?q=matrix" });
+
+    expect(response.statusCode).toBe(502);
+    expect(response.json()).toMatchObject({ statusCode: 502, error: "Bad Gateway" });
+  });
+});
+
+describe("GET /titles/:id (Validierung)", () => {
+  let app: FastifyInstance;
+  let tmdb: ReturnType<typeof createTmdbMock>;
+
+  beforeEach(() => {
+    tmdb = createTmdbMock();
+    app = buildApp({ tmdb });
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it.each([
+    "foo-1",
+    "movie-0",
+    "movie-abc",
+    "movie-01",
+    "tv-",
+    "tv-1-2",
+    "MOVIE-1",
+    "movie-12345678901",
+    "movie-2147483648",
+  ])("liefert 400 für id=%s", async (id) => {
+    const response = await app.inject({ method: "GET", url: `/titles/${id}` });
+
+    expect(response.statusCode).toBe(400);
+    expect(tmdb.getMovie).not.toHaveBeenCalled();
+    expect(tmdb.getTv).not.toHaveBeenCalled();
+  });
+});
+
+describe("buildApp ohne TmdbClient", () => {
+  it("registriert keine Katalog-Routen", async () => {
+    const app = buildApp();
+    const response = await app.inject({ method: "GET", url: "/titles/search?q=matrix" });
+    await app.close();
+
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+describe("parseTitleId", () => {
+  it("zerlegt gültige IDs", () => {
+    expect(parseTitleId("movie-603")).toEqual({ type: "movie", tmdbId: 603 });
+    expect(parseTitleId("tv-1399")).toEqual({ type: "tv", tmdbId: 1399 });
+  });
+
+  it("weist ungültige IDs und IDs ausserhalb von INTEGER ab", () => {
+    expect(parseTitleId("person-1")).toBeNull();
+    expect(parseTitleId("movie-0")).toBeNull();
+    expect(parseTitleId("movie-2147483648")).toBeNull();
+    expect(parseTitleId("movie-2147483647")).toEqual({ type: "movie", tmdbId: 2147483647 });
+  });
+});

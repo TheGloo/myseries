@@ -14,6 +14,16 @@ describe("loadEnv", () => {
     expect(env.LOG_LEVEL).toBe("info");
     expect(env.TMDB_LANGUAGE).toBe("de-DE");
     expect(env.TMDB_API_KEY).toBe(TMDB_API_KEY);
+    expect(env.TITLE_CACHE_TTL_HOURS).toBe(24);
+  });
+
+  it("validiert TITLE_CACHE_TTL_HOURS", () => {
+    expect(
+      loadEnv({ DATABASE_URL, TMDB_API_KEY, TITLE_CACHE_TTL_HOURS: "6" }).TITLE_CACHE_TTL_HOURS,
+    ).toBe(6);
+    expect(() => loadEnv({ DATABASE_URL, TMDB_API_KEY, TITLE_CACHE_TTL_HOURS: "0" })).toThrowError(
+      /TITLE_CACHE_TTL_HOURS: ungültiger Wert/,
+    );
   });
 
   it("übernimmt PORT als Zahl", () => {

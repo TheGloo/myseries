@@ -111,8 +111,8 @@ pnpm --filter @myseries/api start:worker # Worker aus dist/
 
 Beim Start werden die Umgebungsvariablen mit zod validiert (die `.env` im Repo-Root wird geladen,
 bereits gesetzte Variablen haben Vorrang). Pflicht sind `DATABASE_URL` und `TMDB_API_KEY` (letzterer
-nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV` und `TMDB_LANGUAGE`
-(Default `de-DE`). Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
+nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV`, `TMDB_LANGUAGE`
+(Default `de-DE`) und `TITLE_CACHE_TTL_HOURS` (Default `24`). Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
 die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei `SIGTERM`/`SIGINT`.
 
 ### TMDB-Client (`apps/api/src/tmdb`)
@@ -133,6 +133,27 @@ await tmdb.getTv(1399); // inkl. aller Staffeln und Episoden (append_to_response
   (nicht erreichbar nach allen Versuchen), Basisklasse `TmdbError`. Meldungen enthalten nie den Key.
 - Ein v4-Token (JWT, beginnt mit `eyJ`) wird als Bearer-Header gesendet, ein v3-Key als `api_key`.
 - Andere Module hängen nur vom Interface `TmdbClient` ab und können in Tests einen Mock injizieren.
+
+### Katalog (`apps/api/src/catalog`, Routen `/titles`)
+
+`buildApp({ tmdb, prisma?, titleCacheTtlHours? })` registriert die Katalog-Routen, sobald ein
+`TmdbClient` übergeben wird (`server.ts` erzeugt ihn aus der Env). Öffentliche Titel-IDs haben das
+Format `movie-<tmdbId>` bzw. `tv-<tmdbId>`.
+
+- `GET /titles/search?q=&page=`: `q` 1–100 Zeichen, `page` 1–500 (Default 1). Ergebnisse kommen
+  direkt von TMDB und werden nicht gespeichert: `page`, `totalPages` und `results` mit `id`,
+  `type`, `tmdbId`, `name`, `posterPath`, `releaseDate`, `overview`.
+- `GET /titles/:id`: liefert den Titel aus der DB, solange `fetchedAt` jünger als
+  `TITLE_CACHE_TTL_HOURS` (Default 24) ist. Sonst wird TMDB abgefragt und Title/Season/Episode in
+  einer Transaktion aktualisiert (entfallene Staffeln/Episoden werden gelöscht). Ist TMDB dann nicht
+  erreichbar, wird der veraltete Eintrag geliefert. Die Antwort enthält die interne `id`, die Felder
+  des Titles und bei Serien `seasons` mit `episodes` (aufsteigend sortiert).
+- Fehler: ungültige Parameter `400`, Titel bei TMDB unbekannt `404`, TMDB nicht erreichbar ohne
+  Cache-Eintrag `502`.
+
+Die DB-Tests (`catalog.db.test.ts`) brauchen eine migrierte DB unter `DATABASE_URL`. In CI sind sie
+Pflicht, lokal werden sie übersprungen, wenn keine DB erreichbar ist. Sie verwenden nur TMDB-IDs ab
+990000001 und räumen diese selbst auf. TMDB wird in allen Tests gemockt.
 
 ## Web (`@myseries/web`)
 
