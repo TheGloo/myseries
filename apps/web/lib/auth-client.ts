@@ -22,7 +22,7 @@ export function postAuth<T>(path: string, body?: unknown): Promise<AuthResult<T>
 
 /** Anfrage an einen beliebigen API-Pfad (`/api/...`) mit JSON-Body. */
 export async function requestApi<T>(
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   url: string,
   body?: unknown,
 ): Promise<AuthResult<T>> {

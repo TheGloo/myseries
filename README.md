@@ -365,6 +365,11 @@ Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMD
 - `/search?q=…&page=…`: Suche mit Ergebnisliste, Pagination sowie Leer- und Fehlerzuständen.
 - `/titles/{id}` (z. B. `movie-603`, `tv-1399`): Film- bzw. Serien-Detail, bei Serien Staffeln mit
   Episoden; unbekannte IDs liefern die 404-Seite.
+- Episodenfortschritt (nur Serien, nur eingeloggt; die Seite bleibt öffentlich): Checkbox pro
+  Episode (Label mit Episodennummer und Titel), pro Staffel «Staffel gesehen» bzw. «Staffel
+  zurücksetzen» und Anzeige «x/y gesehen». Lädt GET `/api/me/progress/titles/:titleId`, ändert per
+  PUT/DELETE `/api/me/progress/episodes/:episodeId` bzw. `…/titles/:titleId/seasons/:seasonNumber`.
+  Änderungen werden optimistisch angezeigt und bei einem Fehler mit Meldung zurückgesetzt.
 - Bilder kommen von `image.tmdb.org` (`images.remotePatterns` in `next.config.ts`).
 - Die TMDB-Attribution (Logo `public/tmdb-logo.svg` und Hinweistext) steht im Footer des Layouts.
 

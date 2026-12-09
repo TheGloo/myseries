@@ -30,7 +30,7 @@ export default async function TitleRoute({ params }: { params: Promise<{ id: str
 
   return (
     <main>
-      <TitleDetail title={title} />
+      <TitleDetail title={title} loggedIn={user !== null} />
       <WatchlistButton titleId={title.id} loggedIn={user !== null} />
     </main>
   );

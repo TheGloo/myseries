@@ -85,6 +85,7 @@ export const seriesFixture: Title = {
       episodeCount: 2,
       episodes: [
         {
+          id: "ep-1-1",
           episodeNumber: 1,
           name: "Der Winter naht",
           overview: null,
@@ -92,6 +93,7 @@ export const seriesFixture: Title = {
           runtime: 62,
         },
         {
+          id: "ep-1-2",
           episodeNumber: 2,
           name: "Der Königsweg",
           overview: null,
@@ -109,6 +111,7 @@ export const seriesFixture: Title = {
       episodeCount: 1,
       episodes: [
         {
+          id: "ep-2-1",
           episodeNumber: 1,
           name: "Der Norden vergisst nicht",
           overview: null,

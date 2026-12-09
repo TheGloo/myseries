@@ -1,12 +1,16 @@
 import Image from "next/image";
 
-import type { Season, Title } from "@/lib/api";
+import type { Title } from "@/lib/api";
 import { formatDate, formatRuntime, formatStatus, tmdbImageUrl, typeLabel } from "@/lib/format";
 
 import { Poster } from "./Poster";
+import { SeasonList } from "./SeasonList";
 
-/** Detailansicht für Filme und Serien; bei Serien zusätzlich die Staffeln mit Episoden. */
-export function TitleDetail({ title }: { title: Title }) {
+/**
+ * Detailansicht für Filme und Serien; bei Serien zusätzlich die Staffeln mit Episoden und
+ * (eingeloggt) dem Episodenfortschritt.
+ */
+export function TitleDetail({ title, loggedIn = false }: { title: Title; loggedIn?: boolean }) {
   const backdrop = tmdbImageUrl(title.backdropPath, "w1280");
   const facts: { label: string; value: string | null }[] = [
     { label: "Genres", value: title.genres.length > 0 ? title.genres.join(", ") : null },
@@ -47,51 +51,9 @@ export function TitleDetail({ title }: { title: Title }) {
           <p>{title.overview || "Keine Beschreibung vorhanden."}</p>
         </div>
       </div>
-      {title.type === "tv" ? <SeasonList seasons={title.seasons ?? []} /> : null}
+      {title.type === "tv" ? (
+        <SeasonList titleId={title.id} seasons={title.seasons ?? []} loggedIn={loggedIn} />
+      ) : null}
     </article>
-  );
-}
-
-function SeasonList({ seasons }: { seasons: Season[] }) {
-  return (
-    <section aria-labelledby="seasons-heading" className="seasons">
-      <h2 id="seasons-heading">Staffeln</h2>
-      {seasons.length === 0 ? (
-        <p>Keine Staffeln vorhanden.</p>
-      ) : (
-        seasons.map((season) => (
-          <details key={season.seasonNumber} className="season">
-            <summary>
-              {season.name} ({season.episodeCount}{" "}
-              {season.episodeCount === 1 ? "Episode" : "Episoden"})
-            </summary>
-            {season.episodes.length === 0 ? (
-              <p>Keine Episoden vorhanden.</p>
-            ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Nr.</th>
-                    <th scope="col">Titel</th>
-                    <th scope="col">Ausstrahlung</th>
-                    <th scope="col">Laufzeit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {season.episodes.map((episode) => (
-                    <tr key={episode.episodeNumber}>
-                      <td>{episode.episodeNumber}</td>
-                      <td>{episode.name}</td>
-                      <td>{formatDate(episode.airDate) ?? "–"}</td>
-                      <td>{formatRuntime(episode.runtime) ?? "–"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </details>
-        ))
-      )}
-    </section>
   );
 }
