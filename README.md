@@ -110,9 +110,29 @@ pnpm --filter @myseries/api start:worker # Worker aus dist/
 `GET /health` liefert `200` und `{ "status": "ok" }`.
 
 Beim Start werden die Umgebungsvariablen mit zod validiert (die `.env` im Repo-Root wird geladen,
-bereits gesetzte Variablen haben Vorrang). Pflicht ist `DATABASE_URL`; optional sind `PORT`, `HOST`,
-`LOG_LEVEL` und `NODE_ENV`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
+bereits gesetzte Variablen haben Vorrang). Pflicht sind `DATABASE_URL` und `TMDB_API_KEY` (letzterer
+nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV` und `TMDB_LANGUAGE`
+(Default `de-DE`). Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
 die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei `SIGTERM`/`SIGINT`.
+
+### TMDB-Client (`apps/api/src/tmdb`)
+
+```ts
+import { createTmdbClientFromEnv, type TmdbClient } from "./tmdb/index.js";
+
+const tmdb: TmdbClient = createTmdbClientFromEnv(env);
+await tmdb.searchMulti("matrix", 1); // nur Filme und Serien, Personen werden gefiltert
+await tmdb.getMovie(603);
+await tmdb.getTv(1399); // inkl. aller Staffeln und Episoden (append_to_response in Blöcken zu 20)
+```
+
+- Native `fetch`, Timeout 10 s pro Versuch, höchstens 10 gleichzeitige Requests.
+- Retry bei 429/5xx, Timeout und Netzwerkfehlern: `Retry-After` (Sekunden oder HTTP-Datum, max. 30 s),
+  sonst exponentieller Backoff (500 ms, 1 s); höchstens 3 Versuche.
+- Fehlerklassen: `TmdbNotFoundError` (404), `TmdbAuthError` (401/403), `TmdbUnavailableError`
+  (nicht erreichbar nach allen Versuchen), Basisklasse `TmdbError`. Meldungen enthalten nie den Key.
+- Ein v4-Token (JWT, beginnt mit `eyJ`) wird als Bearer-Header gesendet, ein v3-Key als `api_key`.
+- Andere Module hängen nur vom Interface `TmdbClient` ab und können in Tests einen Mock injizieren.
 
 ## Web (`@myseries/web`)
 
