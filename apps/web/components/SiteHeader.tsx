@@ -2,10 +2,17 @@ import Link from "next/link";
 
 import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationBell } from "@/components/NotificationBell";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { getCurrentUser } from "@/lib/session";
+import { DEFAULT_THEME, type Theme } from "@/lib/theme";
 import { profileHref } from "@/lib/users";
 
-export async function SiteHeader() {
+type SiteHeaderProps = {
+  /** Aktuelles Farbthema (im Layout aus dem Cookie ermittelt). */
+  theme?: Theme;
+};
+
+export async function SiteHeader({ theme = DEFAULT_THEME }: SiteHeaderProps = {}) {
   const user = await getCurrentUser();
 
   return (
@@ -32,6 +39,7 @@ export async function SiteHeader() {
               <Link href="/registrieren">Registrieren</Link>
             </>
           )}
+          <ThemeSwitcher initialTheme={theme} />
         </div>
       </nav>
     </header>

@@ -72,4 +72,12 @@ describe("SiteHeader", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Abmelden fehlgeschlagen");
     expect(routerMock.replace).not.toHaveBeenCalled();
   });
+
+  it("zeigt den Themen-Umschalter mit dem übergebenen Thema", async () => {
+    getCurrentUser.mockResolvedValue(null);
+    render(await SiteHeader({ theme: "toxic" }));
+
+    expect(screen.getByRole("radiogroup", { name: "Farbthema" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Toxic" })).toHaveAttribute("aria-checked", "true");
+  });
 });
