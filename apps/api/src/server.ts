@@ -13,6 +13,7 @@ const app = buildApp({
     cookieSecure: env.COOKIE_SECURE,
     trustProxy: env.TRUST_PROXY,
     unsubscribeSecret: resolveUnsubscribeSecret(env.ALERTS_UNSUBSCRIBE_SECRET),
+    production: env.NODE_ENV === "production",
   },
   tmdb: createTmdbClientFromEnv(env),
   titleCacheTtlHours: env.TITLE_CACHE_TTL_HOURS,

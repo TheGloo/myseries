@@ -12,7 +12,7 @@ import { friendsRoutes } from "./friends/routes.js";
 import { CatalogService, registerCatalogRoutes } from "./catalog/index.js";
 import type { TrustProxy } from "./env.js";
 import { createCsrfProtection, installJsonParser } from "./http/csrf.js";
-import { errorHandler, notFoundHandler } from "./http/errors.js";
+import { createErrorHandler, notFoundHandler } from "./http/errors.js";
 import { ConsoleMailer, type Mailer } from "./mail/mailer.js";
 import { progressRoutes } from "./progress/index.js";
 import type { TmdbClient } from "./tmdb/index.js";
@@ -28,6 +28,11 @@ export interface AppConfig {
   trustProxy: TrustProxy;
   /** Schlüssel der Abmeldelinks in Alert-Mails (ALERTS_UNSUBSCRIBE_SECRET). */
   unsubscribeSecret: string;
+  /**
+   * NODE_ENV=production: 5xx-Antworten enthalten weder message noch stack. Default aus
+   * process.env.NODE_ENV, damit eine fehlende Angabe in Produktion keine Interna preisgibt.
+   */
+  production: boolean;
 }
 
 export const defaultAppConfig: AppConfig = {
@@ -35,6 +40,7 @@ export const defaultAppConfig: AppConfig = {
   cookieSecure: true,
   trustProxy: false,
   unsubscribeSecret: DEV_UNSUBSCRIBE_SECRET,
+  production: process.env.NODE_ENV === "production",
 };
 
 export interface BuildAppOptions {
@@ -84,7 +90,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   });
 
   installJsonParser(app);
-  app.setErrorHandler(errorHandler);
+  app.setErrorHandler(createErrorHandler({ production: config.production }));
   app.setNotFoundHandler(notFoundHandler);
 
   app.addHook("onRequest", createCsrfProtection(config.webUrl));
