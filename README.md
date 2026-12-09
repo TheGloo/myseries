@@ -443,9 +443,20 @@ Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMD
 ## Hosting
 
 - **Web → Vercel:** Projekt mit _Root Directory_ `apps/web` anlegen (Framework Preset Next.js).
-  Vercel erkennt den pnpm-Workspace und installiert vom Repo-Root aus. Env-Variable
-  `API_URL` auf die öffentliche URL der API setzen (für Build und Laufzeit). In der API `WEB_URL`
-  auf die Vercel-URL setzen (Origin-Prüfung).
+  `apps/web/vercel.json` legt fest: `installCommand` `pnpm install --frozen-lockfile` und
+  `buildCommand` `pnpm --filter @myseries/web... build`, beide vom Repo-Root aus (`cd ../..`), damit
+  der Lockfile gilt und benötigte Workspace-Pakete mitgebaut werden. Env-Variable `API_URL` auf die
+  öffentliche URL der API setzen (für Build und Laufzeit). Fehlt sie im Produktions-Build, bricht
+  `next build` mit der Meldung «API_URL fehlt …» ab. Es gibt keine `NEXT_PUBLIC_*`-Variable für die
+  API: Der Browser spricht nur `/api/*` auf der Web-Domain an, Next leitet per Rewrite auf
+  `${API_URL}/*` weiter. In der API `WEB_URL` auf die Vercel-URL setzen (Origin-Prüfung).
+- **Cookie über den Proxy:** Die API setzt das Session-Cookie ohne `Domain`-Attribut (`httpOnly`,
+  `SameSite=Lax`, `Path=/`, siehe `apps/api/src/auth/session.ts`). Ein solches Host-only-Cookie
+  ordnet der Browser dem Host zu, von dem er die Antwort erhalten hat, also der Web-Domain, weil die
+  Antwort über den Rewrite kommt. Es bleibt damit ein First-Party-Cookie der Web-Domain und wird bei
+  jedem `/api/*`-Request mitgesendet; CORS ist nicht nötig, weil der Browser nie Cross-Origin auf
+  die API zugreift. Ein `Domain` auf die API-Domain darf nicht gesetzt werden: Der Browser würde
+  das Cookie dann verwerfen, weil die Domain nicht zur Web-Domain passt.
 - **API → Railway:** Service mit Root Directory `apps/api` bzw. Build-/Start-Befehlen
   `pnpm --filter @myseries/api build` und `pnpm --filter @myseries/api start`. Railway setzt `PORT`
   automatisch; `DATABASE_URL` und weitere Secrets ausschliesslich als Service-Variablen hinterlegen.
