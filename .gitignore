@@ -25,3 +25,6 @@ coverage/
 
 # Agent-Hilfsdateien
 .hq-tmp/
+
+# Next.js (wird bei dev/build generiert)
+next-env.d.ts
