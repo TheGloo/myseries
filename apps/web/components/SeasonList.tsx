@@ -14,7 +14,7 @@ import {
 
 interface SeasonListProps {
   /** Öffentliche Titel-ID der Serie, z. B. `tv-1399`. */
-  titleId: string;
+  titlePublicId: string;
   seasons: Season[];
   loggedIn: boolean;
 }
@@ -40,7 +40,7 @@ function withIds(set: ReadonlySet<string>, ids: string[], value: boolean): Set<s
  * Episode, «Staffel gesehen» bzw. «Staffel zurücksetzen» pro Staffel und Anzeige x/y gesehen.
  * Änderungen werden optimistisch angezeigt und bei einem Fehler zurückgesetzt.
  */
-export function SeasonList({ titleId, seasons, loggedIn }: SeasonListProps) {
+export function SeasonList({ titlePublicId, seasons, loggedIn }: SeasonListProps) {
   const [state, setState] = useState<LoadState>(loggedIn ? "loading" : "anonymous");
   const [watched, setWatched] = useState<ReadonlySet<string>>(() => new Set());
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
@@ -51,7 +51,7 @@ export function SeasonList({ titleId, seasons, loggedIn }: SeasonListProps) {
       return;
     }
     let cancelled = false;
-    void fetchTitleProgress(titleId).then((result) => {
+    void fetchTitleProgress(titlePublicId).then((result) => {
       if (cancelled) {
         return;
       }
@@ -65,7 +65,7 @@ export function SeasonList({ titleId, seasons, loggedIn }: SeasonListProps) {
     return () => {
       cancelled = true;
     };
-  }, [loggedIn, titleId]);
+  }, [loggedIn, titlePublicId]);
 
   /** Setzt `ids` optimistisch auf `value`, führt `request` aus und setzt bei Fehler zurück. */
   async function change(
@@ -142,7 +142,7 @@ export function SeasonList({ titleId, seasons, loggedIn }: SeasonListProps) {
                         disabled={seasonPending}
                         onClick={() =>
                           void change(episodeIds, !allWatched, () =>
-                            setSeasonWatched(titleId, season.seasonNumber, !allWatched),
+                            setSeasonWatched(titlePublicId, season.seasonNumber, !allWatched),
                           )
                         }
                       >

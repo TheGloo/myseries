@@ -18,7 +18,7 @@ import {
 
 interface WatchlistButtonProps {
   /** Öffentliche Titel-ID, z. B. `movie-603`. */
-  titleId: string;
+  titlePublicId: string;
   loggedIn: boolean;
 }
 
@@ -28,7 +28,7 @@ type LoadState = "loading" | "ready" | "error" | "unauthenticated";
  * «Zur Watchlist» auf der Titel-Detailseite: Liste (Standard vorausgewählt) und Status wählen,
  * bestehende Mitgliedschaften anzeigen. Ohne Login nur ein Link zum Login.
  */
-export function WatchlistButton({ titleId, loggedIn }: WatchlistButtonProps) {
+export function WatchlistButton({ titlePublicId, loggedIn }: WatchlistButtonProps) {
   const [state, setState] = useState<LoadState>(loggedIn ? "loading" : "unauthenticated");
   const [lists, setLists] = useState<Watchlist[]>([]);
   const [memberships, setMemberships] = useState<WatchlistMembership[]>([]);
@@ -43,7 +43,7 @@ export function WatchlistButton({ titleId, loggedIn }: WatchlistButtonProps) {
       return;
     }
     let cancelled = false;
-    void Promise.all([fetchWatchlists(), fetchMemberships(titleId)]).then(
+    void Promise.all([fetchWatchlists(), fetchMemberships(titlePublicId)]).then(
       ([listResult, membershipResult]) => {
         if (cancelled) {
           return;
@@ -69,7 +69,7 @@ export function WatchlistButton({ titleId, loggedIn }: WatchlistButtonProps) {
     return () => {
       cancelled = true;
     };
-  }, [loggedIn, titleId]);
+  }, [loggedIn, titlePublicId]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,7 +81,7 @@ export function WatchlistButton({ titleId, loggedIn }: WatchlistButtonProps) {
       return;
     }
     setPending(true);
-    const result = await addWatchlistItem(list.id, titleId, status);
+    const result = await addWatchlistItem(list.id, titlePublicId, status);
     setPending(false);
     if (!result.ok) {
       if (result.error.status === 401) {
@@ -110,8 +110,8 @@ export function WatchlistButton({ titleId, loggedIn }: WatchlistButtonProps) {
       <h2 id="watchlist-heading">Watchlist</h2>
       {state === "unauthenticated" ? (
         <p>
-          <Link href={loginUrlFor(`/titles/${titleId}`)}>Melde dich an</Link>, um diesen Titel zu
-          einer Watchlist hinzuzufügen.
+          <Link href={loginUrlFor(`/titles/${titlePublicId}`)}>Melde dich an</Link>, um diesen Titel
+          zu einer Watchlist hinzuzufügen.
         </p>
       ) : state === "loading" ? (
         <p role="status">Watchlists werden geladen …</p>

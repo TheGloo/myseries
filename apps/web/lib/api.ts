@@ -41,8 +41,18 @@ export interface Season {
   episodes: Episode[];
 }
 
+/** Antwort von GET /titles/:id. */
 export interface Title {
+  /**
+   * Interne Datenbank-ID der API (cuid). Nicht für API-Routen oder Links verwenden,
+   * dafür `publicId` nehmen.
+   */
   id: string;
+  /**
+   * Öffentliche Titel-ID im Format `<type>-<tmdbId>` (z. B. `movie-603`, `tv-1399`).
+   * Für alle Routen unter `/titles/:id` (Watchlist, Alerts, Fortschritt) und Links auf `/titles/...`.
+   */
+  publicId: string;
   type: TitleType;
   tmdbId: number;
   name: string;
