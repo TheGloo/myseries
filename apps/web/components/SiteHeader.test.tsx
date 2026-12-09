@@ -38,6 +38,7 @@ describe("SiteHeader", () => {
     render(await SiteHeader());
 
     expect(screen.getByRole("link", { name: "Anna Muster" })).toHaveAttribute("href", "/profil");
+    expect(screen.getByRole("link", { name: "Freunde" })).toHaveAttribute("href", "/freunde");
     expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
       "href",
       "/einstellungen/privatsphaere",

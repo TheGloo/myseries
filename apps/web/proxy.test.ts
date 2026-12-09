@@ -33,6 +33,12 @@ describe("proxy (Routenschutz)", () => {
     );
   });
 
+  it("leitet /freunde ohne Cookie auf /login?next=… um", async () => {
+    const response = await proxy(request("/freunde"));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("http://localhost:3000/login?next=%2Ffreunde");
+  });
+
   it("lässt geschützte Pfade mit Cookie und öffentliche Pfade passieren", async () => {
     const fetchMock = mockFetchResponse(200, { user: userFixture });
     expect((await proxy(request("/profil", "token"))).headers.get("location")).toBeNull();
