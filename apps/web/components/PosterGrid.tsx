@@ -12,6 +12,8 @@ export interface PosterGridItem {
   posterUrl?: string | null;
   subtitle?: string;
   badge?: ReactNode;
+  /** Zusatzinhalt unter dem Link, z. B. Fortschritt oder Bedienelemente (nicht Teil des Links). */
+  footer?: ReactNode;
 }
 
 interface PosterGridProps {
@@ -67,6 +69,7 @@ export function PosterGrid({ items, ariaLabel }: PosterGridProps) {
             <span className={styles.title}>{item.title}</span>
             {item.subtitle ? <span className={styles.subtitle}>{item.subtitle}</span> : null}
           </Link>
+          {item.footer ? <div className={styles.footer}>{item.footer}</div> : null}
         </li>
       ))}
     </ul>

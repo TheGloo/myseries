@@ -67,7 +67,10 @@ describe("SharedWatchlist", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Krimis" })).toBeInTheDocument();
     expect(container.querySelector("button, select, form, input")).toBeNull();
-    expect(screen.getByText(/Watchlist von @bruno/)).toHaveTextContent("2 Einträge");
+    expect(screen.getByText("Nur lesen")).toBeInTheDocument();
+    const owner = screen.getByText(/Watchlist von/);
+    expect(owner).toHaveTextContent("Watchlist von @bruno · 2 Einträge");
+    expect(within(owner).getByRole("link", { name: "@bruno" })).toHaveAttribute("href", "/u/bruno");
     expect(screen.getByRole("link", { name: "Zurück zum Profil von @bruno" })).toHaveAttribute(
       "href",
       "/u/bruno",
@@ -75,16 +78,15 @@ describe("SharedWatchlist", () => {
 
     const rows = within(screen.getByRole("list", { name: "Einträge" })).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(within(rows[0]!).getByRole("link", { name: "Dark" })).toHaveAttribute(
-      "href",
-      "/titles/tv-1",
-    );
-    expect(within(rows[0]!).getByRole("img", { name: "Poster von Dark" })).toBeInTheDocument();
-    expect(rows[0]).toHaveTextContent("Läuft");
-    expect(
-      within(rows[1]!).getByRole("img", { name: "Kein Poster für Fargo" }),
-    ).toBeInTheDocument();
-    expect(rows[1]).toHaveTextContent("Geplant");
+    const dark = within(rows[0]!).getByRole("link");
+    expect(dark).toHaveAttribute("href", "/titles/tv-1");
+    expect(dark).toHaveTextContent("Dark");
+    expect(within(dark).getByRole("img", { name: "Dark" })).toBeInTheDocument();
+    expect(within(dark).getByText("Läuft")).toBeInTheDocument();
+    const fargo = within(rows[1]!).getByRole("link");
+    expect(within(fargo).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(fargo).getByTestId("poster-placeholder")).toBeInTheDocument();
+    expect(within(fargo).getByText("Geplant")).toBeInTheDocument();
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
@@ -100,7 +102,7 @@ describe("SharedWatchlist", () => {
 
     render(<SharedWatchlist username="bruno" id="w1" filter="WATCHED" />);
 
-    expect(await screen.findByRole("link", { name: "Sherlock" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Sherlock/ })).toBeInTheDocument();
     expect(fetchMock.mock.calls.map((call) => String(call[0]))).toEqual([
       "/api/users/bruno/watchlists/w1?status=WATCHED",
     ]);
@@ -128,6 +130,24 @@ describe("SharedWatchlist", () => {
     render(<SharedWatchlist username="bruno" id="w1" filter="PLANNED" />);
 
     expect(await screen.findByText("Keine Einträge mit diesem Status.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Filter zurücksetzen" })).toHaveAttribute(
+      "href",
+      "/u/bruno/watchlists/w1",
+    );
+  });
+
+  it("zeigt bei leerer Liste nur einen Hinweis ohne Suchaufforderung", async () => {
+    mockRoutes({
+      "/api/users/bruno/watchlists/w1": {
+        body: { watchlist: { ...watchlist, itemCount: 0 }, items: [] },
+      },
+    });
+
+    render(<SharedWatchlist username="bruno" id="w1" filter="all" />);
+
+    expect(await screen.findByText("Diese Liste ist leer.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /suchen/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Einträge" })).not.toBeInTheDocument();
   });
 
   it("zeigt bei 404 dieselbe Ansicht wie die Profilseite", async () => {
