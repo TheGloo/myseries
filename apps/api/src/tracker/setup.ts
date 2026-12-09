@@ -27,7 +27,14 @@ export interface TrackerRunner {
 /** Verdrahtet TMDB-Client, Katalog-Sync, Advisory Lock und Standardquelle aus der Umgebung. */
 export function createTrackerRunner(options: TrackerRunnerOptions): TrackerRunner {
   const { env, config, prisma, logger } = options;
-  const tmdb = createTmdbClientFromEnv(env, { maxConcurrency: config.concurrency });
+  const tmdb = createTmdbClientFromEnv(env, {
+    maxConcurrency: config.concurrency,
+    onInvalidSeason: (info) =>
+      logger.warn(
+        { event: "tracker.invalid_season", ...info },
+        "Tracker: TMDB-Staffel passt nicht zum Schema, übernehme sie ohne Episoden",
+      ),
+  });
   const catalog = new CatalogService({ tmdb, prisma });
   const redact = createRedactor([env.TMDB_API_KEY]);
   const lock = createAdvisoryLock(prisma, {

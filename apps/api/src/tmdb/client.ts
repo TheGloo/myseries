@@ -60,6 +60,13 @@ export interface TmdbClientOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Aktuelle Zeit in ms (für `Retry-After` als HTTP-Datum), Default `Date.now`. */
   now?: () => number;
+  /**
+   * Wird aufgerufen, wenn die Details einer Staffel nicht zum Schema passen. Die
+   * Staffel wird dann ohne Episoden übernommen (`episodesLoaded: false`), statt
+   * die ganze Serie abzubrechen. `issues` enthält nur Feldpfade und Fehlerart,
+   * keine Werte aus der Antwort.
+   */
+  onInvalidSeason?: (info: { path: string; issues: string[] }) => void;
 }
 
 type QueryParams = Record<string, string | number | undefined>;
@@ -88,6 +95,7 @@ export class HttpTmdbClient implements TmdbClient {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly now: () => number;
   private readonly limiter: ConcurrencyLimiter;
+  private readonly onInvalidSeason: TmdbClientOptions["onInvalidSeason"];
 
   constructor(options: TmdbClientOptions) {
     const apiKey = options.apiKey.trim();
@@ -107,6 +115,7 @@ export class HttpTmdbClient implements TmdbClient {
     this.sleep = options.sleep ?? defaultSleep;
     this.now = options.now ?? Date.now;
     this.limiter = new ConcurrencyLimiter(options.maxConcurrency ?? TMDB_DEFAULT_MAX_CONCURRENCY);
+    this.onInvalidSeason = options.onInvalidSeason;
   }
 
   async searchMulti(query: string, page = 1): Promise<TmdbSearchPage> {
@@ -175,8 +184,19 @@ export class HttpTmdbClient implements TmdbClient {
       }
       for (const n of block) {
         const rawSeason = response[`season/${n}`];
-        if (rawSeason !== undefined && rawSeason !== null) {
-          details.set(n, parse(seasonDetailsSchema, rawSeason, `${path}/season/${n}`));
+        if (rawSeason === undefined || rawSeason === null) {
+          continue;
+        }
+        const result = seasonDetailsSchema.safeParse(rawSeason);
+        if (result.success) {
+          details.set(n, result.data);
+        } else {
+          // Eine unpassende Staffel (oft Staffel 0, «Specials») soll nicht die ganze
+          // Serie unbrauchbar machen: Sie fällt unten auf die Zusammenfassung zurück.
+          this.onInvalidSeason?.({
+            path: `${path}/season/${n}`,
+            issues: describeIssues(result.error),
+          });
         }
       }
     });
@@ -368,9 +388,31 @@ function seasonsToLoad(base: RawTv, known: ReadonlyMap<number, number> | undefin
 function parse<S extends z.ZodType>(schema: S, data: unknown, path: string): z.output<S> {
   const result = schema.safeParse(data);
   if (!result.success) {
-    throw new TmdbError(`Unerwartete Antwort von TMDB für ${path}`);
+    throw new TmdbError(
+      `Unerwartete Antwort von TMDB für ${path} (${describeIssues(result.error).join("; ")})`,
+    );
   }
   return result.data;
+}
+
+/** Höchstens so viele Schema-Abweichungen werden gemeldet. */
+const MAX_REPORTED_ISSUES = 5;
+
+/**
+ * Schema-Abweichungen als «Pfad: Fehlerart», z. B. `episodes.3.episode_number:
+ * invalid_type (expected number)`. Bewusst ohne Werte aus der Antwort.
+ */
+export function describeIssues(error: z.ZodError): string[] {
+  const described = error.issues.slice(0, MAX_REPORTED_ISSUES).map((issue) => {
+    const where = issue.path.length > 0 ? issue.path.map(String).join(".") : "(root)";
+    const expected =
+      "expected" in issue && typeof issue.expected === "string"
+        ? ` (expected ${issue.expected})`
+        : "";
+    return `${where}: ${issue.code}${expected}`;
+  });
+  const more = error.issues.length - described.length;
+  return more > 0 ? [...described, `… und ${more} weitere`] : described;
 }
 
 function assertId(id: number): void {

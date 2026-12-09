@@ -15,7 +15,11 @@ const app = buildApp({
     unsubscribeSecret: resolveUnsubscribeSecret(env.ALERTS_UNSUBSCRIBE_SECRET),
     production: env.NODE_ENV === "production",
   },
-  tmdb: createTmdbClientFromEnv(env),
+  tmdb: createTmdbClientFromEnv(env, {
+    // Wird erst bei Requests aufgerufen, dann ist `app` gesetzt.
+    onInvalidSeason: (info) =>
+      app.log.warn(info, "TMDB-Staffel passt nicht zum Schema, übernehme sie ohne Episoden"),
+  }),
   titleCacheTtlHours: env.TITLE_CACHE_TTL_HOURS,
   mailer: createMailerFromEnv(env),
 });

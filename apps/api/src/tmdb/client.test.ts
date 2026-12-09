@@ -354,6 +354,52 @@ describe("HttpTmdbClient", () => {
       expect(urls()[1]?.searchParams.get("append_to_response")).toBe("season/2,season/3");
     });
 
+    it("übernimmt eine unpassende Staffel ohne Episoden, statt die Serie abzubrechen", async () => {
+      const onInvalidSeason = vi.fn();
+      const { client } = setup(
+        (url) => {
+          const append = url.searchParams.get("append_to_response");
+          const body: Record<string, unknown> = { ...tvResponse(2) };
+          // Staffel 0 («Specials») mit einer Episode ohne gültige Episodennummer.
+          (body.seasons as unknown[]).unshift({ id: 1000, season_number: 0, episode_count: 3 });
+          for (const item of append ? append.split(",") : []) {
+            const n = Number(item.split("/")[1]);
+            const details = seasonDetails(n);
+            body[item] =
+              n === 0
+                ? { ...details, episodes: [{ ...details.episodes[0], episode_number: "x" }] }
+                : details;
+          }
+          return json(body);
+        },
+        { onInvalidSeason },
+      );
+
+      const tv = await client.getTv(1399);
+
+      expect(tv.seasons.map((s) => [s.seasonNumber, s.episodesLoaded, s.episodes.length])).toEqual([
+        [0, false, 0],
+        [1, true, 2],
+        [2, true, 2],
+      ]);
+      expect(tv.seasons[0]?.episodeCount).toBe(3);
+      expect(onInvalidSeason).toHaveBeenCalledWith({
+        path: "/tv/1399/season/0",
+        issues: ["episodes.0.episode_number: invalid_type (expected number)"],
+      });
+    });
+
+    it("nennt bei unpassender Serien-Antwort die Feldpfade ohne Werte", async () => {
+      const { client } = setup(() => json({ ...tvResponse(1), name: 42 }));
+
+      const error = await catchError(client.getTv(1399));
+
+      expect(error).toBeInstanceOf(TmdbError);
+      expect(error.message).toBe(
+        "Unerwartete Antwort von TMDB für /tv/1399 (name: invalid_type (expected string))",
+      );
+    });
+
     it("macht bei einer Serie ohne Staffeln keinen weiteren Request", async () => {
       const { client, urls } = setup(tvHandler(0));
 
