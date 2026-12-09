@@ -162,7 +162,7 @@ describe("SeasonList mit Episodenfortschritt", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Staffel/ })).not.toBeInTheDocument();
     expect(seasonElement(0).querySelector("summary")).not.toHaveTextContent("gesehen");
-    expect(within(seasonElement(0)).getAllByRole("row")).toHaveLength(3);
+    expect(within(seasonElement(0)).getAllByRole("listitem")).toHaveLength(2);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -183,7 +183,78 @@ describe("SeasonList mit Episodenfortschritt", () => {
       "Dein Fortschritt konnte nicht geladen werden.",
     );
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(within(seasonElement(0)).getAllByRole("row")).toHaveLength(3);
+    expect(within(seasonElement(0)).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("zeigt pro Staffel einen Fortschrittsbalken, der sich nach dem Markieren aktualisiert", async () => {
+    api(["ep-1-1"]);
+    renderSeasons();
+
+    const progress = (await screen.findByRole("progressbar", {
+      name: "Fortschritt Staffel 1",
+    })) as HTMLProgressElement;
+    expect(progress.tagName).toBe("PROGRESS");
+    expect(progress.value).toBe(1);
+    expect(progress.max).toBe(2);
+    expect(progress).toHaveAttribute("aria-valuetext", "1 von 2 Episoden gesehen");
+    const second = screen.getByRole("progressbar", { name: "Fortschritt Staffel 2" });
+    expect((second as HTMLProgressElement).value).toBe(0);
+    expect((second as HTMLProgressElement).max).toBe(1);
+
+    const checkbox = screen.getByRole("checkbox", { name: "Episode 2: Der Königsweg" });
+    fireEvent.click(checkbox);
+    expect(progress.value).toBe(2);
+    expect(progress).toHaveAttribute("aria-valuetext", "2 von 2 Episoden gesehen");
+    await waitFor(() => expect(checkbox).toBeEnabled());
+  });
+
+  it("zeigt anonym keinen Fortschrittsbalken", () => {
+    api([]);
+    renderSeasons(false);
+
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("macht das Episodenlabel klickbar", async () => {
+    api([]);
+    renderSeasons();
+
+    const checkbox = await screen.findByRole("checkbox", { name: "Episode 1: Der Winter naht" });
+    fireEvent.click(screen.getByText("Der Winter naht"));
+    expect(checkbox).toBeChecked();
+    await waitFor(() => expect(checkbox).toBeEnabled());
+  });
+});
+
+describe("SeasonList Aufklappen", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("klappt Staffeln über natives details/summary auf und zu", () => {
+    api([]);
+    renderSeasons(false);
+
+    const season = seasonElement(0) as HTMLDetailsElement;
+    const summary = season.querySelector("summary");
+    expect(summary).not.toBeNull();
+    expect(summary?.parentElement).toBe(season);
+    expect(season.open).toBe(false);
+
+    fireEvent.click(summary as HTMLElement);
+    expect(season.open).toBe(true);
+    fireEvent.click(summary as HTMLElement);
+    expect(season.open).toBe(false);
+  });
+
+  it("ist per Tastatur erreichbar (summary ohne negativen tabIndex fokussierbar)", () => {
+    api([]);
+    renderSeasons(false);
+
+    const summary = seasonElement(0).querySelector("summary") as HTMLElement;
+    expect(summary).not.toHaveAttribute("tabindex", "-1");
+    summary.focus();
+    expect(summary).toHaveFocus();
   });
 });
 

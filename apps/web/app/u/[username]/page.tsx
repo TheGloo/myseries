@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { UserProfile } from "@/components/UserProfile";
 import { getCurrentUser } from "@/lib/session";
 
+import styles from "./page.module.css";
+
 interface ProfileRouteProps {
   params: Promise<{ username: string }>;
 }
@@ -31,7 +33,7 @@ export default async function UserProfileRoute({ params }: ProfileRouteProps) {
   const user = await getCurrentUser();
 
   return (
-    <main className="profile-page">
+    <main className={styles.page}>
       <UserProfile username={decodeSegment(username)} viewerUsername={user?.username ?? null} />
     </main>
   );

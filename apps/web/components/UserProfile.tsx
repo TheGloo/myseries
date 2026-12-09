@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
-import { isHttpsUrl } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import {
   type ActivityWeek,
@@ -19,7 +18,9 @@ import {
   type UserStats,
 } from "@/lib/users";
 
+import { Avatar } from "./Avatar";
 import { ProfileNotFound } from "./ProfileNotFound";
+import styles from "./UserProfile.module.css";
 
 interface UserProfileProps {
   /** Benutzername aus der URL. */
@@ -70,48 +71,40 @@ async function loadProfile(username: string, viewerUsername: string | null): Pro
   };
 }
 
-function Avatar({ profile }: { profile: Profile }) {
-  const url = profile.avatarUrl?.trim() ?? "";
-  if (!url || !isHttpsUrl(url)) {
-    return (
-      <div className="profile-avatar profile-avatar-placeholder" aria-hidden="true">
-        {profile.displayName.slice(0, 1).toUpperCase()}
-      </div>
-    );
-  }
-  return (
-    // Externe Bild-URL des Benutzers: bewusst kein next/image (keine Domain-Freigabe nötig).
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      className="profile-avatar"
-      src={url}
-      alt={`Avatar von ${profile.displayName}`}
-      width={96}
-      height={96}
-      referrerPolicy="no-referrer"
-    />
-  );
-}
-
 function ProfileHeader({ profile, loggedIn }: { profile: Profile; loggedIn: boolean }) {
   const memberSince = formatDate(profile.memberSince);
   return (
-    <header className="profile-header">
-      <Avatar profile={profile} />
-      <div>
-        <h1>{profile.displayName}</h1>
-        <p className="profile-username">@{profile.username}</p>
-        {memberSince ? <p>Mitglied seit {memberSince}</p> : null}
+    <header className={styles.header}>
+      <Avatar
+        name={profile.displayName}
+        username={profile.username}
+        src={profile.avatarUrl}
+        size="lg"
+      />
+      <div className={styles.headerText}>
+        <h1 className={styles.name}>{profile.displayName}</h1>
+        <p className={styles.username}>@{profile.username}</p>
+        {memberSince ? <p className={styles.meta}>Mitglied seit {memberSince}</p> : null}
         {profile.isSelf ? (
-          <p className="profile-relation">
-            Das ist dein Profil. <Link href="/profil">Profil bearbeiten</Link>
+          <p className={styles.relation}>
+            <span className="badge badge-accent">Das ist dein Profil.</span>{" "}
+            <Link className="btn btn-secondary" href="/profil">
+              Profil bearbeiten
+            </Link>
           </p>
         ) : loggedIn ? (
-          <p className="profile-relation">{relationLabel(profile.relation)}</p>
+          <p className={styles.relation}>
+            <span className="badge">{relationLabel(profile.relation)}</span>
+          </p>
         ) : null}
       </div>
     </header>
   );
+}
+
+/** Gestaltete Hinweisfläche für leere Zustände. */
+function EmptyState({ children }: { children: ReactNode }) {
+  return <p className={styles.empty}>{children}</p>;
 }
 
 function weekLabel(week: ActivityWeek): string {
@@ -122,18 +115,20 @@ function weekLabel(week: ActivityWeek): string {
 function ActivityChart({ activity }: { activity: ActivityWeek[] }) {
   const max = Math.max(0, ...activity.map((week) => week.episodes + week.movies));
   if (activity.length === 0) {
-    return <p>Keine Aktivität.</p>;
+    return <EmptyState>Keine Aktivität.</EmptyState>;
   }
   return (
-    <ol className="activity-chart" aria-label="Aktivität der letzten 12 Wochen">
+    <ol className={styles.chart} aria-label="Aktivität der letzten 12 Wochen">
       {activity.map((week) => {
         const total = week.episodes + week.movies;
         const height = max > 0 ? Math.round((total / max) * 100) : 0;
         const label = `${weekLabel(week)}: ${week.episodes} Episoden, ${week.movies} Filme`;
         return (
-          <li key={week.week} className="activity-week" title={label} aria-label={label}>
-            <span className="activity-bar" style={{ height: `${height}%` }} />
-            <span className="activity-label" aria-hidden="true">
+          <li key={week.week} className={styles.week} title={label} aria-label={label}>
+            <span className={styles.barTrack}>
+              <span className={styles.bar} style={{ height: `${height}%` }} />
+            </span>
+            <span className={styles.weekLabel} aria-hidden="true">
               {weekLabel(week).replace("KW ", "")}
             </span>
           </li>
@@ -143,76 +138,90 @@ function ActivityChart({ activity }: { activity: ActivityWeek[] }) {
   );
 }
 
+function StatTile({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className={styles.tile}>
+      <dt className={styles.tileLabel}>{label}</dt>
+      <dd className={styles.tileValue}>{children}</dd>
+    </div>
+  );
+}
+
 function StatsSection({ stats }: { stats: UserStats }) {
   return (
-    <section aria-labelledby="profil-stats" className="profile-stats">
-      <h2 id="profil-stats">Statistiken</h2>
-      <dl className="stats-figures">
-        <div>
-          <dt>Filme gesehen</dt>
-          <dd>{formatNumber(stats.moviesWatched)}</dd>
-        </div>
-        <div>
-          <dt>Serien gesehen</dt>
-          <dd>{formatNumber(stats.seriesWatched)}</dd>
-        </div>
-        <div>
-          <dt>Serien begonnen</dt>
-          <dd>{formatNumber(stats.seriesStarted)}</dd>
-        </div>
-        <div>
-          <dt>Episoden gesehen</dt>
-          <dd>{formatNumber(stats.episodesWatched)}</dd>
-        </div>
-        <div>
-          <dt>Sehzeit</dt>
-          <dd>
-            {formatHours(stats.watchTimeHours)} <small>(geschätzt)</small>
-          </dd>
-        </div>
+    <section aria-labelledby="profil-stats" className={styles.section}>
+      <h2 id="profil-stats" className={styles.sectionTitle}>
+        Statistiken
+      </h2>
+      <dl className={styles.tiles}>
+        <StatTile label="Filme gesehen">{formatNumber(stats.moviesWatched)}</StatTile>
+        <StatTile label="Serien gesehen">{formatNumber(stats.seriesWatched)}</StatTile>
+        <StatTile label="Serien begonnen">{formatNumber(stats.seriesStarted)}</StatTile>
+        <StatTile label="Episoden gesehen">{formatNumber(stats.episodesWatched)}</StatTile>
+        <StatTile label="Sehzeit">
+          {formatHours(stats.watchTimeHours)} <small className={styles.tileNote}>(geschätzt)</small>
+        </StatTile>
       </dl>
       {stats.watchTimeIncomplete ? (
-        <p className="profile-hint">
+        <p className={styles.hint}>
           Die Sehzeit ist geschätzt; für einige Titel fehlen Laufzeitangaben.
         </p>
       ) : null}
 
-      <h3 id="profil-genres">Top-Genres</h3>
-      {stats.topGenres.length === 0 ? (
-        <p>Noch keine Genres.</p>
-      ) : (
-        <ol className="top-genres" aria-labelledby="profil-genres">
-          {stats.topGenres.map((genre) => (
-            <li key={genre.genre}>
-              {genre.genre} <span className="muted">({formatNumber(genre.count)})</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      <div className={styles.panels}>
+        <div className={`card ${styles.panel}`}>
+          <h3 id="profil-genres" className={styles.panelTitle}>
+            Top-Genres
+          </h3>
+          {stats.topGenres.length === 0 ? (
+            <EmptyState>Noch keine Genres.</EmptyState>
+          ) : (
+            <ol className={styles.genres} aria-labelledby="profil-genres">
+              {stats.topGenres.map((genre) => (
+                <li key={genre.genre} className={styles.genre}>
+                  {genre.genre} <span className="muted">({formatNumber(genre.count)})</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
 
-      <h3>Aktivität (12 Wochen)</h3>
-      <ActivityChart activity={stats.activity} />
+        <div className={`card ${styles.panel}`}>
+          <h3 className={styles.panelTitle}>Aktivität (12 Wochen)</h3>
+          <ActivityChart activity={stats.activity} />
+        </div>
+      </div>
 
-      <h3 id="profil-laufend">Aktuell laufende Serien</h3>
-      {stats.currentlyWatching.length === 0 ? (
-        <p>Keine laufenden Serien.</p>
-      ) : (
-        <ul className="currently-watching" aria-labelledby="profil-laufend">
-          {stats.currentlyWatching.map((entry) => (
-            <li key={entry.titleId}>
-              <Link href={`/titles/${encodeURIComponent(entry.titleId)}`}>{entry.name}</Link>
-              <progress
-                value={entry.watchedEpisodes}
-                max={Math.max(entry.totalEpisodes, entry.watchedEpisodes, 1)}
-                aria-label={`Fortschritt ${entry.name}`}
-              />
-              <span className="muted">
-                {entry.watchedEpisodes} / {entry.totalEpisodes} Episoden
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className={`card ${styles.panel}`}>
+        <h3 id="profil-laufend" className={styles.panelTitle}>
+          Aktuell laufende Serien
+        </h3>
+        {stats.currentlyWatching.length === 0 ? (
+          <EmptyState>Keine laufenden Serien.</EmptyState>
+        ) : (
+          <ul className={styles.running} aria-labelledby="profil-laufend">
+            {stats.currentlyWatching.map((entry) => (
+              <li key={entry.titleId} className={styles.runningItem}>
+                <Link
+                  className={styles.runningName}
+                  href={`/titles/${encodeURIComponent(entry.titleId)}`}
+                >
+                  {entry.name}
+                </Link>
+                <progress
+                  className={styles.progress}
+                  value={entry.watchedEpisodes}
+                  max={Math.max(entry.totalEpisodes, entry.watchedEpisodes, 1)}
+                  aria-label={`Fortschritt ${entry.name}`}
+                />
+                <span className={styles.runningCount}>
+                  {entry.watchedEpisodes} / {entry.totalEpisodes} Episoden
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }
@@ -242,26 +251,34 @@ function Comparison({
     ["Top-Genre", topGenre(ownStats), topGenre(stats)],
   ];
   return (
-    <section aria-labelledby="profil-vergleich">
-      <h2 id="profil-vergleich">Vergleich</h2>
-      <table className="stats-comparison">
-        <thead>
-          <tr>
-            <th scope="col">Kennzahl</th>
-            <th scope="col">Du</th>
-            <th scope="col">{profile.displayName}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([label, own, other]) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
-              <td>{own}</td>
-              <td>{other}</td>
+    <section aria-labelledby="profil-vergleich" className={styles.section}>
+      <h2 id="profil-vergleich" className={styles.sectionTitle}>
+        Vergleich
+      </h2>
+      <div className={`card ${styles.tableCard}`}>
+        <table className={`table ${styles.comparison}`}>
+          <thead>
+            <tr>
+              <th scope="col">Kennzahl</th>
+              <th scope="col" className={styles.own}>
+                Du
+              </th>
+              <th scope="col" className={styles.other}>
+                {profile.displayName}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(([label, own, other]) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td className={styles.own}>{own}</td>
+                <td className={styles.other}>{other}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -286,28 +303,29 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
   }, [username, viewerUsername]);
 
   if (state.kind === "loading") {
-    return <p>Wird geladen …</p>;
+    return <p className={styles.loading}>Wird geladen …</p>;
   }
   if (state.kind === "not-found") {
     return <ProfileNotFound />;
   }
   if (state.kind === "error") {
     return (
-      <>
-        <h1>Profil nicht verfügbar</h1>
+      <div className={`card ${styles.errorCard}`}>
+        <h1 className={styles.errorTitle}>Profil nicht verfügbar</h1>
         <p role="alert" className="error">
           Das Profil konnte gerade nicht geladen werden. Bitte versuche es später erneut.
         </p>
-      </>
+      </div>
     );
   }
 
   const { profile, stats, ownStats, watchlists } = state;
+  const nothingShared = !profile.isSelf && stats === null && watchlists === null;
   return (
-    <>
+    <div className={styles.profile}>
       <ProfileHeader profile={profile} loggedIn={viewerUsername !== null} />
       {stats === "error" ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${styles.alert}`}>
           Die Statistiken konnten nicht geladen werden.
         </p>
       ) : stats ? (
@@ -319,16 +337,25 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
         </>
       ) : null}
       {profile.isSelf ? (
-        <section aria-labelledby="profil-watchlists" className="profile-watchlists">
-          <h2 id="profil-watchlists">Watchlists</h2>
+        <section aria-labelledby="profil-watchlists" className={styles.section}>
+          <h2 id="profil-watchlists" className={styles.sectionTitle}>
+            Watchlists
+          </h2>
           <p>
-            <Link href="/watchlists">Meine Watchlists verwalten</Link>
+            <Link className="btn btn-primary" href="/watchlists">
+              Meine Watchlists verwalten
+            </Link>
           </p>
         </section>
       ) : watchlists !== null ? (
         <WatchlistsSection username={profile.username} watchlists={watchlists} />
       ) : null}
-    </>
+      {nothingShared ? (
+        <EmptyState>
+          {profile.displayName} hat keine Statistiken und keine Watchlists für dich freigegeben.
+        </EmptyState>
+      ) : null}
+    </div>
   );
 }
 
@@ -340,22 +367,24 @@ function WatchlistsSection({
   watchlists: SharedWatchlist[] | "error";
 }) {
   return (
-    <section aria-labelledby="profil-watchlists" className="profile-watchlists">
-      <h2 id="profil-watchlists">Watchlists</h2>
+    <section aria-labelledby="profil-watchlists" className={styles.section}>
+      <h2 id="profil-watchlists" className={styles.sectionTitle}>
+        Watchlists
+      </h2>
       {watchlists === "error" ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${styles.alert}`}>
           Die Watchlists konnten nicht geladen werden.
         </p>
       ) : watchlists.length === 0 ? (
-        <p>Keine Watchlists.</p>
+        <EmptyState>Keine Watchlists.</EmptyState>
       ) : (
-        <ul className="watchlist-list" aria-labelledby="profil-watchlists">
+        <ul className={styles.listCards} aria-labelledby="profil-watchlists">
           {watchlists.map((list) => (
-            <li key={list.id} className="watchlist-row">
-              <Link className="watchlist-name" href={sharedWatchlistHref(username, list.id)}>
+            <li key={list.id} className={`card ${styles.listCard}`}>
+              <Link className={styles.listName} href={sharedWatchlistHref(username, list.id)}>
                 {list.name}
               </Link>
-              <span className="watchlist-count">
+              <span className={styles.listCount}>
                 {list.itemCount === 1 ? "1 Eintrag" : `${formatNumber(list.itemCount)} Einträge`}
               </span>
             </li>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
 import { FormField } from "@/components/FormField";
 import {
@@ -16,15 +16,22 @@ import {
 } from "@/lib/auth";
 import { login } from "@/lib/auth-client";
 
+import styles from "./AuthForm.module.css";
+
 /** Login-Formular; nach Erfolg Weiterleitung auf `next` (bereits geprüfter Pfad). */
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
   const [errors, setErrors] = useState<FieldErrors<LoginInput>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sperre gegen Doppelabsendung (greift auch vor dem nächsten Render).
+  const submitting = useRef(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) {
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const input: LoginInput = {
       email: String(data.get("email") ?? ""),
@@ -37,6 +44,7 @@ export function LoginForm({ next }: { next: string }) {
       return;
     }
 
+    submitting.current = true;
     setPending(true);
     const result = await login(input);
     if (result.ok) {
@@ -44,6 +52,7 @@ export function LoginForm({ next }: { next: string }) {
       router.refresh();
       return;
     }
+    submitting.current = false;
     setPending(false);
     setFormError(authErrorMessage(result.error));
   }
@@ -52,9 +61,9 @@ export function LoginForm({ next }: { next: string }) {
     next === "/" ? "/registrieren" : `/registrieren?${new URLSearchParams({ next }).toString()}`;
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit} noValidate aria-label="Anmelden">
+    <form className={styles.form} onSubmit={handleSubmit} noValidate aria-label="Anmelden">
       {formError ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${styles.message}`}>
           {formError}
         </p>
       ) : null}
@@ -76,15 +85,22 @@ export function LoginForm({ next }: { next: string }) {
         maxLength={PASSWORD_MAX_LENGTH}
         error={errors.password}
       />
-      <button type="submit" disabled={pending}>
+      <button
+        type="submit"
+        className={`btn btn-primary ${styles.submit}`}
+        disabled={pending}
+        aria-busy={pending}
+      >
         {pending ? "Wird angemeldet …" : "Anmelden"}
       </button>
-      <p>
-        <Link href="/passwort-vergessen">Passwort vergessen?</Link>
-      </p>
-      <p>
-        Noch kein Konto? <Link href={registerHref}>Registrieren</Link>
-      </p>
+      <div className={styles.links}>
+        <p>
+          <Link href="/passwort-vergessen">Passwort vergessen?</Link>
+        </p>
+        <p>
+          Noch kein Konto? <Link href={registerHref}>Registrieren</Link>
+        </p>
+      </div>
     </form>
   );
 }

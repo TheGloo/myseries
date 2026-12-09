@@ -1,0 +1,9 @@
+/* Freundesseite: schmale, gut lesbare Spalte. */
+.page {
+  max-width: 44rem;
+  min-width: 0;
+}
+
+.title {
+  margin: 0 0 var(--space-5);
+}
