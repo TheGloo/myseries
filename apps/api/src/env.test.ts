@@ -2,19 +2,44 @@ import { describe, expect, it } from "vitest";
 import { EnvValidationError, loadEnv } from "./env.js";
 
 const DATABASE_URL = "postgresql://user:geheim@localhost:5432/myseries";
+const TMDB_API_KEY = "tmdb-geheimer-key";
 
 describe("loadEnv", () => {
   it("setzt Defaults für optionale Variablen", () => {
-    const env = loadEnv({ DATABASE_URL });
+    const env = loadEnv({ DATABASE_URL, TMDB_API_KEY });
 
     expect(env.PORT).toBe(3001);
     expect(env.HOST).toBe("0.0.0.0");
     expect(env.NODE_ENV).toBe("development");
     expect(env.LOG_LEVEL).toBe("info");
+    expect(env.TMDB_LANGUAGE).toBe("de-DE");
+    expect(env.TMDB_API_KEY).toBe(TMDB_API_KEY);
   });
 
   it("übernimmt PORT als Zahl", () => {
-    expect(loadEnv({ DATABASE_URL, PORT: "4010" }).PORT).toBe(4010);
+    expect(loadEnv({ DATABASE_URL, TMDB_API_KEY, PORT: "4010" }).PORT).toBe(4010);
+  });
+
+  it("verlangt TMDB_API_KEY ausserhalb von Tests", () => {
+    expect(() => loadEnv({ DATABASE_URL })).toThrowError(/TMDB_API_KEY: fehlt/);
+    expect(() => loadEnv({ DATABASE_URL, NODE_ENV: "production", TMDB_API_KEY: " " })).toThrowError(
+      /TMDB_API_KEY: fehlt/,
+    );
+  });
+
+  it("erlaubt fehlenden TMDB_API_KEY bei NODE_ENV=test", () => {
+    const env = loadEnv({ DATABASE_URL, NODE_ENV: "test" });
+
+    expect(env.TMDB_API_KEY).toBeUndefined();
+  });
+
+  it("validiert TMDB_LANGUAGE", () => {
+    expect(loadEnv({ DATABASE_URL, TMDB_API_KEY, TMDB_LANGUAGE: "en-US" }).TMDB_LANGUAGE).toBe(
+      "en-US",
+    );
+    expect(() => loadEnv({ DATABASE_URL, TMDB_API_KEY, TMDB_LANGUAGE: "deutsch" })).toThrowError(
+      /TMDB_LANGUAGE: ungültiger Wert/,
+    );
   });
 
   it("meldet fehlende Pflichtvariablen mit Namen", () => {
