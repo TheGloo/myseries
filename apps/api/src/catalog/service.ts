@@ -571,15 +571,14 @@ function sameEpisode(stored: StoredEpisode, next: EpisodeData): boolean {
 
 /**
  * Ein UPDATE für viele Episoden (UPDATE ... FROM VALUES). Datumswerte gehen als
- * ISO-Text an Postgres; der Cast nach TIMESTAMP(3) übernimmt Datum und Uhrzeit
- * und ignoriert die Zone, entspricht also der UTC-Speicherung von Prisma.
+ * Text ohne Zonenangabe an Postgres (siehe {@link toPgTimestamp}).
  */
 function updateEpisodesSql(rows: EpisodeUpdateRow[]): Prisma.Sql {
   const values = Prisma.join(
     rows.map(
       (row) =>
         Prisma.sql`(${row.id}::text, ${row.name}::text, ${row.overview}::text, ${
-          row.airDate ? row.airDate.toISOString() : null
+          toPgTimestamp(row.airDate)
         }::timestamp(3), ${row.runtime}::integer)`,
     ),
   );
@@ -588,6 +587,15 @@ function updateEpisodesSql(rows: EpisodeUpdateRow[]): Prisma.Sql {
     SET "name" = v."name", "overview" = v."overview", "airDate" = v."airDate", "runtime" = v."runtime"
     FROM (VALUES ${values}) AS v("id", "name", "overview", "airDate", "runtime")
     WHERE e."id" = v."id"`;
+}
+
+/**
+ * Date als TIMESTAMP(3)-Literal in UTC ohne Zonenangabe («2024-01-31 00:00:00.000»),
+ * so wie Prisma DateTime-Spalten speichert. Der Cast hängt damit weder von der
+ * Session-Zeitzone ab noch davon, wie Postgres eine Zonenangabe behandelt.
+ */
+export function toPgTimestamp(date: Date | null): string | null {
+  return date ? date.toISOString().slice(0, 23).replace("T", " ") : null;
 }
 
 /** Bisheriger Stand aus der DB für die Event-Erkennung. */

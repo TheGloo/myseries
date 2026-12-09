@@ -87,14 +87,29 @@ export function registerCatalogRoutes(app: FastifyInstance, catalog: CatalogServ
           request.log.warn({ err: error }, "TMDB-Abruf fehlgeschlagen, kein Cache vorhanden");
           return sendError(reply, 502, "TMDB ist nicht erreichbar");
         }
+        const described = describeTitleError(error);
         request.log.error(
-          { titleId: request.params.id, ...describeTitleError(error) },
+          { titleId: request.params.id, ...described },
           "Titel konnte nicht geladen oder gespeichert werden",
         );
-        throw error;
+        // Der zentrale Error-Handler loggt den geworfenen Fehler samt Stack (und cause)
+        // ein zweites Mal. Damit dort keine ungekürzte Prisma-Meldung (mit möglichem
+        // Connection-String) landet, nur die bereinigte Fassung ohne cause weiterwerfen.
+        throw new TitleLoadError(described);
       }
     },
   );
+}
+
+/** Bereinigter Fehler aus GET /titles/:id für den zentralen Error-Handler. */
+export class TitleLoadError extends Error {
+  override readonly name = "TitleLoadError";
+  readonly prismaCode: string | null;
+
+  constructor(described: TitleErrorLog) {
+    super(`${described.errorName}: ${described.message}`);
+    this.prismaCode = described.prismaCode;
+  }
 }
 
 /** Länge, auf die Fehlermeldungen im Log gekürzt werden. */

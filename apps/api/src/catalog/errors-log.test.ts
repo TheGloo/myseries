@@ -5,6 +5,7 @@ import { buildApp } from "../app.js";
 import { animeSeries, rawAnimeSeries } from "./anime-fixture.test-utils.js";
 import { createTmdbMock } from "./fixtures.test-utils.js";
 import { describeTitleError } from "./routes.js";
+import { toPgTimestamp } from "./service.js";
 
 // Ohne Datenbank: Prisma wird durch ein Objekt ersetzt, das einen Speicherfehler wirft.
 
@@ -52,6 +53,27 @@ describe("GET /titles/:id: Fehler-Logging", () => {
     expect(entry?.message).toContain("Transaction already closed");
     expect(JSON.stringify(entry)).not.toContain("geheim");
     expect(JSON.stringify(entry)).not.toContain("db.internal");
+
+    // Auch der zentrale Error-Handler loggt den Fehler nur bereinigt.
+    const central = logs
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .find((line) => line.msg === "Unerwarteter Fehler");
+    expect(central).toBeDefined();
+    expect(JSON.stringify(central)).toContain("P2028");
+    for (const line of logs) {
+      expect(line).not.toContain("geheim");
+      expect(line).not.toContain("db.internal");
+    }
+  });
+});
+
+describe("toPgTimestamp", () => {
+  it("liefert UTC ohne Zonenangabe in Millisekunden-Genauigkeit", () => {
+    expect(toPgTimestamp(new Date("2024-01-31T00:00:00.000Z"))).toBe("2024-01-31 00:00:00.000");
+    expect(toPgTimestamp(new Date("2010-04-17T23:59:59.123+02:00"))).toBe(
+      "2010-04-17 21:59:59.123",
+    );
+    expect(toPgTimestamp(null)).toBeNull();
   });
 });
 
