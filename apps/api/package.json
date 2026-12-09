@@ -12,7 +12,9 @@
     "start:worker": "node dist/worker.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tracker:run": "tsx src/tracker/cli.ts",
+    "tracker:run:prod": "node dist/tracker/cli.js"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

@@ -141,6 +141,13 @@ SHA-256-Hash. Passwörter werden mit Argon2id gehasht.
 | `POST /auth/logout`   | löscht Session und Cookie → `204`                                               |
 | `GET /auth/me`        | `200 { user }` oder `401`                                                       |
 
+Profil (`apps/api/src/routes/me.ts`, alle mit Session, sonst `401`):
+
+| Endpunkt            | Beschreibung                                                                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PATCH /me/profile` | `{ displayName?, username?, avatarUrl? \| null }` → `200 { user }` wie `GET /auth/me`; `displayName` 1–50 Zeichen, `username` 3–30 `[a-z0-9_]` (`409 USERNAME_TAKEN`), `avatarUrl` nur `https:`, ≤ 2048 |
+| `POST /me/password` | `{ currentPassword, newPassword }` (≥ 10 Zeichen) → `204`; falsches aktuelles Passwort `401`; alle anderen Sessions des Users werden beendet, die aktuelle bleibt                                       |
+
 - **Geschützte Routen:** `app.get("/x", { preHandler: app.requireAuth }, handler)`; im Handler liefert
   `getAuthUser(request)` (aus `src/auth/plugin.ts`) den angemeldeten User.
 - **CSRF:** POST/PUT/PATCH/DELETE brauchen `Origin` = Origin von `WEB_URL` (sonst `403`) und
@@ -190,6 +197,13 @@ Format `movie-<tmdbId>` bzw. `tv-<tmdbId>`.
 Die DB-Tests (`catalog.db.test.ts`) brauchen eine migrierte DB unter `DATABASE_URL`. In CI sind sie
 Pflicht, lokal werden sie übersprungen, wenn keine DB erreichbar ist. Sie verwenden nur TMDB-IDs ab
 990000001 und räumen diese selbst auf. TMDB wird in allen Tests gemockt.
+
+### Tracker (`apps/api/src/tracker`)
+
+Der Worker gleicht periodisch alle Titel mit TMDB ab und erkennt dabei neue Inhalte
+(`TRACKER_ENABLED`, `TRACKER_INTERVAL_HOURS`, `TRACKER_CONCURRENCY`, `TRACKER_DELAY_MS`). Manuell:
+`pnpm --filter api tracker:run [--title <type-tmdbId>]`. Details siehe
+[apps/api/README.md](apps/api/README.md).
 
 ## Web (`@myseries/web`)
 
