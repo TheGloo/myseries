@@ -68,6 +68,13 @@ export const TITLE_ID_PATTERN = /^(movie|tv)-[1-9][0-9]{0,9}$/;
 
 const DEFAULT_API_URL = "http://localhost:3001";
 
+/**
+ * Timeout für das Laden eines Titels in Millisekunden. Liegt bewusst unter dem
+ * Vercel-Funktionslimit, damit die Seite kontrolliert die Fehlermeldung zeigt,
+ * statt dass die Funktion hart abgebrochen wird.
+ */
+export const TITLE_FETCH_TIMEOUT_MS = 15_000;
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -95,12 +102,26 @@ async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
     });
   } catch (error) {
-    throw new ApiError(0, `API nicht erreichbar: ${(error as Error).message}`);
+    throw new ApiError(0, `API nicht erreichbar: ${describeFetchError(error)}`);
   }
   if (!response.ok) {
     throw new ApiError(response.status, `API antwortete mit Status ${response.status}`);
   }
-  return (await response.json()) as T;
+  try {
+    // Auch das Lesen des Bodys kann durch ein Timeout-Signal abgebrochen werden.
+    return (await response.json()) as T;
+  } catch (error) {
+    throw new ApiError(0, `API-Antwort nicht lesbar: ${describeFetchError(error)}`);
+  }
+}
+
+function describeFetchError(error: unknown): string {
+  // DOMException ist nicht in jeder Laufzeit eine Error-Instanz, deshalb über den Namen prüfen.
+  const name = (error as { name?: unknown } | null)?.name;
+  if (name === "TimeoutError" || name === "AbortError") {
+    return "Zeitüberschreitung oder Abbruch";
+  }
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** Sucht Filme und Serien über GET /titles/search. */
@@ -109,14 +130,22 @@ export function searchTitles(query: string, page = 1): Promise<SearchPage> {
   return getJson<SearchPage>(`/titles/search?${params.toString()}`, { cache: "no-store" });
 }
 
-/** Lädt einen Titel über GET /titles/:id; liefert `null`, wenn der Titel unbekannt ist. */
+/**
+ * Lädt einen Titel über GET /titles/:id; liefert `null`, wenn der Titel unbekannt ist.
+ *
+ * Bricht nach {@link TITLE_FETCH_TIMEOUT_MS} ab (ApiError mit Status 0).
+ * Bewusst `no-store`: Serien mit vielen Staffeln und Episoden können über 2 MB gross
+ * werden; der Next.js-Data-Cache weist solche Einträge ab (Fehler im Dev-Modus,
+ * Warnung und kein Caching in Produktion). Die API hält die TMDB-Daten selbst vor.
+ */
 export async function getTitle(id: string): Promise<Title | null> {
   if (!TITLE_ID_PATTERN.test(id)) {
     return null;
   }
   try {
     return await getJson<Title>(`/titles/${encodeURIComponent(id)}`, {
-      next: { revalidate: 3600 },
+      cache: "no-store",
+      signal: AbortSignal.timeout(TITLE_FETCH_TIMEOUT_MS),
     });
   } catch (error) {
     // 400 = ID ausserhalb des gültigen Bereichs, 404 = bei TMDB unbekannt.
