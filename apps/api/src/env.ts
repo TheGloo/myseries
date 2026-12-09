@@ -48,8 +48,12 @@ const envSchema = z.object({
     .default("CH"),
   /** Gültigkeit zwischengespeicherter Katalogdaten (Title.fetchedAt) in Stunden. */
   TITLE_CACHE_TTL_HOURS: z.coerce.number().positive().max(8760).default(24),
-  /** Mail-Versand: "smtp" (nodemailer, SMTP_*) oder "console" (nur Ausgabe, Entwicklung). */
-  MAIL_TRANSPORT: z.enum(["smtp", "console"]).default("console"),
+  /**
+   * Mail-Versand: "smtp" (nodemailer, SMTP_*) oder "console" (nur Ausgabe, Entwicklung).
+   * Default "console" gilt nur ausserhalb von production; dort muss "smtp" gesetzt sein, weil
+   * "console" Mails samt Reset- und Abmelde-Tokens ins Log schreibt.
+   */
+  MAIL_TRANSPORT: z.enum(["smtp", "console"]).optional(),
   SMTP_HOST: optionalString(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
   /** TLS ab Verbindungsbeginn; ohne Angabe nur bei Port 465. */
@@ -100,6 +104,19 @@ const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
   if (env.NODE_ENV !== "test" && env.TMDB_API_KEY === undefined) {
     ctx.addIssue({ code: "custom", path: ["TMDB_API_KEY"], message: "fehlt" });
   }
+  if (env.NODE_ENV === "production" && env.MAIL_TRANSPORT !== "smtp") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["MAIL_TRANSPORT"],
+      message: "in production nur smtp erlaubt",
+      params: {
+        reason:
+          env.MAIL_TRANSPORT === "console"
+            ? "MAIL_TRANSPORT=console ist in Produktion nicht erlaubt (Mails samt Reset- und Abmelde-Tokens landen im Log), MAIL_TRANSPORT=smtp setzen und SMTP_* konfigurieren"
+            : "fehlt (in Produktion Pflicht), MAIL_TRANSPORT=smtp setzen und SMTP_* konfigurieren",
+      },
+    });
+  }
   if (env.MAIL_TRANSPORT === "smtp" && env.SMTP_HOST === undefined) {
     ctx.addIssue({ code: "custom", path: ["SMTP_HOST"], message: "fehlt" });
   }
@@ -108,7 +125,9 @@ const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
   }
 });
 
-export type Env = z.infer<typeof envSchema>;
+export type Env = Omit<z.infer<typeof envSchema>, "MAIL_TRANSPORT"> & {
+  MAIL_TRANSPORT: "smtp" | "console";
+};
 
 export class EnvValidationError extends Error {
   override readonly name = "EnvValidationError";
@@ -121,14 +140,21 @@ export class EnvValidationError extends Error {
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const result = envSchemaWithRules.safeParse(source);
   if (result.success) {
-    return result.data;
+    // Default "console" erst nach der Validierung, damit production ihn nie stillschweigend erhält.
+    return { ...result.data, MAIL_TRANSPORT: result.data.MAIL_TRANSPORT ?? "console" };
   }
   const details = result.error.issues
     .map((issue) => {
       const name = issue.path.join(".") || "(unbekannt)";
       const value = source[name];
+      // Eigene Begründung nur aus Regeln in envSchemaWithRules (enthält nie Werte).
+      const explicitReason: unknown = issue.code === "custom" ? issue.params?.reason : undefined;
       const reason =
-        value === undefined || value.trim() === "" ? "fehlt (Pflichtvariable)" : "ungültiger Wert";
+        typeof explicitReason === "string"
+          ? explicitReason
+          : value === undefined || value.trim() === ""
+            ? "fehlt (Pflichtvariable)"
+            : "ungültiger Wert";
       return `  - ${name}: ${reason}`;
     })
     .join("\n");

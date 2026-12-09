@@ -119,7 +119,13 @@ describe("loadEnv", () => {
   });
 
   it("verlangt ALERTS_UNSUBSCRIBE_SECRET in production, ohne den Wert preiszugeben", () => {
-    const production = { DATABASE_URL, TMDB_API_KEY, NODE_ENV: "production" };
+    const production = {
+      DATABASE_URL,
+      TMDB_API_KEY,
+      NODE_ENV: "production",
+      MAIL_TRANSPORT: "smtp",
+      SMTP_HOST: "smtp.example.com",
+    };
     expect(() => loadEnv(production)).toThrowError(/ALERTS_UNSUBSCRIBE_SECRET: fehlt/);
     expect(() => loadEnv({ ...production, ALERTS_UNSUBSCRIBE_SECRET: " " })).toThrowError(
       /ALERTS_UNSUBSCRIBE_SECRET: fehlt/,
@@ -140,6 +146,59 @@ describe("loadEnv", () => {
       loadEnv({ ...production, ALERTS_UNSUBSCRIBE_SECRET: secret }).ALERTS_UNSUBSCRIBE_SECRET,
     ).toBe(secret);
     expect(loadEnv({ DATABASE_URL, TMDB_API_KEY }).ALERTS_UNSUBSCRIBE_SECRET).toBeUndefined();
+  });
+
+  describe("MAIL_TRANSPORT", () => {
+    const production = {
+      DATABASE_URL,
+      TMDB_API_KEY,
+      NODE_ENV: "production",
+      ALERTS_UNSUBSCRIBE_SECRET: "a".repeat(32),
+    };
+
+    it("verweigert MAIL_TRANSPORT=console in production mit verständlicher Meldung", () => {
+      expect(() => loadEnv({ ...production, MAIL_TRANSPORT: "console" })).toThrowError(
+        EnvValidationError,
+      );
+      expect(() => loadEnv({ ...production, MAIL_TRANSPORT: "console" })).toThrowError(
+        /MAIL_TRANSPORT: MAIL_TRANSPORT=console ist in Produktion nicht erlaubt.*SMTP_\* konfigurieren/,
+      );
+    });
+
+    it("fällt in production ohne MAIL_TRANSPORT nicht stillschweigend auf console zurück", () => {
+      expect(() => loadEnv(production)).toThrowError(
+        /MAIL_TRANSPORT: fehlt \(in Produktion Pflicht\), MAIL_TRANSPORT=smtp setzen/,
+      );
+      expect(() => loadEnv({ ...production, MAIL_TRANSPORT: "" })).toThrowError(/MAIL_TRANSPORT:/);
+    });
+
+    it("akzeptiert MAIL_TRANSPORT=smtp mit SMTP_* in production", () => {
+      const env = loadEnv({
+        ...production,
+        MAIL_TRANSPORT: "smtp",
+        SMTP_HOST: "smtp.example.com",
+        SMTP_PORT: "587",
+        SMTP_USER: "mailer",
+        SMTP_PASS: "geheim",
+      });
+      expect(env.MAIL_TRANSPORT).toBe("smtp");
+      expect(env.SMTP_HOST).toBe("smtp.example.com");
+      expect(() => loadEnv({ ...production, MAIL_TRANSPORT: "smtp" })).toThrowError(
+        /SMTP_HOST: fehlt/,
+      );
+    });
+
+    it("erlaubt console in development und test, Default console", () => {
+      expect(
+        loadEnv({ DATABASE_URL, TMDB_API_KEY, NODE_ENV: "development", MAIL_TRANSPORT: "console" })
+          .MAIL_TRANSPORT,
+      ).toBe("console");
+      expect(
+        loadEnv({ DATABASE_URL, NODE_ENV: "test", MAIL_TRANSPORT: "console" }).MAIL_TRANSPORT,
+      ).toBe("console");
+      expect(loadEnv({ DATABASE_URL, TMDB_API_KEY }).MAIL_TRANSPORT).toBe("console");
+      expect(loadEnv({ DATABASE_URL, NODE_ENV: "test" }).MAIL_TRANSPORT).toBe("console");
+    });
   });
 
   it("meldet fehlende Pflichtvariablen mit Namen", () => {
