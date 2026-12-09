@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
@@ -34,6 +35,14 @@ export default async function ProfilePage() {
       <section aria-labelledby="passwort-aendern">
         <h2 id="passwort-aendern">Passwort ändern</h2>
         <ChangePasswordForm />
+      </section>
+
+      <section aria-labelledby="privatsphaere">
+        <h2 id="privatsphaere">Privatsphäre</h2>
+        <p>
+          <Link href="/einstellungen/privatsphaere">Privatsphäre-Einstellungen öffnen</Link>: wer
+          dein Profil, deine Watchlists und deine Statistiken sehen kann.
+        </p>
       </section>
     </main>
   );

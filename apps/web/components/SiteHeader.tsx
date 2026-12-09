@@ -17,6 +17,7 @@ export async function SiteHeader() {
           {user ? (
             <>
               <Link href="/profil">{user.displayName}</Link>
+              <Link href="/einstellungen/privatsphaere">Einstellungen</Link>
               <LogoutButton />
             </>
           ) : (
