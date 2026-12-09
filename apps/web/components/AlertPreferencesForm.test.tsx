@@ -32,10 +32,10 @@ describe("AlertPreferencesForm", () => {
     api(() => ({ status: 500 }));
     render(<AlertPreferencesForm />);
 
-    expect(await screen.findByRole("checkbox", { name: "Neue Staffel" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Neue Episode" })).not.toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Erscheinungstermin" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "E-Mail-Benachrichtigungen" })).toBeChecked();
+    expect(await screen.findByRole("switch", { name: "Neue Staffel" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Neue Episode" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Erscheinungstermin" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "E-Mail-Benachrichtigungen" })).toBeChecked();
     expect(screen.getByLabelText("Erinnerung vor Erscheinungsterminen")).toHaveValue("before");
     expect(screen.getByLabelText("Tage vorher")).toHaveValue(3);
   });
@@ -51,8 +51,8 @@ describe("AlertPreferencesForm", () => {
     const fetchMock = api(() => ({ body: saved }));
     render(<AlertPreferencesForm />);
 
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Neue Staffel" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "E-Mail-Benachrichtigungen" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Neue Staffel" }));
+    fireEvent.click(screen.getByRole("switch", { name: "E-Mail-Benachrichtigungen" }));
     fireEvent.change(screen.getByLabelText("Erinnerung vor Erscheinungsterminen"), {
       target: { value: "same-day" },
     });
