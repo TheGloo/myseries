@@ -11,6 +11,8 @@ import {
   markNotificationRead,
 } from "@/lib/notifications-client";
 
+import styles from "./NotificationBell.module.css";
+
 /** Intervall, in dem der Zähler neu geladen wird. */
 export const POLL_INTERVAL_MS = 60_000;
 
@@ -125,10 +127,10 @@ export function NotificationBell() {
   const label = count > 0 ? `Benachrichtigungen (${badge ?? ""} ungelesen)` : "Benachrichtigungen";
 
   return (
-    <div className="notification-bell" ref={containerRef}>
+    <div className={styles.bell} ref={containerRef}>
       <button
         type="button"
-        className="notification-bell-button"
+        className={`btn btn-text ${styles.bellButton}`}
         aria-label={label}
         aria-expanded={open}
         aria-controls={panelId}
@@ -144,44 +146,43 @@ export function NotificationBell() {
           />
         </svg>
         {badge ? (
-          <span className="notification-badge" data-testid="notification-badge">
+          <span className={styles.badge} data-testid="notification-badge">
             {badge}
           </span>
         ) : null}
       </button>
       {open ? (
-        <div
-          id={panelId}
-          className="notification-panel"
-          role="region"
-          aria-label="Benachrichtigungen"
-        >
-          <div className="notification-panel-header">
+        <div id={panelId} className={styles.panel} role="region" aria-label="Benachrichtigungen">
+          <div className={styles.panelHeader}>
             <strong>Benachrichtigungen</strong>
             {list.status === "ready" && list.notifications.length > 0 ? (
-              <button type="button" className="notification-mark-all" onClick={handleMarkAll}>
+              <button
+                type="button"
+                className={`btn btn-text ${styles.markAll}`}
+                onClick={handleMarkAll}
+              >
                 Alle als gelesen markieren
               </button>
             ) : null}
           </div>
           {markAllFailed ? (
-            <p role="alert" className="notification-error">
+            <p role="alert" className={styles.error}>
               Die Benachrichtigungen konnten nicht als gelesen markiert werden.
             </p>
           ) : null}
           {list.status === "loading" || list.status === "idle" ? (
-            <p className="notification-empty">Wird geladen …</p>
+            <p className={styles.empty}>Wird geladen …</p>
           ) : null}
           {list.status === "error" ? (
-            <p role="alert" className="notification-error">
+            <p role="alert" className={styles.error}>
               Die Benachrichtigungen konnten nicht geladen werden.
             </p>
           ) : null}
           {list.status === "ready" && list.notifications.length === 0 ? (
-            <p className="notification-empty">Keine ungelesenen Benachrichtigungen.</p>
+            <p className={styles.empty}>Keine ungelesenen Benachrichtigungen.</p>
           ) : null}
           {list.status === "ready" && list.notifications.length > 0 ? (
-            <ul className="notification-list">
+            <ul className={styles.list}>
               {list.notifications.map((notification) => (
                 <li key={notification.id}>
                   <Link

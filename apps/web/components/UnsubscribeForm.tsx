@@ -5,6 +5,8 @@ import { type FormEvent, useState } from "react";
 
 import { unsubscribeAlertEmails } from "@/lib/alerts";
 
+import styles from "./UnsubscribeForm.module.css";
+
 type State = "idle" | "pending" | "done" | "invalid" | "error";
 
 function InvalidLinkNotice() {
@@ -32,7 +34,7 @@ export function UnsubscribeForm({ token }: { token: string | null }) {
 
   if (state === "done") {
     return (
-      <div className="auth-form">
+      <div className={styles.form}>
         <p role="status" className="notice">
           Du erhältst keine E-Mail-Benachrichtigungen mehr. In der App siehst du neue Inhalte
           weiterhin.
@@ -62,14 +64,14 @@ export function UnsubscribeForm({ token }: { token: string | null }) {
   }
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit} aria-label="E-Mails abbestellen">
+    <form className={styles.form} onSubmit={handleSubmit} aria-label="E-Mails abbestellen">
       {state === "error" ? (
         <p role="alert" className="error">
           Das hat nicht geklappt. Bitte versuche es später erneut.
         </p>
       ) : null}
       <p>Möchtest du keine E-Mail-Benachrichtigungen von MySeries mehr erhalten?</p>
-      <button type="submit" disabled={state === "pending"}>
+      <button type="submit" className="btn btn-primary" disabled={state === "pending"}>
         {state === "pending" ? "Wird abbestellt …" : "E-Mails abbestellen"}
       </button>
     </form>
