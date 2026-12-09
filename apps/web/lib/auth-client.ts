@@ -1,4 +1,12 @@
-import type { AuthRequestError, LoginInput, PublicUser, RegisterInput } from "@/lib/auth";
+import type {
+  AuthRequestError,
+  ChangePasswordInput,
+  LoginInput,
+  PasswordResetRequestInput,
+  ProfileInput,
+  PublicUser,
+  RegisterInput,
+} from "@/lib/auth";
 
 /** Ergebnis einer Auth-Anfrage aus dem Browser. */
 export type AuthResult<T> = { ok: true; data: T } | { ok: false; error: AuthRequestError };
@@ -7,11 +15,20 @@ export type AuthResult<T> = { ok: true; data: T } | { ok: false; error: AuthRequ
  * POST an die API über den Proxy `/api/...` (gleiche Origin, Session-Cookie wird mitgesendet).
  * Content-Type application/json ist Pflicht (CSRF-Schutz der API).
  */
-export async function postAuth<T>(path: string, body?: unknown): Promise<AuthResult<T>> {
+export function postAuth<T>(path: string, body?: unknown): Promise<AuthResult<T>> {
+  return requestApi<T>("POST", `/api/auth/${path}`, body);
+}
+
+/** Anfrage an einen beliebigen API-Pfad (`/api/...`) mit JSON-Body. */
+export async function requestApi<T>(
+  method: "POST" | "PATCH",
+  url: string,
+  body?: unknown,
+): Promise<AuthResult<T>> {
   let response: Response;
   try {
-    response = await fetch(`/api/auth/${path}`, {
-      method: "POST",
+    response = await fetch(url, {
+      method,
       headers: { "content-type": "application/json", accept: "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: "same-origin",
@@ -56,4 +73,29 @@ export function login(input: LoginInput) {
 
 export function logout() {
   return postAuth<undefined>("logout");
+}
+
+/** Fordert einen Reset-Link an; die API antwortet immer 202 (keine Aussage über die E-Mail). */
+export function requestPasswordReset(input: PasswordResetRequestInput) {
+  return postAuth<undefined>("password-reset/request", { email: input.email.trim() });
+}
+
+export function confirmPasswordReset(token: string, password: string) {
+  return postAuth<undefined>("password-reset/confirm", { token, password });
+}
+
+export function updateProfile(input: ProfileInput) {
+  const avatarUrl = input.avatarUrl.trim();
+  return requestApi<{ user: PublicUser }>("PATCH", "/api/me/profile", {
+    displayName: input.displayName.trim(),
+    username: input.username.trim().toLowerCase(),
+    avatarUrl: avatarUrl.length > 0 ? avatarUrl : null,
+  });
+}
+
+export function changePassword(input: ChangePasswordInput) {
+  return requestApi<undefined>("POST", "/api/me/password", {
+    currentPassword: input.currentPassword,
+    newPassword: input.newPassword,
+  });
 }

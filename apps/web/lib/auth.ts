@@ -153,6 +153,109 @@ export function validateLogin(input: LoginInput): FieldErrors<LoginInput> {
   return errors;
 }
 
+export const AVATAR_URL_MAX_LENGTH = 2048;
+
+function validateNewPasswordValue(password: string): string | undefined {
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return `Das Passwort muss mindestens ${PASSWORD_MIN_LENGTH} Zeichen lang sein.`;
+  }
+  if (password.length > PASSWORD_MAX_LENGTH) {
+    return `Das Passwort darf höchstens ${PASSWORD_MAX_LENGTH} Zeichen lang sein.`;
+  }
+  return undefined;
+}
+
+const PASSWORD_MISMATCH = "Die Passwörter stimmen nicht überein.";
+
+export interface PasswordResetRequestInput {
+  email: string;
+}
+
+export function validatePasswordResetRequest(
+  input: PasswordResetRequestInput,
+): FieldErrors<PasswordResetRequestInput> {
+  const email = validateEmail(input.email);
+  return email ? { email } : {};
+}
+
+/** Neues Passwort mit Bestätigung (Passwort-Reset). */
+export interface NewPasswordInput {
+  password: string;
+  passwordConfirm: string;
+}
+
+export function validateNewPassword(input: NewPasswordInput): FieldErrors<NewPasswordInput> {
+  const errors: FieldErrors<NewPasswordInput> = {};
+  const password = validateNewPasswordValue(input.password);
+  if (password) {
+    errors.password = password;
+  }
+  if (input.passwordConfirm !== input.password) {
+    errors.passwordConfirm = PASSWORD_MISMATCH;
+  }
+  return errors;
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+  newPasswordConfirm: string;
+}
+
+export function validateChangePassword(
+  input: ChangePasswordInput,
+): FieldErrors<ChangePasswordInput> {
+  const errors: FieldErrors<ChangePasswordInput> = {};
+  if (input.currentPassword.length === 0) {
+    errors.currentPassword = "Bitte gib dein aktuelles Passwort ein.";
+  } else if (input.currentPassword.length > PASSWORD_MAX_LENGTH) {
+    errors.currentPassword = `Das Passwort darf höchstens ${PASSWORD_MAX_LENGTH} Zeichen lang sein.`;
+  }
+  const newPassword = validateNewPasswordValue(input.newPassword);
+  if (newPassword) {
+    errors.newPassword = newPassword;
+  }
+  if (input.newPasswordConfirm !== input.newPassword) {
+    errors.newPasswordConfirm = PASSWORD_MISMATCH;
+  }
+  return errors;
+}
+
+/** true, wenn `value` eine gültige https-URL ist (Voraussetzung für Avatar-URL und Vorschau). */
+export function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value.trim()).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export interface ProfileInput {
+  displayName: string;
+  username: string;
+  avatarUrl: string;
+}
+
+export function validateProfile(input: ProfileInput): FieldErrors<ProfileInput> {
+  const errors: FieldErrors<ProfileInput> = {};
+  const displayName = input.displayName.trim();
+  if (displayName.length === 0) {
+    errors.displayName = "Der Anzeigename darf nicht leer sein.";
+  } else if (displayName.length > DISPLAY_NAME_MAX_LENGTH) {
+    errors.displayName = `Der Anzeigename darf höchstens ${DISPLAY_NAME_MAX_LENGTH} Zeichen lang sein.`;
+  }
+  if (!USERNAME_PATTERN.test(input.username.trim().toLowerCase())) {
+    errors.username = "Benutzername: 3–30 Zeichen, nur Buchstaben, Ziffern und Unterstrich.";
+  }
+  const avatarUrl = input.avatarUrl.trim();
+  if (avatarUrl.length > AVATAR_URL_MAX_LENGTH) {
+    errors.avatarUrl = `Die Avatar-URL darf höchstens ${AVATAR_URL_MAX_LENGTH} Zeichen lang sein.`;
+  } else if (avatarUrl.length > 0 && !isHttpsUrl(avatarUrl)) {
+    errors.avatarUrl = "Die Avatar-URL muss eine gültige https-URL sein (oder leer bleiben).";
+  }
+  return errors;
+}
+
 export function hasErrors(errors: Record<string, string | undefined>): boolean {
   return Object.values(errors).some(Boolean);
 }
@@ -169,8 +272,14 @@ export function authErrorMessage(error: AuthRequestError): string {
     case 0:
       return "Der Server ist nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.";
     case 400:
+      if (error.code === "INVALID_TOKEN") {
+        return "Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.";
+      }
       return "Bitte überprüfe deine Eingaben.";
     case 401:
+      if (error.code === "UNAUTHENTICATED") {
+        return "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.";
+      }
       return "E-Mail oder Passwort ist falsch.";
     case 409:
       if (error.code === "USERNAME_TAKEN") {

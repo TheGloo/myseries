@@ -80,6 +80,9 @@ export function LoginForm({ next }: { next: string }) {
         {pending ? "Wird angemeldet …" : "Anmelden"}
       </button>
       <p>
+        <Link href="/passwort-vergessen">Passwort vergessen?</Link>
+      </p>
+      <p>
         Noch kein Konto? <Link href={registerHref}>Registrieren</Link>
       </p>
     </form>

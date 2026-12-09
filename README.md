@@ -257,6 +257,15 @@ Auth-Oberfläche:
   `/login?next=…` um. `next` wird nur als relativer Pfad akzeptiert (kein Open Redirect).
   Eingeloggte werden von `/login` und `/registrieren` weitergeleitet; ein ungültiges Cookie wird dabei
   gelöscht.
+- `/passwort-vergessen` (Link auf `/login`): zeigt nach dem Absenden immer dieselbe neutrale
+  Bestätigung, unabhängig davon, ob die E-Mail existiert. Nur technische Fehler (Netzwerk, 429, 5xx)
+  werden gemeldet.
+- `/passwort-neu?token=…`: neues Passwort mit Bestätigung (mind. 10 Zeichen); bei ungültigem oder
+  abgelaufenem Token Hinweis mit Link auf `/passwort-vergessen`, bei Erfolg `/login?passwort=neu`
+  mit Erfolgsmeldung. Lokal kommt der Link per Mailpit (http://localhost:8025).
+- `/profil` (geschützt): Anzeigename, Benutzername und Avatar-URL ändern (PATCH `/api/me/profile`,
+  Vorschau nur für https-URLs mit `referrerPolicy="no-referrer"`) sowie Passwort ändern
+  (POST `/api/me/password`, andere Sessions werden abgemeldet).
 - Lokal: In `.env` der API `WEB_URL="http://localhost:3000"` und `COOKIE_SECURE="false"` setzen.
 
 Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMDB-Key im Web):
