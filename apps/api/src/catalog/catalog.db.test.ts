@@ -2,6 +2,7 @@ import { getPrisma, TitleType } from "@myseries/db";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
+import { requireDatabaseInCi } from "../test/db.js";
 import { TmdbNotFoundError, TmdbUnavailableError } from "../tmdb/index.js";
 import { createTmdbMock, movie, season, tvShow } from "./fixtures.test-utils.js";
 
@@ -12,22 +13,7 @@ import { createTmdbMock, movie, season, tvShow } from "./fixtures.test-utils.js"
  */
 const prisma = getPrisma();
 
-async function isDatabaseReady(): Promise<boolean> {
-  if (!process.env.DATABASE_URL) {
-    return false;
-  }
-  const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 5_000).unref());
-  const probe = prisma.title
-    .count({ where: { tmdbId: -1 } })
-    .then(() => true)
-    .catch(() => false);
-  return Promise.race([probe, timeout]);
-}
-
-const dbReady = await isDatabaseReady();
-if (!dbReady && process.env.CI) {
-  throw new Error("Test-DB nicht erreichbar oder nicht migriert (DATABASE_URL prüfen)");
-}
+const dbReady = await requireDatabaseInCi(prisma);
 
 const MOVIE_ID = 990000001;
 const TV_ID = 990000002;

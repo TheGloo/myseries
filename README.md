@@ -90,8 +90,11 @@ Einzelne Pakete lassen sich mit `--filter` prüfen, z. B. `pnpm --filter @myseri
 CI (`.github/workflows/ci.yml`) startet einen Postgres-Service und führt `pnpm install --frozen-lockfile`,
 `pnpm lint`, `pnpm typecheck`, `pnpm --filter @myseries/db migrate:deploy` und `pnpm test` aus.
 
-Die API-Integrationstests brauchen eine laufende Datenbank mit angewendeten Migrationen
-(`docker compose up -d`, dann `pnpm --filter @myseries/db migrate:deploy`). **Achtung:** Die Tests
+Die API-Integrationstests (`auth.test.ts`, `catalog.db.test.ts`) brauchen eine laufende Datenbank mit
+angewendeten Migrationen (`docker compose up -d`, dann `pnpm --filter @myseries/db migrate:deploy`).
+In CI (Variable `CI` gesetzt) ist die DB Pflicht, ohne sie schlägt der Testlauf fehl. Lokal werden die
+DB-Tests übersprungen, wenn keine migrierte DB unter `DATABASE_URL` erreichbar ist (Helfer
+`requireDatabaseInCi()`). **Achtung:** Die Tests
 leeren alle Tabellen der Datenbank aus `DATABASE_URL` (Helfer `resetDatabase()` in
 `apps/api/src/test/db.ts`, nur unter `NODE_ENV=test`). Wer lokale Daten behalten will, setzt beim
 Testlauf eine eigene `DATABASE_URL`.
