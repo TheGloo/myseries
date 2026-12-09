@@ -227,26 +227,16 @@ describe("Titel-Detailseite", () => {
     expect(seasons[0]?.querySelector("summary")).toHaveTextContent("Staffel 1 (2 Episoden)");
     expect(seasons[1]?.querySelector("summary")).toHaveTextContent("Staffel 2 (1 Episode)");
 
-    const rows = within(seasons[0] as HTMLElement).getAllByRole("row");
-    // Kopfzeile + 2 Episoden
-    expect(rows).toHaveLength(3);
-    const first = within(rows[1]!).getAllByRole("cell");
-    expect(first.map((cell) => cell.textContent)).toEqual([
-      "1",
-      "Der Winter naht",
-      "17. April 2011",
-      "1 Std. 2 Min.",
-    ]);
+    const episodes = within(seasons[0] as HTMLElement).getAllByRole("listitem");
+    expect(episodes).toHaveLength(2);
+    expect(episodes[0]).toHaveTextContent("Episode 1: Der Winter naht");
+    expect(episodes[0]).toHaveTextContent("Ausstrahlung: 17. April 2011");
+    expect(episodes[0]).toHaveTextContent("Laufzeit: 1 Std. 2 Min.");
 
-    const missing = within(within(seasons[1] as HTMLElement).getAllByRole("row")[1]!).getAllByRole(
-      "cell",
-    );
-    expect(missing.map((cell) => cell.textContent)).toEqual([
-      "1",
-      "Der Norden vergisst nicht",
-      "–",
-      "–",
-    ]);
+    const missing = within(seasons[1] as HTMLElement).getAllByRole("listitem")[0]!;
+    expect(missing).toHaveTextContent("Episode 1: Der Norden vergisst nicht");
+    expect(missing).toHaveTextContent("Ausstrahlung: –");
+    expect(missing).toHaveTextContent("Laufzeit: –");
   });
 
   it("löst bei unbekannter ID die 404-Seite aus", async () => {
