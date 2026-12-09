@@ -112,7 +112,10 @@ describe("FriendsManager", () => {
     await renderLoaded();
 
     const friendsList = screen.getByRole("list", { name: "Freunde" });
-    expect(within(friendsList).getByText("Bruno Beispiel")).toBeInTheDocument();
+    expect(within(friendsList).getByRole("link", { name: "Bruno Beispiel" })).toHaveAttribute(
+      "href",
+      "/u/bruno",
+    );
     expect(within(friendsList).getByRole("button", { name: "Entfernen" })).toBeInTheDocument();
 
     const incomingList = screen.getByRole("list", { name: "Eingehend" });
