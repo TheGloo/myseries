@@ -8,6 +8,7 @@ import {
   type TmdbSearchResult,
   type TmdbTvShow,
 } from "../tmdb/index.js";
+import { detectContentEvents, type TrackedState } from "../tracker/detect.js";
 import { formatTitleId, parseTitleId, type PublicTitleId } from "./ids.js";
 
 export const DEFAULT_TITLE_CACHE_TTL_HOURS = 24;
@@ -110,6 +111,8 @@ interface TitleData {
   releaseDate: Date | null;
   runtime: number | null;
   status: string | null;
+  theatricalReleaseDate: Date | null;
+  digitalReleaseDate: Date | null;
 }
 
 interface SeasonData {
@@ -119,6 +122,8 @@ interface SeasonData {
   airDate: Date | null;
   posterPath: string | null;
   episodeCount: number;
+  /** `false`: Episoden nicht von TMDB geladen, bestehende bleiben unverändert. */
+  episodesLoaded: boolean;
   episodes: {
     episodeNumber: number;
     name: string;
@@ -181,10 +186,15 @@ export class CatalogService {
 
     let fresh: { title: TitleData; seasons: SeasonData[] };
     try {
-      fresh =
-        parsed.type === "movie"
-          ? fromMovie(await this.tmdb.getMovie(parsed.tmdbId))
-          : fromTv(await this.tmdb.getTv(parsed.tmdbId));
+      if (parsed.type === "movie") {
+        fresh = fromMovie(await this.tmdb.getMovie(parsed.tmdbId));
+      } else if (cached) {
+        // Bekannte Staffeln mitgeben: TMDB-Staffeldetails nur, wo sich etwas geändert haben kann.
+        const knownSeasons = new Map(cached.seasons.map((s) => [s.seasonNumber, s.episodeCount]));
+        fresh = fromTv(await this.tmdb.getTv(parsed.tmdbId, { knownSeasons }));
+      } else {
+        fresh = fromTv(await this.tmdb.getTv(parsed.tmdbId));
+      }
     } catch (error) {
       if (error instanceof TmdbNotFoundError) {
         throw new TitleNotFoundError(`Titel ${id} nicht gefunden`, { cause: error });
@@ -203,7 +213,12 @@ export class CatalogService {
     return toCatalogTitle(saved);
   }
 
-  /** Schreibt Title, Staffeln und Episoden in einer Transaktion; entfallene werden gelöscht. */
+  /**
+   * Zentraler Sync: schreibt Title, Staffeln und Episoden in einer Transaktion
+   * (entfallene werden gelöscht) und speichert die gegenüber dem bisherigen
+   * Stand erkannten ContentEvents (dedupliziert über dedupeKey). Die
+   * Erstanlage eines Titels erzeugt keine Events.
+   */
   private async save(
     type: TitleType,
     tmdbId: number,
@@ -213,11 +228,19 @@ export class CatalogService {
     const fetchedAt = this.now();
     return this.prisma.$transaction(
       async (tx) => {
+        const existing = await tx.title.findUnique({
+          where: { type_tmdbId: { type, tmdbId } },
+          include: TITLE_INCLUDE,
+        });
+        const previous = existing ? trackedFromStored(existing) : null;
+
         const title = await tx.title.upsert({
           where: { type_tmdbId: { type, tmdbId } },
-          create: { type, tmdbId, ...data, fetchedAt },
-          update: { ...data, fetchedAt },
+          create: { type, tmdbId, ...data, fetchedAt, lastCheckedAt: fetchedAt },
+          update: { ...data, fetchedAt, lastCheckedAt: fetchedAt },
         });
+        const seasonIds = new Map<number, string>();
+        const episodeIds = new Map<string, string>();
 
         await tx.season.deleteMany({
           where: {
@@ -226,7 +249,7 @@ export class CatalogService {
           },
         });
 
-        for (const { episodes, ...seasonData } of seasons) {
+        for (const { episodes, episodesLoaded, ...seasonData } of seasons) {
           const season = await tx.season.upsert({
             where: {
               titleId_seasonNumber: { titleId: title.id, seasonNumber: seasonData.seasonNumber },
@@ -234,6 +257,11 @@ export class CatalogService {
             create: { titleId: title.id, ...seasonData },
             update: seasonData,
           });
+          seasonIds.set(season.seasonNumber, season.id);
+          if (!episodesLoaded) {
+            // Staffeldetails nicht geladen: bestehende Episoden bleiben unverändert.
+            continue;
+          }
 
           await tx.episode.deleteMany({
             where: {
@@ -243,7 +271,7 @@ export class CatalogService {
           });
 
           for (const episode of episodes) {
-            await tx.episode.upsert({
+            const saved = await tx.episode.upsert({
               where: {
                 seasonId_episodeNumber: {
                   seasonId: season.id,
@@ -253,7 +281,25 @@ export class CatalogService {
               create: { seasonId: season.id, ...episode },
               update: episode,
             });
+            episodeIds.set(episodeKey(season.seasonNumber, saved.episodeNumber), saved.id);
           }
+        }
+
+        const events = detectContentEvents(previous, trackedFromData(type, data, seasons));
+        if (events.length > 0) {
+          await tx.contentEvent.createMany({
+            data: events.map((event) => ({
+              ...event,
+              titleId: title.id,
+              seasonId: event.seasonNumber === null ? null : seasonIds.get(event.seasonNumber),
+              episodeId:
+                event.seasonNumber === null || event.episodeNumber === null
+                  ? null
+                  : episodeIds.get(episodeKey(event.seasonNumber, event.episodeNumber)),
+              detectedAt: fetchedAt,
+            })),
+            skipDuplicates: true,
+          });
         }
 
         return tx.title.findUniqueOrThrow({ where: { id: title.id }, include: TITLE_INCLUDE });
@@ -297,6 +343,8 @@ function fromMovie(movie: TmdbMovie): { title: TitleData; seasons: SeasonData[] 
       releaseDate: parseDate(movie.releaseDate),
       runtime: movie.runtime,
       status: movie.status,
+      theatricalReleaseDate: parseDate(movie.theatricalReleaseDate),
+      digitalReleaseDate: parseDate(movie.digitalReleaseDate),
     },
     seasons: [],
   };
@@ -323,6 +371,7 @@ function fromTv(show: TmdbTvShow): { title: TitleData; seasons: SeasonData[] } {
       airDate: parseDate(season.airDate),
       posterPath: season.posterPath,
       episodeCount: season.episodeCount,
+      episodesLoaded: season.episodesLoaded,
       episodes: [...episodes.values()],
     });
   }
@@ -337,8 +386,59 @@ function fromTv(show: TmdbTvShow): { title: TitleData; seasons: SeasonData[] } {
       releaseDate: parseDate(show.firstAirDate),
       runtime: null,
       status: show.status,
+      theatricalReleaseDate: null,
+      digitalReleaseDate: null,
     },
     seasons: [...seasons.values()],
+  };
+}
+
+function episodeKey(seasonNumber: number, episodeNumber: number): string {
+  return `${seasonNumber}:${episodeNumber}`;
+}
+
+/** Bisheriger Stand aus der DB für die Event-Erkennung. */
+function trackedFromStored(title: TitleWithSeasons): TrackedState {
+  if (title.type === TitleType.MOVIE) {
+    return {
+      type: "movie",
+      theatricalReleaseDate: title.theatricalReleaseDate,
+      digitalReleaseDate: title.digitalReleaseDate,
+    };
+  }
+  return {
+    type: "tv",
+    seasons: title.seasons.map((season) => ({
+      seasonNumber: season.seasonNumber,
+      airDate: season.airDate,
+      episodes: season.episodes.map((episode) => ({
+        episodeNumber: episode.episodeNumber,
+        airDate: episode.airDate,
+      })),
+    })),
+  };
+}
+
+/** Neuer Stand von TMDB für die Event-Erkennung. */
+function trackedFromData(type: TitleType, data: TitleData, seasons: SeasonData[]): TrackedState {
+  if (type === TitleType.MOVIE) {
+    return {
+      type: "movie",
+      theatricalReleaseDate: data.theatricalReleaseDate,
+      digitalReleaseDate: data.digitalReleaseDate,
+    };
+  }
+  return {
+    type: "tv",
+    seasons: seasons.map((season) => ({
+      seasonNumber: season.seasonNumber,
+      airDate: season.airDate,
+      episodesLoaded: season.episodesLoaded,
+      episodes: season.episodes.map((episode) => ({
+        episodeNumber: episode.episodeNumber,
+        airDate: episode.airDate,
+      })),
+    })),
   };
 }
 

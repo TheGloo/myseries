@@ -3,7 +3,9 @@ import type { Env } from "../env.js";
 import { TmdbAuthError, TmdbError, TmdbNotFoundError, TmdbUnavailableError } from "./errors.js";
 import { ConcurrencyLimiter } from "./limiter.js";
 import {
+  movieFromRaw,
   movieSchema,
+  type RawTv,
   searchMovieSchema,
   searchPageSchema,
   searchTvSchema,
@@ -14,6 +16,7 @@ import {
 } from "./schemas.js";
 import type {
   TmdbClient,
+  TmdbGetTvOptions,
   TmdbMovie,
   TmdbSearchPage,
   TmdbSearchResult,
@@ -23,6 +26,8 @@ import type {
 
 export const TMDB_DEFAULT_BASE_URL = "https://api.themoviedb.org/3";
 export const TMDB_DEFAULT_LANGUAGE = "de-DE";
+/** Region für Kino- und Digitaltermine (ISO 3166-1), Fallback DE, dann US. */
+export const TMDB_DEFAULT_REGION = "CH";
 export const TMDB_DEFAULT_TIMEOUT_MS = 10_000;
 export const TMDB_DEFAULT_MAX_CONCURRENCY = 10;
 export const TMDB_DEFAULT_MAX_ATTEMPTS = 3;
@@ -36,6 +41,8 @@ export interface TmdbClientOptions {
   apiKey: string;
   /** Sprache der Inhalte, Default `de-DE`. */
   language?: string;
+  /** Region (ISO 3166-1) für Kino- und Digitaltermine, Default `CH`. */
+  region?: string;
   baseUrl?: string;
   /** Timeout pro Versuch in Millisekunden, Default 10 s. */
   timeoutMs?: number;
@@ -71,6 +78,7 @@ export class HttpTmdbClient implements TmdbClient {
   private readonly apiKey: string;
   private readonly useBearer: boolean;
   private readonly language: string;
+  private readonly region: string;
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly maxAttempts: number;
@@ -89,6 +97,7 @@ export class HttpTmdbClient implements TmdbClient {
     this.apiKey = apiKey;
     this.useBearer = apiKey.startsWith("eyJ");
     this.language = options.language ?? TMDB_DEFAULT_LANGUAGE;
+    this.region = (options.region ?? TMDB_DEFAULT_REGION).toUpperCase();
     this.baseUrl = (options.baseUrl ?? TMDB_DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.timeoutMs = options.timeoutMs ?? TMDB_DEFAULT_TIMEOUT_MS;
     this.maxAttempts = Math.max(1, options.maxAttempts ?? TMDB_DEFAULT_MAX_ATTEMPTS);
@@ -135,15 +144,20 @@ export class HttpTmdbClient implements TmdbClient {
   async getMovie(id: number): Promise<TmdbMovie> {
     assertId(id);
     const path = `/movie/${id}`;
-    return parse(movieSchema, await this.request(path), path);
+    const raw = parse(
+      movieSchema,
+      await this.request(path, { append_to_response: "release_dates" }),
+      path,
+    );
+    return movieFromRaw(raw, this.region);
   }
 
-  async getTv(id: number): Promise<TmdbTvShow> {
+  async getTv(id: number, options: TmdbGetTvOptions = {}): Promise<TmdbTvShow> {
     assertId(id);
     const path = `/tv/${id}`;
     const base = parse(tvSchema, await this.request(path), path);
 
-    const seasonNumbers = base.seasons.map((season) => season.season_number);
+    const seasonNumbers = seasonsToLoad(base, options.knownSeasons);
     const blocks = chunk(seasonNumbers, TMDB_MAX_APPEND_ITEMS);
     const blockResponses = await Promise.all(
       blocks.map((block) =>
@@ -311,8 +325,8 @@ export function createTmdbClient(options: TmdbClientOptions): TmdbClient {
  * Tests erlaubt) schlägt der Aufruf mit einer klaren Meldung fehl.
  */
 export function createTmdbClientFromEnv(
-  env: Pick<Env, "TMDB_API_KEY" | "TMDB_LANGUAGE">,
-  overrides: Partial<Omit<TmdbClientOptions, "apiKey" | "language">> = {},
+  env: Pick<Env, "TMDB_API_KEY" | "TMDB_LANGUAGE" | "TMDB_REGION">,
+  overrides: Partial<Omit<TmdbClientOptions, "apiKey" | "language" | "region">> = {},
 ): TmdbClient {
   if (!env.TMDB_API_KEY) {
     throw new TmdbAuthError("TMDB_API_KEY ist nicht gesetzt");
@@ -321,7 +335,34 @@ export function createTmdbClientFromEnv(
     ...overrides,
     apiKey: env.TMDB_API_KEY,
     language: env.TMDB_LANGUAGE,
+    region: env.TMDB_REGION,
   });
+}
+
+/**
+ * Staffeln, deren Details (Episoden) geladen werden: ohne bekannten Stand alle,
+ * sonst neue Staffeln, Staffeln mit geänderter Episodenzahl, die letzte
+ * (höchste Nummer) und die laufende Staffel (nächste Episode).
+ */
+function seasonsToLoad(base: RawTv, known: ReadonlyMap<number, number> | undefined): number[] {
+  const all = base.seasons.map((season) => season.season_number);
+  if (!known) {
+    return all;
+  }
+  const last = all.length > 0 ? Math.max(...all) : undefined;
+  const running = base.next_episode_to_air?.seasonNumber;
+  return base.seasons
+    .filter((season) => {
+      const n = season.season_number;
+      const knownCount = known.get(n);
+      return (
+        knownCount === undefined ||
+        knownCount !== (season.episode_count ?? 0) ||
+        n === last ||
+        n === running
+      );
+    })
+    .map((season) => season.season_number);
 }
 
 function parse<S extends z.ZodType>(schema: S, data: unknown, path: string): z.output<S> {

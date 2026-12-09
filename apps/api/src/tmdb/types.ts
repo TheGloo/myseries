@@ -59,6 +59,13 @@ export interface TmdbMovie {
   status: string | null;
   imdbId: string | null;
   genres: TmdbGenre[];
+  /**
+   * Kinostart aus `release_dates` (Typ 3, sonst Typ 2) in der konfigurierten
+   * Region, sonst in der ersten Fallback-Region (DE, US) mit Eintrag.
+   */
+  theatricalReleaseDate: string | null;
+  /** Digitale Veröffentlichung aus `release_dates` (Typ 4), gleiche Regionslogik. */
+  digitalReleaseDate: string | null;
 }
 
 export interface TmdbEpisode {
@@ -81,6 +88,11 @@ export interface TmdbSeason {
   posterPath: string | null;
   episodeCount: number;
   episodes: TmdbEpisode[];
+  /**
+   * `true`, wenn die Staffeldetails (Episoden) geladen wurden. Bei `false`
+   * ist `episodes` leer und darf nicht als "keine Episoden" gelesen werden.
+   */
+  episodesLoaded: boolean;
 }
 
 export interface TmdbTvShow {
@@ -102,6 +114,17 @@ export interface TmdbTvShow {
   seasons: TmdbSeason[];
 }
 
+export interface TmdbGetTvOptions {
+  /**
+   * Bereits bekannte Staffeln (Staffelnummer -> Episodenzahl). Ohne Angabe
+   * werden die Details aller Staffeln geladen. Mit Angabe nur für neue
+   * Staffeln, Staffeln mit geänderter Episodenzahl sowie die letzte und die
+   * laufende Staffel (nächste Episode); übrige Staffeln haben
+   * `episodesLoaded: false`.
+   */
+  knownSeasons?: ReadonlyMap<number, number>;
+}
+
 /**
  * Schnittstelle für den Zugriff auf TMDB. Andere Module hängen nur von diesem
  * Interface ab, damit in Tests ein Mock injiziert werden kann.
@@ -109,7 +132,8 @@ export interface TmdbTvShow {
 export interface TmdbClient {
   /** Sucht Filme und Serien (Personen werden herausgefiltert). `page` beginnt bei 1. */
   searchMulti(query: string, page?: number): Promise<TmdbSearchPage>;
+  /** Lädt einen Film inklusive Kinostart und digitalem Termin (`release_dates`). */
   getMovie(id: number): Promise<TmdbMovie>;
-  /** Lädt eine Serie inklusive aller Staffeln und Episoden. */
-  getTv(id: number): Promise<TmdbTvShow>;
+  /** Lädt eine Serie inklusive Staffeln und Episoden (siehe {@link TmdbGetTvOptions}). */
+  getTv(id: number, options?: TmdbGetTvOptions): Promise<TmdbTvShow>;
 }

@@ -134,11 +134,14 @@ describe("HttpTmdbClient", () => {
         status: "Released",
         imdbId: "tt0133093",
         genres: [{ id: 28, name: "Action" }],
+        theatricalReleaseDate: null,
+        digitalReleaseDate: null,
       });
       const [url] = urls();
       expect(url?.origin + url!.pathname).toBe("https://api.themoviedb.org/3/movie/603");
       expect(url?.searchParams.get("language")).toBe("de-DE");
       expect(url?.searchParams.get("api_key")).toBe(API_KEY);
+      expect(url?.searchParams.get("append_to_response")).toBe("release_dates");
     });
 
     it("verwendet die konfigurierte Sprache", async () => {
@@ -158,6 +161,64 @@ describe("HttpTmdbClient", () => {
       const init = fetchMock.mock.calls[0]?.[1];
       expect((init?.headers as Record<string, string>).authorization).toBe(`Bearer ${token}`);
       expect(urls()[0]?.searchParams.has("api_key")).toBe(false);
+    });
+  });
+
+  describe("getMovie: Kino- und Digitaltermine", () => {
+    function withReleases(results: unknown[]) {
+      return json({ ...movieResponse, release_dates: { results } });
+    }
+    const entry = (type: number, date: string) => ({
+      type,
+      release_date: `${date}T00:00:00.000Z`,
+      certification: "",
+    });
+
+    it("nimmt Kinostart (Typ 3) und digital (Typ 4) aus der Default-Region CH", async () => {
+      const { client } = setup(() =>
+        withReleases([
+          {
+            iso_3166_1: "US",
+            release_dates: [entry(3, "1999-03-31"), entry(4, "1999-09-21")],
+          },
+          {
+            iso_3166_1: "CH",
+            release_dates: [entry(2, "1999-06-01"), entry(3, "1999-06-17"), entry(4, "1999-11-30")],
+          },
+        ]),
+      );
+
+      const movie = await client.getMovie(603);
+
+      expect(movie.theatricalReleaseDate).toBe("1999-06-17");
+      expect(movie.digitalReleaseDate).toBe("1999-11-30");
+    });
+
+    it("fällt bei fehlendem Typ 3 auf Typ 2 und bei fehlender Region auf DE, dann US zurück", async () => {
+      const { client } = setup(() =>
+        withReleases([
+          { iso_3166_1: "US", release_dates: [entry(4, "1999-09-21")] },
+          { iso_3166_1: "DE", release_dates: [entry(2, "1999-06-10"), entry(2, "1999-06-03")] },
+        ]),
+      );
+
+      const movie = await client.getMovie(603);
+
+      expect(movie.theatricalReleaseDate).toBe("1999-06-03");
+      expect(movie.digitalReleaseDate).toBe("1999-09-21");
+    });
+
+    it("verwendet die konfigurierte Region", async () => {
+      const { client } = setup(
+        () =>
+          withReleases([
+            { iso_3166_1: "AT", release_dates: [entry(3, "1999-06-18")] },
+            { iso_3166_1: "CH", release_dates: [entry(3, "1999-06-17")] },
+          ]),
+        { region: "AT" },
+      );
+
+      expect((await client.getMovie(603)).theatricalReleaseDate).toBe("1999-06-18");
     });
   });
 
@@ -244,6 +305,53 @@ describe("HttpTmdbClient", () => {
         Array.from({ length: 45 }, (_, i) => i + 1),
       );
       expect(tv.seasons.every((s) => s.episodes.length === 2)).toBe(true);
+    });
+
+    it("lädt mit bekanntem Stand nur neue, geänderte und die letzte Staffel", async () => {
+      const { client, urls } = setup(tvHandler(5));
+
+      const tv = await client.getTv(1399, {
+        // Staffel 1, 2 unverändert (2 Episoden), Staffel 3 geändert, 4 neu, 5 ist die letzte.
+        knownSeasons: new Map([
+          [1, 2],
+          [2, 2],
+          [3, 1],
+          [5, 2],
+        ]),
+      });
+
+      expect(urls()[1]?.searchParams.get("append_to_response")).toBe("season/3,season/4,season/5");
+      expect(tv.seasons.map((s) => [s.seasonNumber, s.episodesLoaded, s.episodes.length])).toEqual([
+        [1, false, 0],
+        [2, false, 0],
+        [3, true, 2],
+        [4, true, 2],
+        [5, true, 2],
+      ]);
+      expect(tv.seasons[0]?.episodeCount).toBe(2);
+    });
+
+    it("lädt mit bekanntem Stand auch die laufende Staffel (nächste Episode)", async () => {
+      const handler = tvHandler(3);
+      const { client, urls } = setup((url) => {
+        if (url.searchParams.has("append_to_response")) {
+          return handler(url);
+        }
+        return json({
+          ...tvResponse(3),
+          next_episode_to_air: { id: 9, season_number: 2, episode_number: 3 },
+        });
+      });
+
+      await client.getTv(1399, {
+        knownSeasons: new Map([
+          [1, 2],
+          [2, 2],
+          [3, 2],
+        ]),
+      });
+
+      expect(urls()[1]?.searchParams.get("append_to_response")).toBe("season/2,season/3");
     });
 
     it("macht bei einer Serie ohne Staffeln keinen weiteren Request", async () => {
@@ -460,25 +568,40 @@ describe("HttpTmdbClient", () => {
   });
 
   describe("createTmdbClientFromEnv", () => {
-    it("übernimmt Key und Sprache aus der Umgebung", async () => {
+    it("übernimmt Key, Sprache und Region aus der Umgebung", async () => {
       const fetchMock = vi.fn((_input: FetchArgs[0], _init?: FetchArgs[1]) =>
-        Promise.resolve(json(movieResponse)),
+        Promise.resolve(
+          json({
+            ...movieResponse,
+            release_dates: {
+              results: [
+                { iso_3166_1: "CH", release_dates: [{ type: 3, release_date: "2020-01-01" }] },
+                { iso_3166_1: "FR", release_dates: [{ type: 3, release_date: "2020-02-02" }] },
+              ],
+            },
+          }),
+        ),
       );
       const client = createTmdbClientFromEnv(
-        { TMDB_API_KEY: API_KEY, TMDB_LANGUAGE: "fr-FR" },
+        { TMDB_API_KEY: API_KEY, TMDB_LANGUAGE: "fr-FR", TMDB_REGION: "FR" },
         { fetch: fetchMock as unknown as typeof fetch },
       );
 
-      await client.getMovie(603);
+      const movie = await client.getMovie(603);
 
       const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
       expect(url.searchParams.get("language")).toBe("fr-FR");
       expect(url.searchParams.get("api_key")).toBe(API_KEY);
+      expect(movie.theatricalReleaseDate).toBe("2020-02-02");
     });
 
     it("schlägt ohne Key mit klarer Meldung fehl", () => {
       expect(() =>
-        createTmdbClientFromEnv({ TMDB_API_KEY: undefined, TMDB_LANGUAGE: "de-DE" }),
+        createTmdbClientFromEnv({
+          TMDB_API_KEY: undefined,
+          TMDB_LANGUAGE: "de-DE",
+          TMDB_REGION: "CH",
+        }),
       ).toThrowError(/TMDB_API_KEY ist nicht gesetzt/);
     });
   });

@@ -15,6 +15,14 @@ describe("loadEnv", () => {
     expect(env.TMDB_LANGUAGE).toBe("de-DE");
     expect(env.TMDB_API_KEY).toBe(TMDB_API_KEY);
     expect(env.TITLE_CACHE_TTL_HOURS).toBe(24);
+    expect(env.TMDB_REGION).toBe("CH");
+  });
+
+  it("validiert TMDB_REGION", () => {
+    expect(loadEnv({ DATABASE_URL, TMDB_API_KEY, TMDB_REGION: "DE" }).TMDB_REGION).toBe("DE");
+    expect(() => loadEnv({ DATABASE_URL, TMDB_API_KEY, TMDB_REGION: "ch" })).toThrowError(
+      /TMDB_REGION: ungültiger Wert/,
+    );
   });
 
   it("validiert TITLE_CACHE_TTL_HOURS", () => {
