@@ -44,6 +44,14 @@ export default async function ProfilePage() {
           dein Profil, deine Watchlists und deine Statistiken sehen kann.
         </p>
       </section>
+
+      <section aria-labelledby="benachrichtigungen">
+        <h2 id="benachrichtigungen">Benachrichtigungen</h2>
+        <p>
+          <Link href="/einstellungen/benachrichtigungen">Benachrichtigungen einstellen</Link>: bei
+          welchen Neuigkeiten zu deinen Watchlist-Titeln du benachrichtigt wirst.
+        </p>
+      </section>
     </main>
   );
 }

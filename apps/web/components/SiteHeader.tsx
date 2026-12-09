@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { LogoutButton } from "@/components/LogoutButton";
+import { NotificationBell } from "@/components/NotificationBell";
 import { getCurrentUser } from "@/lib/session";
 import { profileHref } from "@/lib/users";
 
@@ -18,6 +19,7 @@ export async function SiteHeader() {
         <div className="site-account">
           {user ? (
             <>
+              <NotificationBell />
               <Link href="/freunde">Freunde</Link>
               <Link href={profileHref(user.username)}>Mein Profil</Link>
               <Link href="/profil">{user.displayName}</Link>
