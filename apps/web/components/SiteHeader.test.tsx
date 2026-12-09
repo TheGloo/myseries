@@ -40,12 +40,16 @@ describe("SiteHeader", () => {
     expect(screen.queryByRole("button", { name: /Benachrichtigungen/ })).not.toBeInTheDocument();
   });
 
-  it("zeigt eingeloggt den Anzeigenamen und meldet per Button ab", async () => {
+  it("zeigt eingeloggt keinen Anzeigenamen und meldet per Button ab", async () => {
     getCurrentUser.mockResolvedValue(userFixture);
     const fetchMock = mockFetchResponse(204);
     render(await SiteHeader());
 
-    expect(screen.getByRole("link", { name: "Anna Muster" })).toHaveAttribute("href", "/profil");
+    // Weder Anzeigename noch Benutzername erscheinen (Desktop und Mobile-Menü nutzen dieselbe Liste).
+    expect(screen.queryByRole("link", { name: /Anna Muster/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Anna Muster/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^anna$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^anna$/i)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Watchlists" })).toHaveAttribute("href", "/watchlists");
     expect(screen.getByRole("link", { name: "Freunde" })).toHaveAttribute("href", "/freunde");
     expect(screen.getByRole("link", { name: "Mein Profil" })).toHaveAttribute("href", "/u/anna");
@@ -105,6 +109,19 @@ describe("SiteHeader", () => {
       "page",
     );
     expect(screen.getByRole("link", { name: "Watchlists" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("markiert Einstellungen auf /profil als aktiv", async () => {
+    getCurrentUser.mockResolvedValue(userFixture);
+    mockFetchResponse(200, { count: 0 });
+    pathname.mockReturnValue("/profil");
+    render(await SiteHeader());
+
+    expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Mein Profil" })).not.toHaveAttribute("aria-current");
   });
 
   describe("Mobile-Menü", () => {

@@ -15,14 +15,13 @@ import styles from "./SiteHeader.module.css";
 /** Für den Header nötige Angaben zum eingeloggten User. */
 export type HeaderUser = {
   username: string;
-  displayName: string;
 };
 
 type NavLink = {
   href: string;
   label: string;
-  /** Pfad-Präfix, ab dem der Link als aktiv gilt (Standard: `href`). */
-  match?: string;
+  /** Pfad-Präfixe, ab denen der Link als aktiv gilt (Standard: `href`). */
+  match?: string[];
 };
 
 type SiteHeaderNavProps = {
@@ -74,8 +73,12 @@ export function SiteHeaderNav({ user, theme }: SiteHeaderNavProps) {
     );
     accountLinks.push(
       { href: profileHref(user.username), label: "Mein Profil" },
-      { href: "/profil", label: user.displayName },
-      { href: "/einstellungen/privatsphaere", label: "Einstellungen", match: "/einstellungen" },
+      // /profil wird unter den Einstellungen geführt (SettingsNav), daher hier mit aktiv.
+      {
+        href: "/einstellungen/privatsphaere",
+        label: "Einstellungen",
+        match: ["/einstellungen", "/profil"],
+      },
     );
   } else {
     accountLinks.push(
@@ -85,7 +88,7 @@ export function SiteHeaderNav({ user, theme }: SiteHeaderNavProps) {
   }
 
   const renderLink = ({ href, label, match }: NavLink) => {
-    const active = isActivePath(pathname, match ?? href);
+    const active = (match ?? [href]).some((prefix) => isActivePath(pathname, prefix));
     return (
       <li key={href}>
         <Link
