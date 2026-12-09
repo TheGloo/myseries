@@ -16,7 +16,7 @@ export async function SiteHeader({ theme = DEFAULT_THEME }: SiteHeaderProps = {}
   return (
     <header className={styles.header}>
       <SiteHeaderNav
-        user={user ? { username: user.username, displayName: user.displayName } : null}
+        user={user ? { username: user.username } : null}
         theme={theme}
       />
     </header>
