@@ -1,7 +1,35 @@
+/* Seitennavigation der Suche: umbrechende Button-Reihe, aktuelle Seite als Primär-Button. */
+
 .pagination {
   display: flex;
-  gap: var(--space-4);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+
+.status {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  margin-top: var(--space-5);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.number {
+  min-width: 2.5rem;
+}
+
+.gap {
+  padding-inline: var(--space-1);
+  color: var(--color-text-muted);
 }

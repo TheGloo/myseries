@@ -43,20 +43,34 @@ describe("Suchseite", () => {
     const movie = within(items[0]!);
     expect(movie.getByRole("link")).toHaveAttribute("href", "/titles/movie-603");
     expect(movie.getByText("The Matrix")).toBeInTheDocument();
-    expect(movie.getByText("(1999)")).toBeInTheDocument();
-    expect(movie.getByText("Film")).toBeInTheDocument();
-    const poster = movie.getByRole("img", { name: "Poster von The Matrix" });
+    expect(movie.getByText("1999")).toBeInTheDocument();
+    const poster = movie.getByRole("img", { name: "The Matrix" });
     expect(decodeURIComponent(poster.getAttribute("src") ?? "")).toContain(
-      "https://image.tmdb.org/t/p/w185/matrix.jpg",
+      "https://image.tmdb.org/t/p/w342/matrix.jpg",
     );
 
     const series = within(items[1]!);
     expect(series.getByRole("link")).toHaveAttribute("href", "/titles/tv-1399");
-    expect(series.getByText("Serie")).toBeInTheDocument();
-    expect(series.getByText("(2011)")).toBeInTheDocument();
-    expect(
-      series.getByRole("img", { name: "Kein Poster für Game of Thrones" }),
-    ).toBeInTheDocument();
+    expect(series.getByText("Game of Thrones")).toBeInTheDocument();
+    expect(series.getByText("2011")).toBeInTheDocument();
+    expect(series.queryByRole("img")).not.toBeInTheDocument();
+    expect(series.getByTestId("poster-placeholder")).toHaveTextContent("GO");
+  });
+
+  it("zeigt je Ergebnis ein Typ-Badge im Basis-Badge-Stil", async () => {
+    mockApi(() => ({ body: searchPageFixture }));
+
+    await renderSearch({ q: "matrix" });
+
+    const [movieItem, seriesItem] = within(
+      screen.getByRole("list", { name: "Suchergebnisse" }),
+    ).getAllByRole("listitem");
+    const movieBadge = within(movieItem!).getByText("Film");
+    expect(movieBadge).toHaveClass("badge", "badge-accent");
+    const seriesBadge = within(seriesItem!).getByText("Serie");
+    expect(seriesBadge).toHaveClass("badge", "badge-primary");
+    expect(within(movieItem!).queryByText("Serie")).not.toBeInTheDocument();
+    expect(within(seriesItem!).queryByText("Film")).not.toBeInTheDocument();
   });
 
   it("zeigt eine Pagination mit Links auf die Nachbarseiten", async () => {
@@ -71,15 +85,41 @@ describe("Suchseite", () => {
       "href",
       "/search?q=matrix&page=3",
     );
+
+    const current = nav.getByRole("link", { name: "Seite 2" });
+    expect(current).toHaveAttribute("aria-current", "page");
+    expect(current).toHaveAttribute("href", "/search?q=matrix&page=2");
+    expect(nav.getByRole("link", { name: "Seite 1" })).not.toHaveAttribute("aria-current");
+    expect(nav.getByRole("link", { name: "Seite 3" })).toHaveAttribute(
+      "href",
+      "/search?q=matrix&page=3",
+    );
   });
 
-  it("zeigt einen Hinweis, wenn es keine Treffer gibt", async () => {
+  it("zeigt auf der ersten Seite keinen Zurück-Link", async () => {
+    mockApi(() => ({ body: searchPageFixture }));
+
+    await renderSearch({ q: "matrix" });
+
+    const nav = within(screen.getByRole("navigation", { name: "Seiten" }));
+    expect(nav.queryByRole("link", { name: "Zurück" })).not.toBeInTheDocument();
+    expect(nav.getByRole("link", { name: "Seite 1" })).toHaveAttribute("aria-current", "page");
+    expect(nav.getByRole("link", { name: "Weiter" })).toHaveAttribute(
+      "href",
+      "/search?q=matrix&page=2",
+    );
+  });
+
+  it("zeigt einen gestalteten Leerzustand, wenn es keine Treffer gibt", async () => {
     mockApi(() => ({ body: { page: 1, totalPages: 0, results: [] } }));
 
     await renderSearch({ q: "xyz" });
 
-    expect(screen.getByText("Keine Treffer für «xyz».")).toBeInTheDocument();
+    const message = screen.getByText("Keine Treffer für «xyz».");
+    expect(message.closest(".card")).not.toBeNull();
+    expect(screen.queryByRole("list", { name: "Suchergebnisse" })).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Seiten" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("zeigt einen Fehlerzustand, wenn die API einen Fehler liefert", async () => {
@@ -87,7 +127,9 @@ describe("Suchseite", () => {
 
     await renderSearch({ q: "matrix" });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Die Suche ist gerade nicht verfügbar");
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Die Suche ist gerade nicht verfügbar");
+    expect(alert).toHaveClass("card");
   });
 
   it("zeigt einen Fehlerzustand, wenn die API nicht erreichbar ist", async () => {

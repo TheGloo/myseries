@@ -1,0 +1,82 @@
+/* Startseite: Hero mit grossem Suchfeld und Schnellzugriff für eingeloggte Nutzer. Nur Tokens. */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.lead {
+  max-width: 40rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+}
+
+.search {
+  width: 100%;
+  max-width: 40rem;
+  text-align: left;
+}
+
+.quick {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.quickLink {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.quickLink:hover {
+  border-color: var(--color-accent);
+}
+
+.quickTitle {
+  color: var(--color-accent);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+.quickText {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+@media (min-width: 768px) {
+  .hero {
+    padding: var(--space-7) var(--space-6);
+  }
+
+  .title {
+    font-size: calc(var(--font-size-2xl) * 1.5);
+  }
+
+  .lead {
+    font-size: var(--font-size-lg);
+  }
+
+  .quick {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
