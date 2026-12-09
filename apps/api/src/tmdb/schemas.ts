@@ -227,10 +227,17 @@ const seasonSummarySchema = z.object({
 });
 export type RawSeasonSummary = z.infer<typeof seasonSummarySchema>;
 
-/** Staffel-Details aus `append_to_response=season/N`. */
+/**
+ * Staffel-Details aus `append_to_response=season/N`. Die `id` ist hier bewusst
+ * tolerant: TMDB liefert sie in dieser Antwort nicht (mehr) zuverlässig als Zahl,
+ * und sie wird nicht gespeichert. Eine fehlende ID darf die Episoden nicht verwerfen.
+ */
 export const seasonDetailsSchema = z
   .object({
-    id,
+    id: z
+      .unknown()
+      .optional()
+      .transform((value) => (Number.isSafeInteger(value) ? (value as number) : null)),
     season_number: z.number().int(),
     name: optionalText,
     overview: optionalText,

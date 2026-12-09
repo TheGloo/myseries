@@ -216,7 +216,12 @@ export class CatalogService {
         fresh = fromMovie(await this.tmdb.getMovie(parsed.tmdbId));
       } else if (cached) {
         // Bekannte Staffeln mitgeben: TMDB-Staffeldetails nur, wo sich etwas geändert haben kann.
-        const knownSeasons = new Map(cached.seasons.map((s) => [s.seasonNumber, s.episodeCount]));
+        // Massgeblich ist die Zahl gespeicherter Episoden, nicht Season.episodeCount: Fehlen
+        // Episoden (z. B. weil die Staffeldetails nicht geladen werden konnten), wird die
+        // Staffel so beim nächsten Abgleich wieder vollständig geladen.
+        const knownSeasons = new Map(
+          cached.seasons.map((s) => [s.seasonNumber, s.episodes.length]),
+        );
         fresh = fromTv(await this.tmdb.getTv(parsed.tmdbId, { knownSeasons }));
       } else {
         fresh = fromTv(await this.tmdb.getTv(parsed.tmdbId));
@@ -257,13 +262,14 @@ export class CatalogService {
     } else {
       const known = await this.prisma.season.findMany({
         where: { title: { type, tmdbId: parsed.tmdbId } },
-        select: { seasonNumber: true, episodeCount: true },
+        select: { seasonNumber: true, _count: { select: { episodes: true } } },
       });
       // Bekannte Staffeln mitgeben: TMDB-Staffeldetails nur, wo sich etwas geändert haben kann.
+      // Wie in getTitle zählen die gespeicherten Episoden, nicht Season.episodeCount.
       fresh = fromTv(
         known.length > 0
           ? await this.tmdb.getTv(parsed.tmdbId, {
-              knownSeasons: new Map(known.map((s) => [s.seasonNumber, s.episodeCount])),
+              knownSeasons: new Map(known.map((s) => [s.seasonNumber, s._count.episodes])),
             })
           : await this.tmdb.getTv(parsed.tmdbId),
       );
@@ -585,9 +591,9 @@ function updateEpisodesSql(rows: EpisodeUpdateRow[]): Prisma.Sql {
   const values = Prisma.join(
     rows.map(
       (row) =>
-        Prisma.sql`(${row.id}::text, ${row.name}::text, ${row.overview}::text, ${
-          toPgTimestamp(row.airDate)
-        }::timestamp(3), ${row.runtime}::integer)`,
+        Prisma.sql`(${row.id}::text, ${row.name}::text, ${row.overview}::text, ${toPgTimestamp(
+          row.airDate,
+        )}::timestamp(3), ${row.runtime}::integer)`,
     ),
   );
   return Prisma.sql`

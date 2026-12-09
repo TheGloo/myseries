@@ -80,7 +80,11 @@ export interface TmdbEpisode {
 }
 
 export interface TmdbSeason {
-  id: number;
+  /**
+   * TMDB-ID der Staffel. `null`, wenn TMDB sie in den Staffeldetails nicht als
+   * Zahl liefert (wird nicht gespeichert, nur informativ).
+   */
+  id: number | null;
   seasonNumber: number;
   name: string | null;
   overview: string | null;

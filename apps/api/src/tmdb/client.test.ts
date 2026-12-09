@@ -389,6 +389,34 @@ describe("HttpTmdbClient", () => {
       });
     });
 
+    it("lädt Episoden auch, wenn die Staffeldetails keine numerische id haben", async () => {
+      const onInvalidSeason = vi.fn();
+      const { client } = setup(
+        (url) => {
+          const append = url.searchParams.get("append_to_response");
+          const body: Record<string, unknown> = { ...tvResponse(2) };
+          for (const item of append ? append.split(",") : []) {
+            const n = Number(item.split("/")[1]);
+            const { id: _id, ...details } = seasonDetails(n);
+            // Staffel 1 ganz ohne id, Staffel 2 mit id als Text.
+            body[item] = n === 1 ? details : { ...details, id: "5256c8c219c2956ff604858a" };
+          }
+          return json(body);
+        },
+        { onInvalidSeason },
+      );
+
+      const tv = await client.getTv(1399);
+
+      expect(onInvalidSeason).not.toHaveBeenCalled();
+      expect(
+        tv.seasons.map((s) => [s.seasonNumber, s.id, s.episodesLoaded, s.episodes.length]),
+      ).toEqual([
+        [1, null, true, 2],
+        [2, null, true, 2],
+      ]);
+    });
+
     it("nennt bei unpassender Serien-Antwort die Feldpfade ohne Werte", async () => {
       const { client } = setup(() => json({ ...tvResponse(1), name: 42 }));
 
