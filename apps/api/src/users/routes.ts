@@ -7,6 +7,7 @@ import { canView, friendshipPair } from "../friends/visibility.js";
 import { rateLimitedError } from "../http/errors.js";
 import { listQuerySchema } from "../watchlists/routes.js";
 import { toItemDto, toWatchlistDto, watchlistItemSelect } from "../watchlists/service.js";
+import { computeUserStats } from "./stats.service.js";
 import { resolveVisibleUser, userNotFound } from "./visible-user.js";
 
 export interface UsersRoutesOptions {
@@ -102,6 +103,13 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
       isDefault: list.isDefault,
       itemCount: list._count.items,
     }));
+  });
+
+  app.get("/users/:username/stats", async (request) => {
+    const viewerId = getViewerId(request);
+    const { username } = usernameParams.parse(request.params);
+    const user = await resolveVisibleUser(prisma, username, viewerId, "stats");
+    return computeUserStats(prisma, user.id);
   });
 
   app.get("/users/:username/watchlists/:id", async (request) => {

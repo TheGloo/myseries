@@ -17,6 +17,8 @@ import {
   lockUserWatchlists,
   toItemDto,
   toWatchlistDto,
+  watchedAtOnCreate,
+  watchedAtOnStatusChange,
   watchlistItemSelect,
 } from "./service.js";
 
@@ -260,7 +262,12 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
           throw watchlistFull();
         }
         return tx.watchlistItem.create({
-          data: { watchlistId: id, titleId, status: input.status },
+          data: {
+            watchlistId: id,
+            titleId,
+            status: input.status,
+            watchedAt: watchedAtOnCreate(input.status),
+          },
           select: watchlistItemSelect,
         });
       });
@@ -282,7 +289,7 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
         await lockUserWatchlists(tx, user.id);
         const current = await tx.watchlistItem.findFirst({
           where: { id: itemId, watchlistId: id, watchlist: { userId: user.id } },
-          select: { id: true },
+          select: { id: true, status: true },
         });
         if (!current) {
           throw notFound("Eintrag nicht gefunden.");
@@ -304,7 +311,11 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
         }
         return tx.watchlistItem.update({
           where: { id: current.id },
-          data: { status: input.status, watchlistId },
+          data: {
+            status: input.status,
+            watchlistId,
+            watchedAt: watchedAtOnStatusChange(current.status, input.status),
+          },
           select: watchlistItemSelect,
         });
       });
