@@ -12,6 +12,8 @@ import {
   setSeasonWatched,
 } from "@/lib/progress-client";
 
+import styles from "./SeasonList.module.css";
+
 interface SeasonListProps {
   /** Öffentliche Titel-ID der Serie, z. B. `tv-1399`. */
   titlePublicId: string;
@@ -98,7 +100,7 @@ export function SeasonList({ titlePublicId, seasons, loggedIn }: SeasonListProps
   const showProgress = state === "ready";
 
   return (
-    <section aria-labelledby="seasons-heading" className="seasons">
+    <section aria-labelledby="seasons-heading" className={styles.seasons}>
       <h2 id="seasons-heading">Staffeln</h2>
       {state === "loading" ? <p role="status">Fortschritt wird geladen …</p> : null}
       {state === "error" ? (
@@ -120,58 +122,76 @@ export function SeasonList({ titlePublicId, seasons, loggedIn }: SeasonListProps
           const allWatched = episodeIds.length > 0 && watchedCount === episodeIds.length;
           const seasonPending = episodeIds.some((id) => pending.has(id));
           return (
-            <details key={season.seasonNumber} className="season">
-              <summary>
-                {season.name} ({season.episodeCount}{" "}
-                {season.episodeCount === 1 ? "Episode" : "Episoden"})
-                {showProgress ? (
-                  <span className="season-progress">
-                    {" "}
-                    – {watchedCount}/{episodeIds.length} gesehen
+            <details key={season.seasonNumber} className={styles.season}>
+              <summary className={styles.summary}>
+                <span className={styles.heading}>
+                  <span className={styles.name}>{season.name}</span>{" "}
+                  <span className={styles.count}>
+                    ({season.episodeCount} {season.episodeCount === 1 ? "Episode" : "Episoden"})
                   </span>
+                  {showProgress ? (
+                    <span className={styles.progressText}>
+                      {" "}
+                      – {watchedCount}/{episodeIds.length} gesehen
+                    </span>
+                  ) : null}
+                </span>
+                {showProgress && episodeIds.length > 0 ? (
+                  <progress
+                    className={styles.progress}
+                    value={watchedCount}
+                    max={episodeIds.length}
+                    aria-label={`Fortschritt ${season.name}`}
+                    aria-valuetext={`${watchedCount} von ${episodeIds.length} Episoden gesehen`}
+                  />
                 ) : null}
               </summary>
-              {season.episodes.length === 0 ? (
-                <p>Keine Episoden vorhanden.</p>
-              ) : (
-                <>
-                  {showProgress ? (
-                    <p className="season-actions">
-                      <button
-                        type="button"
-                        disabled={seasonPending}
-                        onClick={() =>
-                          void change(episodeIds, !allWatched, () =>
-                            setSeasonWatched(titlePublicId, season.seasonNumber, !allWatched),
-                          )
-                        }
-                      >
-                        {allWatched ? "Staffel zurücksetzen" : "Staffel gesehen"}
-                        <span className="visually-hidden"> ({season.name})</span>
-                      </button>
-                    </p>
-                  ) : null}
-                  <table>
-                    <thead>
-                      <tr>
-                        {showProgress ? <th scope="col">Gesehen</th> : null}
-                        <th scope="col">Nr.</th>
-                        <th scope="col">Titel</th>
-                        <th scope="col">Ausstrahlung</th>
-                        <th scope="col">Laufzeit</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+              <div className={styles.body}>
+                {season.episodes.length === 0 ? (
+                  <p className={styles.empty}>Keine Episoden vorhanden.</p>
+                ) : (
+                  <>
+                    {showProgress ? (
+                      <p className={styles.actions}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={seasonPending}
+                          onClick={() =>
+                            void change(episodeIds, !allWatched, () =>
+                              setSeasonWatched(titlePublicId, season.seasonNumber, !allWatched),
+                            )
+                          }
+                        >
+                          {allWatched ? "Staffel zurücksetzen" : "Staffel gesehen"}
+                          <span className="visually-hidden"> ({season.name})</span>
+                        </button>
+                      </p>
+                    ) : null}
+                    <ol className={styles.episodes} aria-label={`Episoden ${season.name}`}>
                       {season.episodes.map((episode) => {
-                        const inputId = `episode-progress-${episode.id}`;
                         const isWatched = watched.has(episode.id);
+                        // Barrierefreier Name bleibt «Episode 1: Titel», sichtbar nur «1 Titel».
+                        const label = (
+                          <>
+                            <span className="visually-hidden">
+                              Episode {episode.episodeNumber}: {episode.name}
+                            </span>
+                            <span className={styles.number} aria-hidden="true">
+                              {episode.episodeNumber}
+                            </span>
+                            <span className={styles.title} aria-hidden="true">
+                              {episode.name}
+                            </span>
+                          </>
+                        );
                         return (
-                          <tr key={episode.episodeNumber}>
+                          <li key={episode.episodeNumber} className={styles.episode}>
                             {showProgress ? (
-                              <td>
+                              <label className={styles.toggle}>
                                 <input
                                   type="checkbox"
-                                  id={inputId}
+                                  className={styles.checkbox}
                                   checked={isWatched}
                                   disabled={pending.has(episode.id)}
                                   onChange={() =>
@@ -180,22 +200,28 @@ export function SeasonList({ titlePublicId, seasons, loggedIn }: SeasonListProps
                                     )
                                   }
                                 />
-                                <label htmlFor={inputId} className="visually-hidden">
-                                  Episode {episode.episodeNumber}: {episode.name}
-                                </label>
-                              </td>
-                            ) : null}
-                            <td>{episode.episodeNumber}</td>
-                            <td>{episode.name}</td>
-                            <td>{formatDate(episode.airDate) ?? "–"}</td>
-                            <td>{formatRuntime(episode.runtime) ?? "–"}</td>
-                          </tr>
+                                {label}
+                              </label>
+                            ) : (
+                              <span className={styles.toggle}>{label}</span>
+                            )}
+                            <span className={styles.meta}>
+                              <span>
+                                <span className="visually-hidden">Ausstrahlung: </span>
+                                {formatDate(episode.airDate) ?? "–"}
+                              </span>
+                              <span>
+                                <span className="visually-hidden">Laufzeit: </span>
+                                {formatRuntime(episode.runtime) ?? "–"}
+                              </span>
+                            </span>
+                          </li>
                         );
                       })}
-                    </tbody>
-                  </table>
-                </>
-              )}
+                    </ol>
+                  </>
+                )}
+              </div>
             </details>
           );
         })
