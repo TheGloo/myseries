@@ -16,8 +16,22 @@ jobs:
   check:
     name: Lint, Typecheck, Test
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: myseries
+          POSTGRES_PASSWORD: myseries
+          POSTGRES_DB: myseries
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U myseries -d myseries"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      # Platzhalter: Lint/Typecheck/Test brauchen keine laufende Datenbank.
+      # Wegwerf-Datenbank des Postgres-Service (Integrationstests der API).
       DATABASE_URL: postgresql://myseries:myseries@localhost:5432/myseries?schema=public
     steps:
       - name: Checkout
@@ -40,6 +54,9 @@ jobs:
 
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Migrationen anwenden
+        run: pnpm --filter @myseries/db migrate:deploy
 
       - name: Test
         run: pnpm test

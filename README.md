@@ -56,7 +56,8 @@ Für neue Schemaänderungen: `pnpm --filter @myseries/db exec prisma migrate dev
 pnpm --filter @myseries/db exec prisma db seed
 ```
 
-Legt den Testuser `test@myseries.local` (Anzeigename «Testuser») an. Der Seed ist idempotent.
+Legt den Testuser `test@myseries.local` (Benutzername `testuser`, Anzeigename «Testuser», Passwort
+`testpasswort`, nur lokal) an. Der Seed ist idempotent.
 
 ## Entwicklung starten
 
@@ -86,8 +87,14 @@ mitgestartet (`pnpm --filter @myseries/api dev:worker`).
 | `pnpm format`    | formatiert das Repo mit Prettier                        |
 
 Einzelne Pakete lassen sich mit `--filter` prüfen, z. B. `pnpm --filter @myseries/web test`.
-CI (`.github/workflows/ci.yml`) führt `pnpm install --frozen-lockfile`, `pnpm lint`,
-`pnpm typecheck` und `pnpm test` aus.
+CI (`.github/workflows/ci.yml`) startet einen Postgres-Service und führt `pnpm install --frozen-lockfile`,
+`pnpm lint`, `pnpm typecheck`, `pnpm --filter @myseries/db migrate:deploy` und `pnpm test` aus.
+
+Die API-Integrationstests brauchen eine laufende Datenbank mit angewendeten Migrationen
+(`docker compose up -d`, dann `pnpm --filter @myseries/db migrate:deploy`). **Achtung:** Die Tests
+leeren alle Tabellen der Datenbank aus `DATABASE_URL` (Helfer `resetDatabase()` in
+`apps/api/src/test/db.ts`, nur unter `NODE_ENV=test`). Wer lokale Daten behalten will, setzt beim
+Testlauf eine eigene `DATABASE_URL`.
 
 ## Verwendung von `@myseries/db`
 
@@ -111,8 +118,31 @@ pnpm --filter @myseries/api start:worker # Worker aus dist/
 
 Beim Start werden die Umgebungsvariablen mit zod validiert (die `.env` im Repo-Root wird geladen,
 bereits gesetzte Variablen haben Vorrang). Pflicht ist `DATABASE_URL`; optional sind `PORT`, `HOST`,
-`LOG_LEVEL` und `NODE_ENV`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
+`LOG_LEVEL`, `NODE_ENV`, `WEB_URL`, `COOKIE_SECURE` und `TRUST_PROXY` (siehe `.env.example`). Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
 die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei `SIGTERM`/`SIGINT`.
+
+### Authentifizierung
+
+Session-basiert: Das Cookie `myseries_session` (HttpOnly, SameSite=Lax, `Secure` ausser bei
+`COOKIE_SECURE=false`, 30 Tage) enthält ein zufälliges 32-Byte-Token; in der DB steht nur dessen
+SHA-256-Hash. Passwörter werden mit Argon2id gehasht.
+
+| Endpunkt              | Beschreibung                                                                    |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `POST /auth/register` | `{ email, username, password, displayName? }` → `201 { user }` + Cookie         |
+| `POST /auth/login`    | `{ email, password }` → `200 { user }` + Cookie, sonst `401` (ohne Enumeration) |
+| `POST /auth/logout`   | löscht Session und Cookie → `204`                                               |
+| `GET /auth/me`        | `200 { user }` oder `401`                                                       |
+
+- **Geschützte Routen:** `app.get("/x", { preHandler: app.requireAuth }, handler)`; im Handler liefert
+  `getAuthUser(request)` (aus `src/auth/plugin.ts`) den angemeldeten User.
+- **CSRF:** POST/PUT/PATCH/DELETE brauchen `Origin` = Origin von `WEB_URL` (sonst `403`) und
+  `Content-Type: application/json` (sonst `415`), auch bei leerem Body.
+- **Rate-Limits:** Login 10/15 min pro IP und 5/15 min pro E-Mail, Registrierung 5/h pro IP (`429`).
+  Hinter einem Reverse Proxy `TRUST_PROXY` setzen, sonst zählt die IP des Proxys.
+- **Fehlerformat:** `{ "error": { "code": "…", "message": "…", "details"?: … } }`, z. B.
+  `VALIDATION_ERROR` (400, `details` mit `path`/`message`), `INVALID_CREDENTIALS`, `UNAUTHENTICATED`,
+  `INVALID_ORIGIN`, `EMAIL_TAKEN`, `USERNAME_TAKEN`, `RATE_LIMITED`.
 
 ## Web (`@myseries/web`)
 
