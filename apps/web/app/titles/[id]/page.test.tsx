@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -165,6 +165,85 @@ describe("Titel-Detailseite eingeloggt (öffentliche Titel-ID)", () => {
     expect(urls).toContain("/api/titles/tv-1399/watchlist-membership");
     expect(urls).toContain("/api/titles/tv-1399/alert-settings");
     expect(urls.some((url) => url.includes(seriesFixture.id))).toBe(false);
+  });
+
+  it("Serie auf «Gesehen» setzen lädt den Fortschritt neu und hakt die Episoden ab", async () => {
+    const publicId = seriesFixture.publicId;
+    const progressUrl = `/api/me/progress/titles/${publicId}`;
+    // Vor dem Statuswechsel ist nur E1 gesehen; danach hat die API alle Episoden abgehakt.
+    let watched = ["ep-1-1"];
+    const fetchMock = mockWatchlistApi((request) => {
+      const { method, url } = request;
+      if (method === "GET" && url === `http://localhost:3001/titles/${publicId}`) {
+        return { body: seriesFixture };
+      }
+      if (method === "GET" && url === "/api/watchlists") {
+        return { body: { watchlists: [defaultList] } };
+      }
+      if (method === "GET" && url === `/api/titles/${publicId}/watchlist-membership`) {
+        return { body: { titleId: publicId, memberships: [] } };
+      }
+      if (method === "GET" && url === `/api/titles/${publicId}/alert-settings`) {
+        return { body: alertSettings(publicId) };
+      }
+      if (method === "GET" && url === "/api/alerts/preferences") {
+        return { body: preferences };
+      }
+      if (method === "GET" && url === progressUrl) {
+        return { body: { watchedEpisodeIds: watched } };
+      }
+      if (method === "POST" && url === "/api/watchlists/wl-default/items") {
+        watched = ["ep-1-1", "ep-1-2", "ep-2-1"];
+        return {
+          status: 201,
+          body: { item: itemFixture("i1", "WATCHED", { name: seriesFixture.name, type: "tv" }) },
+        };
+      }
+      return { status: 400, body: { error: { code: "BAD_REQUEST" } } };
+    });
+    const progressLoads = () =>
+      requestsOf(fetchMock).filter((r) => r.method === "GET" && r.url === progressUrl).length;
+
+    await renderTitle(publicId);
+
+    expect(
+      await screen.findByRole("checkbox", { name: "Episode 1: Der Winter naht" }),
+    ).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Episode 2: Der Königsweg" })).not.toBeChecked();
+    expect(
+      screen.getByRole("checkbox", { name: "Episode 1: Der Norden vergisst nicht" }),
+    ).not.toBeChecked();
+    expect(progressLoads()).toBe(1);
+
+    fireEvent.change(await screen.findByLabelText("Status"), { target: { value: "WATCHED" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Zur Watchlist" }));
+    expect(await screen.findByText("Zu «Meine Watchlist» hinzugefügt.")).toBeInTheDocument();
+
+    await waitFor(() =>
+      expect(screen.getByRole("checkbox", { name: "Episode 2: Der Königsweg" })).toBeChecked(),
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Episode 1: Der Norden vergisst nicht" }),
+    ).toBeChecked();
+    expect(progressLoads()).toBe(2);
+    expect(requestsOf(fetchMock).find((r) => r.method === "POST")?.body).toEqual({
+      titleId: publicId,
+      status: "WATCHED",
+    });
+  });
+
+  it("Serie mit anderem Status hinzufügen lädt den Fortschritt nicht neu", async () => {
+    const fetchMock = loggedInApi(seriesFixture);
+    const progressUrl = `/api/me/progress/titles/${seriesFixture.publicId}`;
+
+    await renderTitle(seriesFixture.publicId);
+    await screen.findByRole("checkbox", { name: "Episode 1: Der Winter naht" });
+    fireEvent.click(await screen.findByRole("button", { name: "Zur Watchlist" }));
+    expect(await screen.findByText("Zu «Meine Watchlist» hinzugefügt.")).toBeInTheDocument();
+
+    expect(
+      requestsOf(fetchMock).filter((r) => r.method === "GET" && r.url === progressUrl),
+    ).toHaveLength(1);
   });
 });
 

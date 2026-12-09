@@ -11,6 +11,7 @@ import {
   setEpisodeWatched,
   setSeasonWatched,
 } from "@/lib/progress-client";
+import { onProgressChanged } from "@/lib/progress-events";
 
 import styles from "./SeasonList.module.css";
 
@@ -47,6 +48,15 @@ export function SeasonList({ titlePublicId, seasons, loggedIn }: SeasonListProps
   const [watched, setWatched] = useState<ReadonlySet<string>>(() => new Set());
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
+  /** Erhöht sich, wenn der Fortschritt serverseitig geändert wurde (z. B. Serie «Gesehen»). */
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!loggedIn) {
+      return;
+    }
+    return onProgressChanged(titlePublicId, () => setReloadKey((key) => key + 1));
+  }, [loggedIn, titlePublicId]);
 
   useEffect(() => {
     if (!loggedIn) {
@@ -67,7 +77,7 @@ export function SeasonList({ titlePublicId, seasons, loggedIn }: SeasonListProps
     return () => {
       cancelled = true;
     };
-  }, [loggedIn, titlePublicId]);
+  }, [loggedIn, titlePublicId, reloadKey]);
 
   /** Setzt `ids` optimistisch auf `value`, führt `request` aus und setzt bei Fehler zurück. */
   async function change(

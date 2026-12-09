@@ -9,6 +9,7 @@ import {
   type CatalogService,
 } from "../catalog/service.js";
 import { ApiError } from "../http/errors.js";
+import { markAllAiredEpisodesWatched } from "../progress/service.js";
 import {
   MAX_ITEMS_PER_WATCHLIST,
   MAX_WATCHLISTS_PER_USER,
@@ -261,15 +262,21 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
         if (count >= MAX_ITEMS_PER_WATCHLIST) {
           throw watchlistFull();
         }
-        return tx.watchlistItem.create({
+        const now = new Date();
+        const created = await tx.watchlistItem.create({
           data: {
             watchlistId: id,
             titleId,
             status: input.status,
-            watchedAt: watchedAtOnCreate(input.status),
+            watchedAt: watchedAtOnCreate(input.status, now),
           },
           select: watchlistItemSelect,
         });
+        // Serie als gesehen hinzugefügt: ausgestrahlte Episoden in derselben Transaktion abhaken.
+        if (input.status === WatchStatus.WATCHED && input.titleId.type === "tv") {
+          await markAllAiredEpisodesWatched(tx, user.id, titleId, now, now);
+        }
+        return created;
       });
       return reply.status(201).send({ item: toItemDto(item) });
     } catch (error) {
@@ -289,7 +296,7 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
         await lockUserWatchlists(tx, user.id);
         const current = await tx.watchlistItem.findFirst({
           where: { id: itemId, watchlistId: id, watchlist: { userId: user.id } },
-          select: { id: true, status: true },
+          select: { id: true, status: true, titleId: true, title: { select: { type: true } } },
         });
         if (!current) {
           throw notFound("Eintrag nicht gefunden.");
@@ -309,15 +316,25 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
           }
           watchlistId = target.id;
         }
-        return tx.watchlistItem.update({
+        const now = new Date();
+        const updated = await tx.watchlistItem.update({
           where: { id: current.id },
           data: {
             status: input.status,
             watchlistId,
-            watchedAt: watchedAtOnStatusChange(current.status, input.status),
+            watchedAt: watchedAtOnStatusChange(current.status, input.status, now),
           },
           select: watchlistItemSelect,
         });
+        // Nur ein echter Wechsel zu WATCHED hakt die Episoden ab; der Rückweg lässt sie stehen.
+        if (
+          input.status === WatchStatus.WATCHED &&
+          current.status !== WatchStatus.WATCHED &&
+          current.title.type === TitleType.TV
+        ) {
+          await markAllAiredEpisodesWatched(tx, user.id, current.titleId, now, now);
+        }
+        return updated;
       });
       return { item: toItemDto(item) };
     } catch (error) {
