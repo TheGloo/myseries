@@ -6,3 +6,4 @@ export {
   titleParamsSchema,
   type ProgressRoutesOptions,
 } from "./routes.js";
+export { markAllAiredEpisodesWatched, startOfNextUtcDay } from "./service.js";
