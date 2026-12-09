@@ -127,6 +127,12 @@ importers:
       '@prisma/client':
         specifier: ~6.19.3
         version: 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
+      dotenv:
+        specifier: ^17.2.3
+        version: 17.4.2
+      prisma:
+        specifier: ~6.19.3
+        version: 6.19.3(typescript@5.9.3)
     devDependencies:
       '@node-rs/argon2':
         specifier: ^2.2.2
@@ -134,12 +140,6 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
-      dotenv:
-        specifier: ^17.2.3
-        version: 17.4.2
-      prisma:
-        specifier: ~6.19.3
-        version: 6.19.3(typescript@5.9.3)
       tsx:
         specifier: ^4.20.6
         version: 4.23.15
