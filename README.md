@@ -275,11 +275,11 @@ Auth-Oberfläche:
 
 - `/registrieren` und `/login`: Formulare mit Client-Validierung analog API (Passwort mind. 10
   Zeichen) und deutschen Fehlermeldungen (409, 401, 429). Nach Erfolg Weiterleitung auf `next`.
-- Navigation: eingeloggt Anzeigename (Link auf `/profil`) und «Abmelden» (POST `/api/auth/logout`,
+- Navigation: eingeloggt Anzeigename (Link auf `/profil`), «Einstellungen» und «Abmelden» (POST `/api/auth/logout`,
   danach `/login`), sonst «Anmelden» und «Registrieren».
 - `getCurrentUser()` (`lib/session.ts`) ruft in Server Components `/auth/me` mit dem Session-Cookie auf.
 - Routenschutz in `proxy.ts` (Next.js 16, früher `middleware.ts`): Geschützte Pfade
-  (`PROTECTED_PATHS` in `lib/auth.ts`, aktuell `/profil`) leiten ohne Session-Cookie auf
+  (`PROTECTED_PATHS` in `lib/auth.ts`, aktuell `/profil` und `/einstellungen`) leiten ohne Session-Cookie auf
   `/login?next=…` um. `next` wird nur als relativer Pfad akzeptiert (kein Open Redirect).
   Eingeloggte werden von `/login` und `/registrieren` weitergeleitet; ein ungültiges Cookie wird dabei
   gelöscht.
@@ -292,6 +292,10 @@ Auth-Oberfläche:
 - `/profil` (geschützt): Anzeigename, Benutzername und Avatar-URL ändern (PATCH `/api/me/profile`,
   Vorschau nur für https-URLs mit `referrerPolicy="no-referrer"`) sowie Passwort ändern
   (POST `/api/me/password`, andere Sessions werden abgemeldet).
+- `/einstellungen/privatsphaere` (geschützt, verlinkt von Navigation und `/profil`): Sichtbarkeit von
+  Profil, Watchlists und Statistiken (Niemand / Nur Freunde / Alle). Lädt GET `/me/privacy`
+  serverseitig mit dem Session-Cookie, speichert per PATCH `/api/me/privacy`. Watchlists und Stats
+  sind nie offener als das Profil; die Seite zeigt die wirksame Stufe an.
 - Lokal: In `.env` der API `WEB_URL="http://localhost:3000"` und `COOKIE_SECURE="false"` setzen.
 
 Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMDB-Key im Web):
