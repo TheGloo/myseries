@@ -2,6 +2,8 @@ import Image from "next/image";
 
 import { tmdbImageUrl } from "@/lib/format";
 
+import styles from "./Poster.module.css";
+
 interface PosterProps {
   path: string | null;
   name: string;
@@ -9,7 +11,11 @@ interface PosterProps {
   priority?: boolean;
 }
 
-/** Poster im Seitenverhältnis 2:3; ohne Poster wird ein Platzhalter angezeigt. */
+/**
+ * Einzelnes Poster im Seitenverhältnis 2:3 (wie im PosterGrid); ohne Poster wird ein Platzhalter
+ * in `surface-2` angezeigt. `width` ist die Höchstbreite, auf schmalen Bildschirmen schrumpft das
+ * Poster mit.
+ */
 export function Poster({ path, name, width, priority = false }: PosterProps) {
   const height = Math.round(width * 1.5);
   const src = tmdbImageUrl(path, width > 185 ? "w500" : "w185");
@@ -19,8 +25,8 @@ export function Poster({ path, name, width, priority = false }: PosterProps) {
       <div
         role="img"
         aria-label={`Kein Poster für ${name}`}
-        className="poster-placeholder"
-        style={{ width, height }}
+        className={styles.placeholder}
+        style={{ width }}
       >
         Kein Poster
       </div>
@@ -34,7 +40,7 @@ export function Poster({ path, name, width, priority = false }: PosterProps) {
       width={width}
       height={height}
       priority={priority}
-      className="poster"
+      className={styles.poster}
     />
   );
 }

@@ -6,6 +6,8 @@ import { SearchForm } from "@/components/SearchForm";
 import { SearchResults } from "@/components/SearchResults";
 import { MAX_QUERY_LENGTH, MAX_SEARCH_PAGE, searchTitles, type SearchPage } from "@/lib/api";
 
+import styles from "./page.module.css";
+
 export const metadata: Metadata = {
   title: "Suche – MySeries",
 };
@@ -41,12 +43,20 @@ export default async function SearchRoute({
 
     if (!data) {
       content = (
-        <p role="alert" className="error">
-          Die Suche ist gerade nicht verfügbar. Bitte versuche es später erneut.
-        </p>
+        <div role="alert" className={`card ${styles.state} ${styles.error}`}>
+          <p className={styles.stateTitle}>Die Suche ist gerade nicht verfügbar.</p>
+          <p className={styles.stateText}>Bitte versuche es später erneut.</p>
+        </div>
       );
     } else if (data.results.length === 0) {
-      content = <p>Keine Treffer für «{query}».</p>;
+      content = (
+        <div className={`card ${styles.state}`}>
+          <p className={styles.stateTitle}>Keine Treffer für «{query}».</p>
+          <p className={styles.stateText}>
+            Prüfe die Schreibweise oder versuche es mit einem anderen Titel.
+          </p>
+        </div>
+      );
     } else {
       content = (
         <>
@@ -63,9 +73,9 @@ export default async function SearchRoute({
 
   return (
     <main>
-      <h1>Suche</h1>
+      <h1 className={styles.heading}>Suche</h1>
       <SearchForm query={query} />
-      {query ? null : <p>Gib einen Film- oder Serientitel ein.</p>}
+      {query ? null : <p className="muted">Gib einen Film- oder Serientitel ein.</p>}
       {content}
     </main>
   );

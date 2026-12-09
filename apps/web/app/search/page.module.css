@@ -1,0 +1,32 @@
+/* Suchseite: Überschrift sowie Leer- und Fehlerzustand als Karte. Nur Tokens. */
+
+.heading {
+  margin-top: 0;
+}
+
+.state {
+  max-width: 40rem;
+  margin: var(--space-5) auto 0;
+  padding: var(--space-5);
+  text-align: center;
+}
+
+.stateTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stateText {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}
+
+.error {
+  border-color: var(--color-danger);
+}
+
+.error .stateTitle {
+  color: var(--color-danger);
+}
