@@ -25,6 +25,14 @@ describe("proxy (Routenschutz)", () => {
     );
   });
 
+  it("leitet /einstellungen/privatsphaere ohne Cookie auf /login?next=… um", async () => {
+    const response = await proxy(request("/einstellungen/privatsphaere"));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/login?next=%2Feinstellungen%2Fprivatsphaere",
+    );
+  });
+
   it("lässt geschützte Pfade mit Cookie und öffentliche Pfade passieren", async () => {
     const fetchMock = mockFetchResponse(200, { user: userFixture });
     expect((await proxy(request("/profil", "token"))).headers.get("location")).toBeNull();
