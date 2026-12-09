@@ -2,10 +2,14 @@ import { type PrismaClient, getPrisma } from "@myseries/db";
 
 /** Alle Tabellen der App; bei neuen Modellen ergänzen. */
 const TABLES = [
+  "EpisodeProgress",
+  "WatchlistItem",
+  "Watchlist",
   "Friendship",
   "PasswordResetToken",
   "Session",
   "User",
+  "ContentEvent",
   "Episode",
   "Season",
   "Title",
@@ -42,11 +46,12 @@ async function isDatabaseReady(prisma: PrismaClient): Promise<boolean> {
     return false;
   }
   const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 5_000).unref());
-  // Fragt Tabellen mehrerer Migrationen ab (Katalog, Auth, Freunde), damit eine unvollständig
-  // migrierte DB auffällt.
+  // Fragt Tabellen mehrerer Migrationen ab (Katalog, Auth, Watchlists, Freunde), damit eine
+  // unvollständig  // migrierte DB auffällt.
   const probe = Promise.all([
     prisma.title.count({ where: { tmdbId: -1 } }),
     prisma.session.count({ where: { id: "" } }),
+    prisma.watchlistItem.count({ where: { id: "" } }),
     prisma.friendship.count({ where: { id: "" } }),
   ])
     .then(() => true)

@@ -12,6 +12,7 @@ import { createCsrfProtection, installJsonParser } from "./http/csrf.js";
 import { errorHandler, notFoundHandler } from "./http/errors.js";
 import { ConsoleMailer, type Mailer } from "./mail/mailer.js";
 import type { TmdbClient } from "./tmdb/index.js";
+import { watchlistRoutes } from "./watchlists/index.js";
 
 export interface AppConfig {
   /** Origin des Frontends (CSRF-Prüfung). */
@@ -97,19 +98,23 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   void app.register(meRoutes, { prefix: "/me", prisma });
   void app.register(friendsRoutes, { prisma });
 
-  if (options.tmdb) {
-    const catalog = new CatalogService({
-      tmdb: options.tmdb,
-      prisma,
-      cacheTtlHours: options.titleCacheTtlHours,
-      onStale: ({ id, error }) =>
-        app.log.warn(
-          { titleId: id, err: error },
-          "TMDB nicht erreichbar, liefere veralteten Eintrag",
-        ),
-    });
+  const catalog = options.tmdb
+    ? new CatalogService({
+        tmdb: options.tmdb,
+        prisma,
+        cacheTtlHours: options.titleCacheTtlHours,
+        onStale: ({ id, error }) =>
+          app.log.warn(
+            { titleId: id, err: error },
+            "TMDB nicht erreichbar, liefere veralteten Eintrag",
+          ),
+      })
+    : undefined;
+  if (catalog) {
     registerCatalogRoutes(app, catalog);
   }
+
+  void app.register(watchlistRoutes, { prisma, catalog });
 
   return app;
 }

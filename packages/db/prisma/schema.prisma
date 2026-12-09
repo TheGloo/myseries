@@ -29,7 +29,9 @@ model User {
 
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
-  sentFriendships     Friendship[]         @relation("FriendshipRequester")
+  watchlists          Watchlist[]
+  episodeProgress     EpisodeProgress[]
+  sentFriendships    Friendship[]         @relation("FriendshipRequester")
   receivedFriendships Friendship[]         @relation("FriendshipAddressee")
 }
 
@@ -103,7 +105,7 @@ enum TitleType {
 }
 
 model Title {
-  id                    String         @id @default(cuid())
+  id                    String          @id @default(cuid())
   tmdbId                Int
   type                  TitleType
   name                  String
@@ -123,10 +125,11 @@ model Title {
   fetchedAt             DateTime
   /// Zeitpunkt der letzten Änderungsprüfung (ContentEvent-Erkennung).
   lastCheckedAt         DateTime?
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
   seasons               Season[]
   contentEvents         ContentEvent[]
+  watchlistItems        WatchlistItem[]
 
   @@unique([type, tmdbId])
 }
@@ -148,15 +151,16 @@ model Season {
 }
 
 model Episode {
-  id            String         @id @default(cuid())
+  id            String            @id @default(cuid())
   seasonId      String
-  season        Season         @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  season        Season            @relation(fields: [seasonId], references: [id], onDelete: Cascade)
   episodeNumber Int
   name          String
   overview      String?
   airDate       DateTime?
   runtime       Int?
   contentEvents ContentEvent[]
+  progress      EpisodeProgress[]
 
   @@unique([seasonId, episodeNumber])
 }
@@ -198,4 +202,55 @@ model ContentEvent {
 
   @@unique([titleId, dedupeKey])
   @@index([detectedAt])
+}
+
+/// Watchlists: eigene Listen eines Users mit Titeln aus dem Katalog.
+enum WatchStatus {
+  PLANNED
+  WATCHING
+  WATCHED
+}
+
+model Watchlist {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 1–60 Zeichen, pro User eindeutig.
+  name      String
+  /// Standardliste «Meine Watchlist»: genau eine pro User, nicht löschbar.
+  isDefault Boolean         @default(false)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  items     WatchlistItem[]
+
+  @@unique([userId, name])
+  @@index([userId, isDefault])
+}
+
+model WatchlistItem {
+  id          String      @id @default(cuid())
+  watchlistId String
+  watchlist   Watchlist   @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  titleId     String
+  title       Title       @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  status      WatchStatus @default(PLANNED)
+  addedAt     DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([watchlistId, titleId])
+  @@index([watchlistId, status])
+  @@index([titleId])
+}
+
+/// Gesehene Episoden pro User (unabhängig von der Liste).
+model EpisodeProgress {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  episodeId String
+  episode   Episode  @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  watchedAt DateTime @default(now())
+
+  @@unique([userId, episodeId])
+  @@index([episodeId])
 }
