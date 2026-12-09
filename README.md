@@ -191,13 +191,29 @@ Freund enthält nur `id`, `username`, `displayName`, `avatarUrl` (nie die E-Mail
 | `DELETE /friends/:userId`            | entfernt die Freundschaft → `204`, sonst `404 FRIEND_NOT_FOUND`                                                                                                                                                                         |
 | `GET /users/search?q=`               | `q` 2–32 Zeichen (sonst `400`), Präfix auf `username` (Gross/klein egal), max. 20, ohne sich selbst; Profil `NOBODY` nur bei exaktem Namen → `200 { users: [{ …, relation: none \| friends \| outgoing \| incoming }] }`                |
 
+Users-API (`apps/api/src/users/`), lesend mit **optionaler Session** (anonym erlaubt). `:username`
+ist Gross/klein egal. Unbekannter User und fehlende Berechtigung (`canView`) liefern beide denselben
+`404 NOT_FOUND`-Body. Nie E-Mail, Passwort-Hash oder Privacy-Rohwerte. Rate-Limit 60/min pro User-ID
+bzw. IP (`429`).
+
+| Route                                 | Verhalten                                                                                                                          |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /users/:username/profile`        | Bereich `profile` → `200 { id, username, displayName, avatarUrl, memberSince, relation, isSelf, can: { stats, watchlists } }`      |
+| `GET /users/:username/watchlists`     | Bereich `watchlists` → `200 [{ id, name, isDefault, itemCount }]`, Standardliste zuerst                                            |
+| `GET /users/:username/watchlists/:id` | Bereich `watchlists`, `?status=` optional (sonst `400`) → `200 { watchlist, items }` wie `GET /watchlists/:id`; fremde Liste `404` |
+
+- **Optionale Session:** `{ preHandler: app.optionalAuth }` setzt `request.user` nur bei gültiger
+  Session (kein `401`); `getViewerId(request)` liefert die ID oder `null`.
+- **`resolveVisibleUser(prisma, username, viewerId, area)`** (`src/users/visible-user.ts`): löst den
+  Usernamen auf, prüft `canView` und wirft sonst `404 NOT_FOUND` (z. B. für die Stats-Route).
 - **Geschützte Routen:** `app.get("/x", { preHandler: app.requireAuth }, handler)`; im Handler liefert
   `getAuthUser(request)` (aus `src/auth/plugin.ts`) den angemeldeten User.
 - **CSRF:** POST/PUT/PATCH/DELETE brauchen `Origin` = Origin von `WEB_URL` (sonst `403`) und
   `Content-Type: application/json` (sonst `415`), auch bei leerem Body.
 - **Rate-Limits:** Login 10/15 min pro IP und 5/15 min pro E-Mail, Registrierung 5/h pro IP,
   Passwort-Reset-Anfrage 5/h pro IP und 3/h pro E-Mail, Bestätigung 10/15 min pro IP,
-  Freundschaftsanfragen 20/h und User-Suche 30/min pro User (`429`).
+  Freundschaftsanfragen 20/h und User-Suche 30/min pro User, Users-API (Profil/Watchlists) 60/min
+  pro User bzw. IP (`429`).
   Hinter einem Reverse Proxy `TRUST_PROXY` setzen, sonst zählt die IP des Proxys.
 - **Fehlerformat:** `{ "error": { "code": "…", "message": "…", "details"?: … } }`, z. B.
   `VALIDATION_ERROR` (400, `details` mit `path`/`message`), `INVALID_CREDENTIALS`, `UNAUTHENTICATED`,

@@ -13,6 +13,11 @@ declare module "fastify" {
      * Verwendung: `app.get("/x", { preHandler: app.requireAuth }, handler)`.
      */
     requireAuth: preHandlerAsyncHookHandler;
+    /**
+     * preHandler für Routen mit optionaler Session: setzt `request.user` bei gültiger Session,
+     * sonst bleibt er `null` (kein 401). Viewer-ID im Handler über `getViewerId(request)`.
+     */
+    optionalAuth: preHandlerAsyncHookHandler;
   }
 
   interface FastifyRequest {
@@ -43,6 +48,12 @@ export const authPlugin = fp<AuthPluginOptions>(
     };
     app.decorate("requireAuth", requireAuth);
 
+    const optionalAuth: preHandlerAsyncHookHandler = async (request) => {
+      const token = request.cookies[SESSION_COOKIE_NAME];
+      request.user = token ? await sessions.findUser(token) : null;
+    };
+    app.decorate("optionalAuth", optionalAuth);
+
     // Dummy-Hash vorab berechnen, damit schon der erste Login mit unbekannter E-Mail
     // nicht messbar länger dauert.
     await getDummyHash();
@@ -56,4 +67,9 @@ export function getAuthUser(request: { user: PublicUser | null }): PublicUser {
     throw new ApiError(401, "UNAUTHENTICATED", "Nicht angemeldet.");
   }
   return request.user;
+}
+
+/** ID des Betrachters hinter `optionalAuth`; anonym `null`. */
+export function getViewerId(request: { user: PublicUser | null }): string | null {
+  return request.user?.id ?? null;
 }
