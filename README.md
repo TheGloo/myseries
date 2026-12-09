@@ -390,6 +390,13 @@ Auth-Oberfläche:
   Fortschritt und Link auf `/titles/:id`. Eingeloggt auf fremden Profilen zusätzlich ein Vergleich
   (eigene Stats über `/api/users/<eigener username>/stats`). Daten lädt der Browser über
   `/api/users/:username/profile` bzw. `…/stats`; 404 zeigt «Profil nicht gefunden oder nicht freigegeben».
+  Mit `can.watchlists` auf fremden Profilen Bereich «Watchlists» (GET `/api/users/:username/watchlists`)
+  mit Name, Anzahl Einträge und Link auf das Listendetail; auf dem eigenen Profil nur ein Link auf
+  `/watchlists`.
+- `/u/<username>/watchlists/<id>` (öffentlich wie das Profil): read-only Listendetail mit Statusfilter
+  `?status=planned|watching|watched` (GET `/api/users/:username/watchlists/:id?status=…`), Einträge mit
+  Poster, Status und Link auf die Titel-Detailseite, ohne Bearbeitungsaktionen. 404 zeigt dieselbe
+  Ansicht wie die Profilseite; die eigene Liste leitet auf `/watchlists/<id>` um.
 - Lokal: In `.env` der API `WEB_URL="http://localhost:3000"` und `COOKIE_SECURE="false"` setzen.
 
 Watchlist-Oberfläche (geschützt wie `/profil`, Fehler wie 409 auf Deutsch):
