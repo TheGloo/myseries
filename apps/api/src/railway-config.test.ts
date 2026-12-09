@@ -43,7 +43,10 @@ describe.each(["railway.api.json", "railway.worker.json"])("%s", (name) => {
 
   it("baut mit gesperrtem Lockfile und startet neu bei Fehlern", () => {
     expect(config.build?.builder).toBe("RAILPACK");
-    expect(config.build?.buildCommand).toMatch(/^pnpm install --frozen-lockfile && pnpm .*build$/);
+    expect(config.build?.buildCommand).toMatch(
+      // --prod=false: devDependencies (typescript, prisma) trotz NODE_ENV=production installieren.
+      /^pnpm install --frozen-lockfile --prod=false && pnpm .*build$/,
+    );
     expect(Array.isArray(config.build?.watchPatterns)).toBe(true);
     expect(config.deploy?.restartPolicyType).toBe("ON_FAILURE");
     expect(Number.isInteger(config.deploy?.restartPolicyMaxRetries)).toBe(true);

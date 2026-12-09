@@ -82,7 +82,6 @@ jobs:
     env:
       # Gleiche Wegwerf-Datenbank wie im Job «check». Übrige Werte nur für den Start-Test, keine Secrets.
       DATABASE_URL: postgresql://myseries:myseries@localhost:5432/myseries?schema=public
-      NODE_ENV: production
       PORT: "3001"
       TMDB_API_KEY: ci-dummy-key
       ALERTS_UNSUBSCRIBE_SECRET: ci-only-unsubscribe-secret-0123456789abcdef
@@ -100,8 +99,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
+      # Wie railway.*.json: --prod=false, damit devDependencies (typescript, prisma) auch bei
+      # NODE_ENV=production installiert werden.
       - name: Abhängigkeiten installieren
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prod=false
 
       - name: Build (API und Abhängigkeiten, wie Railway)
         run: pnpm --filter @myseries/api... build
@@ -111,6 +112,9 @@ jobs:
 
       - name: API aus dist starten und /health prüfen
         working-directory: apps/api
+        # NODE_ENV=production nur für den Start, nicht für Installation und Build.
+        env:
+          NODE_ENV: production
         run: |
           node dist/server.js > "$RUNNER_TEMP/api.log" 2>&1 &
           api_pid=$!

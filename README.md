@@ -434,7 +434,10 @@ Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMD
 - **API und Worker → Railway (Config-as-code):** zwei Services aus demselben Repo, Root Directory
   jeweils leer (Repo-Root). Unter _Settings → Config-as-code_ den Pfad der Konfigurationsdatei setzen:
   - Service `api`: `/railway.api.json`. Build
-    `pnpm install --frozen-lockfile && pnpm --filter @myseries/api... build`, vor jedem Deploy
+    `pnpm install --frozen-lockfile --prod=false && pnpm --filter @myseries/api... build`
+    (`--prod=false`, weil Service-Variablen wie `NODE_ENV=production` auch beim Build gelten und
+    pnpm sonst die devDependencies `typescript` und `prisma` weglässt, die Build und
+    Pre-Deploy-Migration brauchen), vor jedem Deploy
     `pnpm --filter @myseries/db migrate:deploy` (Pre-Deploy-Command), Start `pnpm --filter @myseries/api start`, Healthcheck `GET /health`.
   - Service `worker`: `/railway.worker.json`. Gleicher Build, Start
     `pnpm --filter @myseries/api start:worker`, **keine** Migrationen und kein Healthcheck.
