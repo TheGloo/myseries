@@ -457,7 +457,21 @@ Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMD
   jedem `/api/*`-Request mitgesendet; CORS ist nicht nötig, weil der Browser nie Cross-Origin auf
   die API zugreift. Ein `Domain` auf die API-Domain darf nicht gesetzt werden: Der Browser würde
   das Cookie dann verwerfen, weil die Domain nicht zur Web-Domain passt.
-- **API → Railway:** Service mit Root Directory `apps/api` bzw. Build-/Start-Befehlen
-  `pnpm --filter @myseries/api build` und `pnpm --filter @myseries/api start`. Railway setzt `PORT`
-  automatisch; `DATABASE_URL` und weitere Secrets ausschliesslich als Service-Variablen hinterlegen.
-  Der Worker läuft als eigener Service mit `pnpm --filter @myseries/api start:worker`.
+- **API und Worker → Railway (Config-as-code):** zwei Services aus demselben Repo, Root Directory
+  jeweils leer (Repo-Root). Unter _Settings → Config-as-code_ den Pfad der Konfigurationsdatei setzen:
+  - Service `api`: `/railway.api.json`. Build
+    `pnpm install --frozen-lockfile --prod=false && pnpm --filter @myseries/api... build`
+    (`--prod=false`, weil Service-Variablen wie `NODE_ENV=production` auch beim Build gelten und
+    pnpm sonst die devDependencies `typescript` und `prisma` weglässt, die Build und
+    Pre-Deploy-Migration brauchen), vor jedem Deploy
+    `pnpm --filter @myseries/db migrate:deploy` (Pre-Deploy-Command), Start `pnpm --filter @myseries/api start`, Healthcheck `GET /health`.
+  - Service `worker`: `/railway.worker.json`. Gleicher Build, Start
+    `pnpm --filter @myseries/api start:worker`, **keine** Migrationen und kein Healthcheck.
+  - Beide: Restart-Policy `ON_FAILURE` mit begrenzten Wiederholungen; `watchPatterns` lösen
+    Deploys nur bei Änderungen an API, DB-Paket oder Workspace-Dateien aus.
+  - Railway setzt `PORT` automatisch; `DATABASE_URL` und weitere Secrets ausschliesslich als
+    Service-Variablen hinterlegen (beide Services brauchen u. a. `DATABASE_URL`, `TMDB_API_KEY`,
+    `ALERTS_UNSUBSCRIBE_SECRET` mit demselben Wert und `NODE_ENV=production`).
+- **CI-Job «API-Start aus dist»:** baut wie Railway, wendet die Migrationen auf die CI-Postgres an,
+  startet `node dist/server.js` im Hintergrund und erwartet von `/health` innerhalb von 30 Sekunden
+  Status 200, sonst schlägt der Job fehl.
