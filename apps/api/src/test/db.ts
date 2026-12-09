@@ -1,7 +1,18 @@
 import { type PrismaClient, getPrisma } from "@myseries/db";
 
 /** Alle Tabellen der App; bei neuen Modellen ergänzen. */
-const TABLES = ["PasswordResetToken", "Session", "User", "Episode", "Season", "Title"] as const;
+const TABLES = [
+  "EpisodeProgress",
+  "WatchlistItem",
+  "Watchlist",
+  "PasswordResetToken",
+  "Session",
+  "User",
+  "ContentEvent",
+  "Episode",
+  "Season",
+  "Title",
+] as const;
 
 /**
  * Leert alle Tabellen der Test-Datenbank (DATABASE_URL). Läuft nur unter NODE_ENV=test
@@ -34,10 +45,12 @@ async function isDatabaseReady(prisma: PrismaClient): Promise<boolean> {
     return false;
   }
   const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 5_000).unref());
-  // Fragt Tabellen beider Migrationen ab (Katalog und Auth), damit eine unvollständig migrierte DB auffällt.
+  // Fragt Tabellen mehrerer Migrationen ab (Katalog, Auth, Watchlists), damit eine unvollständig
+  // migrierte DB auffällt.
   const probe = Promise.all([
     prisma.title.count({ where: { tmdbId: -1 } }),
     prisma.session.count({ where: { id: "" } }),
+    prisma.watchlistItem.count({ where: { id: "" } }),
   ])
     .then(() => true)
     .catch(() => false);

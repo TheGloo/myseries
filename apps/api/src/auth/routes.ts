@@ -2,6 +2,7 @@ import { type PrismaClient, Prisma } from "@myseries/db";
 import type { FastifyPluginAsync, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
 import { z } from "zod";
 import { ApiError, rateLimitedError } from "../http/errors.js";
+import { defaultWatchlistData } from "../watchlists/service.js";
 import { passwordResetRoutes } from "./password-reset.js";
 import { getAuthUser } from "./plugin.js";
 import { hashPassword, verifyPassword } from "./password.js";
@@ -99,6 +100,8 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (app, opt
             username: input.username,
             displayName: input.displayName ?? input.username,
             passwordHash,
+            // Standardliste in derselben Transaktion (Nested Write) anlegen.
+            watchlists: { create: defaultWatchlistData() },
           },
           select: publicUserSelect,
         });

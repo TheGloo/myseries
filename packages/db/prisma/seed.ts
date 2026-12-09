@@ -24,6 +24,16 @@ async function main(): Promise<void> {
     },
   });
 
+  // Standardliste wie bei der Registrierung (idempotent).
+  const hasDefault = await prisma.watchlist.count({ where: { userId: user.id, isDefault: true } });
+  if (hasDefault === 0) {
+    await prisma.watchlist.upsert({
+      where: { userId_name: { userId: user.id, name: "Meine Watchlist" } },
+      update: { isDefault: true },
+      create: { userId: user.id, name: "Meine Watchlist", isDefault: true },
+    });
+  }
+
   console.log(
     `Seed abgeschlossen: ${user.displayName} @${user.username} <${user.email}> (${user.id})`,
   );

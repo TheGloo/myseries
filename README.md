@@ -217,6 +217,33 @@ Die DB-Tests (`catalog.db.test.ts`) brauchen eine migrierte DB unter `DATABASE_U
 Pflicht, lokal werden sie übersprungen, wenn keine DB erreichbar ist. Sie verwenden nur TMDB-IDs ab
 990000001 und räumen diese selbst auf. TMDB wird in allen Tests gemockt.
 
+### Watchlists (`apps/api/src/watchlists`)
+
+Alle Routen brauchen eine Session (`401`), schreibende zusätzlich Origin/Content-Type (CSRF, `403`/`415`).
+Jede Abfrage filtert auf den angemeldeten User: fremde oder nicht vorhandene Listen und Einträge
+liefern einheitlich `404 NOT_FOUND`. Status: `PLANNED`, `WATCHING`, `WATCHED`.
+
+| Endpunkt                               | Beschreibung                                                                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /watchlists`                      | `{ watchlists: [{ id, name, isDefault, itemCount, createdAt, updatedAt }] }`, Standardliste zuerst                                                           |
+| `POST /watchlists`                     | `{ name }` (1–60 Zeichen) → `201 { watchlist }`; Name pro User eindeutig (`409 WATCHLIST_NAME_TAKEN`), max. 50 Listen (`409 WATCHLIST_LIMIT_REACHED`)        |
+| `GET /watchlists/:id?status=`          | `{ watchlist, items }`, optional nach Status gefiltert (ungültig `400`)                                                                                      |
+| `PATCH /watchlists/:id`                | `{ name }` → `{ watchlist }` (auch für die Standardliste)                                                                                                    |
+| `DELETE /watchlists/:id`               | `204`; Standardliste `409 DEFAULT_WATCHLIST`                                                                                                                 |
+| `POST /watchlists/:id/items`           | `{ titleId: "movie-603", status? }` → `201 { item }`; doppelt `409 ALREADY_IN_WATCHLIST`, unbekannter Titel `404`, max. 2000 Einträge (`409 WATCHLIST_FULL`) |
+| `PATCH /watchlists/:id/items/:itemId`  | `{ status?, watchlistId? }` → `{ item }`: Status ändern und/oder in eine eigene Liste verschieben                                                            |
+| `DELETE /watchlists/:id/items/:itemId` | `204`                                                                                                                                                        |
+| `GET /titles/:id/watchlist-membership` | `{ titleId, memberships: [{ watchlistId, watchlistName, isDefault, itemId, status }] }` für die eigenen Listen                                               |
+
+- **Standardliste «Meine Watchlist»** (`isDefault`): wird bei der Registrierung in derselben
+  Transaktion angelegt; `ensureDefaultWatchlist(prisma, userId)` legt sie für Bestandsuser idempotent
+  an (u. a. bei `GET /watchlists`). Schreibende Operationen eines Users laufen unter einem
+  Postgres-Advisory-Lock, damit Standardliste und Limits auch bei parallelen Requests halten.
+- **Titel:** Ist der Titel noch nicht in der DB, wird er über den Katalog von TMDB geladen (nur wenn
+  `buildApp` einen `TmdbClient` erhält); TMDB nicht erreichbar → `502 TMDB_UNAVAILABLE`.
+- Item-Antworten: `{ id, watchlistId, titleId, status, addedAt, updatedAt, title: { id, type, tmdbId, name, posterPath, releaseDate } }`.
+- `EpisodeProgress` (gesehene Episoden pro User) ist im Schema angelegt, aber noch ohne API.
+
 ### Tracker (`apps/api/src/tracker`)
 
 Der Worker gleicht periodisch alle Titel mit TMDB ab und erkennt dabei neue Inhalte
