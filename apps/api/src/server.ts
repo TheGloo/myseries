@@ -1,0 +1,28 @@
+import { buildApp, redactPaths } from "./app.js";
+import { loadEnvOrExit } from "./env.js";
+
+const env = loadEnvOrExit();
+
+const app = buildApp({
+  logger: { level: env.LOG_LEVEL, redact: redactPaths },
+});
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    app.log.info({ signal }, "Server wird beendet");
+    app
+      .close()
+      .then(() => process.exit(0))
+      .catch((error: unknown) => {
+        app.log.error({ err: error }, "Fehler beim Beenden");
+        process.exit(1);
+      });
+  });
+}
+
+try {
+  await app.listen({ port: env.PORT, host: env.HOST });
+} catch (error) {
+  app.log.error({ err: error }, "Server konnte nicht gestartet werden");
+  process.exit(1);
+}

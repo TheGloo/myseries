@@ -8,6 +8,7 @@ Dieses Repository wird von GloAi HQ betreut.
 
 ```
 apps/          Applikationen (Web, API, …)
+apps/api       @myseries/api – Fastify-API (/health) und Worker
 packages/db    @myseries/db – Prisma-Schema, Migrationen, Seed, Prisma-Client
 ```
 
@@ -74,3 +75,20 @@ import { prisma } from "@myseries/db";
 
 const users = await prisma.user.findMany();
 ```
+
+## API und Worker (`@myseries/api`)
+
+```bash
+pnpm --filter @myseries/api dev          # API mit tsx watch auf PORT (Default 3001, Host 0.0.0.0)
+pnpm --filter @myseries/api dev:worker   # Worker mit tsx watch
+pnpm --filter @myseries/api build        # kompiliert nach apps/api/dist
+pnpm --filter @myseries/api start        # API aus dist/
+pnpm --filter @myseries/api start:worker # Worker aus dist/
+```
+
+`GET /health` liefert `200` und `{ "status": "ok" }`.
+
+Beim Start werden die Umgebungsvariablen mit zod validiert (die `.env` im Repo-Root wird geladen,
+bereits gesetzte Variablen haben Vorrang). Pflicht ist `DATABASE_URL`; optional sind `PORT`, `HOST`,
+`LOG_LEVEL` und `NODE_ENV`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
+die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei `SIGTERM`/`SIGINT`.
