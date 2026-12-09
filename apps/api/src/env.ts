@@ -14,6 +14,8 @@ const envSchema = z.object({
     .string()
     .regex(/^[a-z]{2}(-[A-Z]{2})?$/, { error: "muss z. B. de-DE sein" })
     .default("de-DE"),
+  /** Gültigkeit zwischengespeicherter Katalogdaten (Title.fetchedAt) in Stunden. */
+  TITLE_CACHE_TTL_HOURS: z.coerce.number().positive().max(8760).default(24),
 });
 
 /** Regeln, die von mehreren Variablen abhängen (z. B. TMDB-Key nur ausserhalb von Tests Pflicht). */

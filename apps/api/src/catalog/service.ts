@@ -1,0 +1,393 @@
+import { TitleType, type Prisma, type PrismaClient } from "@myseries/db";
+import {
+  TmdbError,
+  TmdbNotFoundError,
+  type TmdbClient,
+  type TmdbMediaType,
+  type TmdbMovie,
+  type TmdbSearchResult,
+  type TmdbTvShow,
+} from "../tmdb/index.js";
+import { formatTitleId, parseTitleId, type PublicTitleId } from "./ids.js";
+
+export const DEFAULT_TITLE_CACHE_TTL_HOURS = 24;
+
+/** Titel existiert weder lokal noch bei TMDB (bzw. ungültige ID). */
+export class TitleNotFoundError extends Error {
+  override readonly name = "TitleNotFoundError";
+}
+
+/** TMDB ist nicht erreichbar oder liefert Unbrauchbares, und es gibt keinen Cache-Eintrag. */
+export class CatalogUpstreamError extends Error {
+  override readonly name = "CatalogUpstreamError";
+}
+
+export interface CatalogSearchItem {
+  id: PublicTitleId;
+  type: TmdbMediaType;
+  tmdbId: number;
+  name: string;
+  posterPath: string | null;
+  releaseDate: string | null;
+  overview: string | null;
+}
+
+export interface CatalogSearchPage {
+  page: number;
+  totalPages: number;
+  results: CatalogSearchItem[];
+}
+
+export interface CatalogEpisode {
+  episodeNumber: number;
+  name: string;
+  overview: string | null;
+  airDate: string | null;
+  runtime: number | null;
+}
+
+export interface CatalogSeason {
+  seasonNumber: number;
+  name: string;
+  overview: string | null;
+  airDate: string | null;
+  posterPath: string | null;
+  episodeCount: number;
+  episodes: CatalogEpisode[];
+}
+
+export interface CatalogTitle {
+  /** Interne ID (Title.id). */
+  id: string;
+  type: TmdbMediaType;
+  tmdbId: number;
+  name: string;
+  originalName: string | null;
+  posterPath: string | null;
+  backdropPath: string | null;
+  overview: string | null;
+  genres: string[];
+  releaseDate: string | null;
+  runtime: number | null;
+  status: string | null;
+  /** Zeitpunkt des letzten Abgleichs mit TMDB (ISO 8601). */
+  fetchedAt: string;
+  /** Nur bei Serien: Staffeln aufsteigend, Episoden je Staffel aufsteigend. */
+  seasons?: CatalogSeason[];
+}
+
+export interface CatalogServiceOptions {
+  tmdb: TmdbClient;
+  prisma: PrismaClient;
+  /** Cache-Gültigkeit in Stunden (Default 24). */
+  cacheTtlHours?: number;
+  /** Uhr, in Tests überschreibbar. */
+  now?: () => Date;
+  /** Wird bei Stale-Fallback aufgerufen (z. B. für Logging). */
+  onStale?: (info: { id: string; error: unknown }) => void;
+}
+
+/** TMDB erlaubt höchstens 500 Ergebnisseiten. */
+export const MAX_SEARCH_PAGE = 500;
+
+const TITLE_INCLUDE = {
+  seasons: {
+    orderBy: { seasonNumber: "asc" },
+    include: { episodes: { orderBy: { episodeNumber: "asc" } } },
+  },
+} satisfies Prisma.TitleInclude;
+
+type TitleWithSeasons = Prisma.TitleGetPayload<{ include: typeof TITLE_INCLUDE }>;
+
+/** Daten für Title, unabhängig vom Medientyp. */
+interface TitleData {
+  name: string;
+  originalName: string | null;
+  posterPath: string | null;
+  backdropPath: string | null;
+  overview: string | null;
+  genres: string[];
+  releaseDate: Date | null;
+  runtime: number | null;
+  status: string | null;
+}
+
+interface SeasonData {
+  seasonNumber: number;
+  name: string;
+  overview: string | null;
+  airDate: Date | null;
+  posterPath: string | null;
+  episodeCount: number;
+  episodes: {
+    episodeNumber: number;
+    name: string;
+    overview: string | null;
+    airDate: Date | null;
+    runtime: number | null;
+  }[];
+}
+
+/**
+ * Katalog: Suche direkt bei TMDB (nicht persistiert), Detailabruf mit
+ * DB-Cache (Title/Season/Episode) und Stale-Fallback bei TMDB-Ausfall.
+ */
+export class CatalogService {
+  private readonly tmdb: TmdbClient;
+  private readonly prisma: PrismaClient;
+  private readonly ttlMs: number;
+  private readonly now: () => Date;
+  private readonly onStale: CatalogServiceOptions["onStale"];
+
+  constructor(options: CatalogServiceOptions) {
+    this.tmdb = options.tmdb;
+    this.prisma = options.prisma;
+    this.ttlMs = (options.cacheTtlHours ?? DEFAULT_TITLE_CACHE_TTL_HOURS) * 60 * 60 * 1000;
+    this.now = options.now ?? (() => new Date());
+    this.onStale = options.onStale;
+  }
+
+  async search(query: string, page = 1): Promise<CatalogSearchPage> {
+    let result;
+    try {
+      result = await this.tmdb.searchMulti(query, page);
+    } catch (error) {
+      if (error instanceof TmdbError) {
+        throw new CatalogUpstreamError("TMDB-Suche fehlgeschlagen", { cause: error });
+      }
+      throw error;
+    }
+    return {
+      page: result.page,
+      totalPages: Math.min(result.totalPages, MAX_SEARCH_PAGE),
+      results: result.results.map(toSearchItem),
+    };
+  }
+
+  async getTitle(id: string): Promise<CatalogTitle> {
+    const parsed = parseTitleId(id);
+    if (!parsed) {
+      throw new TitleNotFoundError(`Ungültige Titel-ID: ${id}`);
+    }
+    const type = toTitleType(parsed.type);
+
+    const cached = await this.prisma.title.findUnique({
+      where: { type_tmdbId: { type, tmdbId: parsed.tmdbId } },
+      include: TITLE_INCLUDE,
+    });
+    if (cached && this.now().getTime() - cached.fetchedAt.getTime() < this.ttlMs) {
+      return toCatalogTitle(cached);
+    }
+
+    let fresh: { title: TitleData; seasons: SeasonData[] };
+    try {
+      fresh =
+        parsed.type === "movie"
+          ? fromMovie(await this.tmdb.getMovie(parsed.tmdbId))
+          : fromTv(await this.tmdb.getTv(parsed.tmdbId));
+    } catch (error) {
+      if (error instanceof TmdbNotFoundError) {
+        throw new TitleNotFoundError(`Titel ${id} nicht gefunden`, { cause: error });
+      }
+      if (error instanceof TmdbError) {
+        if (cached) {
+          this.onStale?.({ id, error });
+          return toCatalogTitle(cached);
+        }
+        throw new CatalogUpstreamError("TMDB nicht erreichbar", { cause: error });
+      }
+      throw error;
+    }
+
+    const saved = await this.save(type, parsed.tmdbId, fresh.title, fresh.seasons);
+    return toCatalogTitle(saved);
+  }
+
+  /** Schreibt Title, Staffeln und Episoden in einer Transaktion; entfallene werden gelöscht. */
+  private async save(
+    type: TitleType,
+    tmdbId: number,
+    data: TitleData,
+    seasons: SeasonData[],
+  ): Promise<TitleWithSeasons> {
+    const fetchedAt = this.now();
+    return this.prisma.$transaction(
+      async (tx) => {
+        const title = await tx.title.upsert({
+          where: { type_tmdbId: { type, tmdbId } },
+          create: { type, tmdbId, ...data, fetchedAt },
+          update: { ...data, fetchedAt },
+        });
+
+        await tx.season.deleteMany({
+          where: {
+            titleId: title.id,
+            seasonNumber: { notIn: seasons.map((s) => s.seasonNumber) },
+          },
+        });
+
+        for (const { episodes, ...seasonData } of seasons) {
+          const season = await tx.season.upsert({
+            where: {
+              titleId_seasonNumber: { titleId: title.id, seasonNumber: seasonData.seasonNumber },
+            },
+            create: { titleId: title.id, ...seasonData },
+            update: seasonData,
+          });
+
+          await tx.episode.deleteMany({
+            where: {
+              seasonId: season.id,
+              episodeNumber: { notIn: episodes.map((e) => e.episodeNumber) },
+            },
+          });
+
+          for (const episode of episodes) {
+            await tx.episode.upsert({
+              where: {
+                seasonId_episodeNumber: {
+                  seasonId: season.id,
+                  episodeNumber: episode.episodeNumber,
+                },
+              },
+              create: { seasonId: season.id, ...episode },
+              update: episode,
+            });
+          }
+        }
+
+        return tx.title.findUniqueOrThrow({ where: { id: title.id }, include: TITLE_INCLUDE });
+      },
+      // Serien mit vielen Episoden brauchen mehr als den Default von 5 s.
+      { timeout: 60_000, maxWait: 10_000 },
+    );
+  }
+}
+
+function toSearchItem(result: TmdbSearchResult): CatalogSearchItem {
+  const common = {
+    id: formatTitleId(result.mediaType, result.id),
+    type: result.mediaType,
+    tmdbId: result.id,
+    posterPath: result.posterPath,
+    overview: result.overview,
+  };
+  return result.mediaType === "movie"
+    ? { ...common, name: result.title, releaseDate: result.releaseDate }
+    : { ...common, name: result.name, releaseDate: result.firstAirDate };
+}
+
+function toTitleType(type: TmdbMediaType): TitleType {
+  return type === "movie" ? TitleType.MOVIE : TitleType.TV;
+}
+
+function fromTitleType(type: TitleType): TmdbMediaType {
+  return type === TitleType.MOVIE ? "movie" : "tv";
+}
+
+function fromMovie(movie: TmdbMovie): { title: TitleData; seasons: SeasonData[] } {
+  return {
+    title: {
+      name: movie.title,
+      originalName: movie.originalTitle,
+      posterPath: movie.posterPath,
+      backdropPath: movie.backdropPath,
+      overview: movie.overview,
+      genres: movie.genres.map((g) => g.name),
+      releaseDate: parseDate(movie.releaseDate),
+      runtime: movie.runtime,
+      status: movie.status,
+    },
+    seasons: [],
+  };
+}
+
+function fromTv(show: TmdbTvShow): { title: TitleData; seasons: SeasonData[] } {
+  // Doppelte Nummern (unerwartet) würden die Unique-Constraints verletzen: letzte gewinnt.
+  const seasons = new Map<number, SeasonData>();
+  for (const season of show.seasons) {
+    const episodes = new Map<number, SeasonData["episodes"][number]>();
+    for (const episode of season.episodes) {
+      episodes.set(episode.episodeNumber, {
+        episodeNumber: episode.episodeNumber,
+        name: episode.name ?? `Episode ${episode.episodeNumber}`,
+        overview: episode.overview,
+        airDate: parseDate(episode.airDate),
+        runtime: episode.runtime,
+      });
+    }
+    seasons.set(season.seasonNumber, {
+      seasonNumber: season.seasonNumber,
+      name: season.name ?? `Staffel ${season.seasonNumber}`,
+      overview: season.overview,
+      airDate: parseDate(season.airDate),
+      posterPath: season.posterPath,
+      episodeCount: season.episodeCount,
+      episodes: [...episodes.values()],
+    });
+  }
+  return {
+    title: {
+      name: show.name,
+      originalName: show.originalName,
+      posterPath: show.posterPath,
+      backdropPath: show.backdropPath,
+      overview: show.overview,
+      genres: show.genres.map((g) => g.name),
+      releaseDate: parseDate(show.firstAirDate),
+      runtime: null,
+      status: show.status,
+    },
+    seasons: [...seasons.values()],
+  };
+}
+
+/** YYYY-MM-DD -> Date (UTC Mitternacht); ungültig -> null. */
+function parseDate(value: string | null): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatDate(value: Date | null): string | null {
+  return value ? value.toISOString().slice(0, 10) : null;
+}
+
+function toCatalogTitle(title: TitleWithSeasons): CatalogTitle {
+  const type = fromTitleType(title.type);
+  const result: CatalogTitle = {
+    id: title.id,
+    type,
+    tmdbId: title.tmdbId,
+    name: title.name,
+    originalName: title.originalName,
+    posterPath: title.posterPath,
+    backdropPath: title.backdropPath,
+    overview: title.overview,
+    genres: title.genres,
+    releaseDate: formatDate(title.releaseDate),
+    runtime: title.runtime,
+    status: title.status,
+    fetchedAt: title.fetchedAt.toISOString(),
+  };
+  if (type === "tv") {
+    result.seasons = title.seasons.map((season) => ({
+      seasonNumber: season.seasonNumber,
+      name: season.name,
+      overview: season.overview,
+      airDate: formatDate(season.airDate),
+      posterPath: season.posterPath,
+      episodeCount: season.episodeCount,
+      episodes: season.episodes.map((episode) => ({
+        episodeNumber: episode.episodeNumber,
+        name: episode.name,
+        overview: episode.overview,
+        airDate: formatDate(episode.airDate),
+        runtime: episode.runtime,
+      })),
+    }));
+  }
+  return result;
+}

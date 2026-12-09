@@ -1,10 +1,13 @@
 import { buildApp, redactPaths } from "./app.js";
 import { loadEnvOrExit } from "./env.js";
+import { createTmdbClientFromEnv } from "./tmdb/index.js";
 
 const env = loadEnvOrExit();
 
 const app = buildApp({
   logger: { level: env.LOG_LEVEL, redact: redactPaths },
+  tmdb: createTmdbClientFromEnv(env),
+  titleCacheTtlHours: env.TITLE_CACHE_TTL_HOURS,
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
