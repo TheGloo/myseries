@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastif
 import { authPlugin } from "./auth/plugin.js";
 import { authRoutes } from "./auth/routes.js";
 import { meRoutes } from "./routes/me.js";
+import { friendsRoutes } from "./friends/routes.js";
 import { CatalogService, registerCatalogRoutes } from "./catalog/index.js";
 import type { TrustProxy } from "./env.js";
 import { createCsrfProtection, installJsonParser } from "./http/csrf.js";
@@ -95,6 +96,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     webUrl: config.webUrl,
   });
   void app.register(meRoutes, { prefix: "/me", prisma });
+  void app.register(friendsRoutes, { prisma });
 
   const catalog = options.tmdb
     ? new CatalogService({
