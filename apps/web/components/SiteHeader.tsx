@@ -13,6 +13,7 @@ export async function SiteHeader() {
           MySeries
         </Link>
         <Link href="/search">Suche</Link>
+        {user ? <Link href="/watchlists">Watchlists</Link> : null}
         <div className="site-account">
           {user ? (
             <>

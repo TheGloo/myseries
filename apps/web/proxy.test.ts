@@ -33,6 +33,17 @@ describe("proxy (Routenschutz)", () => {
     );
   });
 
+  it("leitet /watchlists und Listendetails ohne Cookie auf /login?next=… um", async () => {
+    const overview = await proxy(request("/watchlists"));
+    expect(overview.status).toBe(307);
+    expect(overview.headers.get("location")).toBe("http://localhost:3000/login?next=%2Fwatchlists");
+    const detail = await proxy(request("/watchlists/abc?status=watched"));
+    expect(detail.status).toBe(307);
+    expect(detail.headers.get("location")).toBe(
+      "http://localhost:3000/login?next=%2Fwatchlists%2Fabc%3Fstatus%3Dwatched",
+    );
+  });
+
   it("lässt geschützte Pfade mit Cookie und öffentliche Pfade passieren", async () => {
     const fetchMock = mockFetchResponse(200, { user: userFixture });
     expect((await proxy(request("/profil", "token"))).headers.get("location")).toBeNull();

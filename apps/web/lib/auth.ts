@@ -7,7 +7,7 @@
 export const SESSION_COOKIE_NAME = "myseries_session";
 
 /** Pfade, die eine Anmeldung erfordern (inkl. aller Unterpfade). Bei Bedarf erweitern. */
-export const PROTECTED_PATHS: readonly string[] = ["/profil", "/einstellungen"];
+export const PROTECTED_PATHS: readonly string[] = ["/profil", "/einstellungen", "/watchlists"];
 
 /** Seiten nur für Gäste; eingeloggte Benutzer werden weitergeleitet. */
 export const GUEST_ONLY_PATHS: readonly string[] = ["/login", "/registrieren"];

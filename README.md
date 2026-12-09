@@ -302,11 +302,11 @@ Auth-Oberfläche:
 
 - `/registrieren` und `/login`: Formulare mit Client-Validierung analog API (Passwort mind. 10
   Zeichen) und deutschen Fehlermeldungen (409, 401, 429). Nach Erfolg Weiterleitung auf `next`.
-- Navigation: eingeloggt Anzeigename (Link auf `/profil`), «Einstellungen» und «Abmelden» (POST `/api/auth/logout`,
+- Navigation: eingeloggt «Watchlists», Anzeigename (Link auf `/profil`), «Einstellungen» und «Abmelden» (POST `/api/auth/logout`,
   danach `/login`), sonst «Anmelden» und «Registrieren».
 - `getCurrentUser()` (`lib/session.ts`) ruft in Server Components `/auth/me` mit dem Session-Cookie auf.
 - Routenschutz in `proxy.ts` (Next.js 16, früher `middleware.ts`): Geschützte Pfade
-  (`PROTECTED_PATHS` in `lib/auth.ts`, aktuell `/profil` und `/einstellungen`) leiten ohne Session-Cookie auf
+  (`PROTECTED_PATHS` in `lib/auth.ts`, aktuell `/profil`, `/einstellungen` und `/watchlists`) leiten ohne Session-Cookie auf
   `/login?next=…` um. `next` wird nur als relativer Pfad akzeptiert (kein Open Redirect).
   Eingeloggte werden von `/login` und `/registrieren` weitergeleitet; ein ungültiges Cookie wird dabei
   gelöscht.
@@ -324,6 +324,19 @@ Auth-Oberfläche:
   serverseitig mit dem Session-Cookie, speichert per PATCH `/api/me/privacy`. Watchlists und Stats
   sind nie offener als das Profil; die Seite zeigt die wirksame Stufe an.
 - Lokal: In `.env` der API `WEB_URL="http://localhost:3000"` und `COOKIE_SECURE="false"` setzen.
+
+Watchlist-Oberfläche (geschützt wie `/profil`, Fehler wie 409 auf Deutsch):
+
+- `/watchlists`: eigene Listen mit Name, Anzahl Einträge und Kennzeichnung «Standard» (serverseitig
+  GET `/watchlists`); Liste anlegen (POST), umbenennen (PATCH) und nach Bestätigung löschen
+  (DELETE `/api/watchlists/:id`). Die Standardliste hat keinen Löschen-Button.
+- `/watchlists/{id}?status=planned|watching|watched`: Einträge mit Poster, Name, Jahr und Link auf
+  `/titles/{type}-{tmdbId}`; Filter «Alle / Geplant / Läuft / Gesehen» über `?status=`. Status
+  ändern und in eine andere Liste verschieben (PATCH `…/items/:itemId`), entfernen (DELETE).
+  Fremde oder unbekannte Listen liefern die 404-Seite.
+- `/titles/{id}`: Bereich «Watchlist» mit Auswahl der Liste (Standard vorausgewählt) und Status,
+  Button «Zur Watchlist» (POST `/api/watchlists/:id/items`) und den bestehenden Mitgliedschaften
+  (GET `/api/titles/:id/watchlist-membership`). Nicht eingeloggt: Link zum Login.
 
 Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMDB-Key im Web):
 
