@@ -140,6 +140,36 @@ describe("FriendsManager", () => {
     expect(await screen.findByText(/Du hast noch keine Freunde/)).toBeInTheDocument();
     expect(screen.getByText("Keine eingehenden Anfragen.")).toBeInTheDocument();
     expect(screen.getByText("Keine ausgehenden Anfragen.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Freunde" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Annehmen" })).not.toBeInTheDocument();
+  });
+
+  it("hebt offene Anfragen mit Anzahl hervor und zeigt Annehmen und Ablehnen", async () => {
+    mockApi();
+    await renderLoaded();
+
+    const heading = screen.getByRole("heading", { level: 2, name: /Offene Anfragen/ });
+    expect(heading).toHaveTextContent("Offene Anfragen1 eingehend");
+    const row = within(item("Carla Content"));
+    expect(row.getByText("@carla")).toBeInTheDocument();
+    expect(row.getByRole("link", { name: "Carla Content" })).toHaveAttribute("href", "/u/carla");
+    expect(row.getByRole("button", { name: "Annehmen" })).toBeEnabled();
+    expect(row.getByRole("button", { name: "Ablehnen" })).toBeEnabled();
+    // Avatar ohne Bild: Initialen, für Screenreader verborgen.
+    expect(row.getByText("CC")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("zeigt einen leeren Zustand, wenn die Suche nichts findet", async () => {
+    mockApi((method, url) =>
+      method === "GET" && url.startsWith("/api/users/search")
+        ? { status: 200, body: { users: [] } }
+        : undefined,
+    );
+    await renderLoaded();
+    fireEvent.change(screen.getByLabelText("Benutzername"), { target: { value: "zz" } });
+
+    expect(await screen.findByText("Keine Benutzer gefunden.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Suchergebnisse" })).not.toBeInTheDocument();
   });
 
   it("entfernt einen Freund nach Bestätigung per DELETE /api/friends/:userId und lädt neu", async () => {

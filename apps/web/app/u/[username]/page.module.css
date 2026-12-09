@@ -1,0 +1,5 @@
+/* Profilseite: lesbare Breite innerhalb von --content-max-width. */
+.page {
+  max-width: 56rem;
+  min-width: 0;
+}
