@@ -4,6 +4,7 @@ import { type PrismaClient, getPrisma } from "@myseries/db";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { authPlugin } from "./auth/plugin.js";
 import { authRoutes } from "./auth/routes.js";
+import { meRoutes } from "./routes/me.js";
 import { CatalogService, registerCatalogRoutes } from "./catalog/index.js";
 import type { TrustProxy } from "./env.js";
 import { createCsrfProtection, installJsonParser } from "./http/csrf.js";
@@ -82,6 +83,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.get("/health", async () => ({ status: "ok" as const }));
 
   void app.register(authRoutes, { prefix: "/auth", prisma, cookieSecure: config.cookieSecure });
+  void app.register(meRoutes, { prefix: "/me", prisma });
 
   if (options.tmdb) {
     const catalog = new CatalogService({
