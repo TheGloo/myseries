@@ -31,6 +31,7 @@ describe("SiteHeader", () => {
     );
     expect(screen.queryByRole("button", { name: "Abmelden" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Watchlists" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Benachrichtigungen/ })).not.toBeInTheDocument();
   });
 
   it("zeigt eingeloggt den Anzeigenamen und meldet per Button ab", async () => {
@@ -46,12 +47,16 @@ describe("SiteHeader", () => {
       "/einstellungen/privatsphaere",
     );
     expect(screen.queryByRole("link", { name: "Anmelden" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Benachrichtigungen/ })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Abmelden" }));
 
     await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith("/login"));
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("/api/auth/logout");
+    // Die Glocke lädt zusätzlich den Zähler; hier zählt nur der Logout-Aufruf.
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    const logoutCall = calls.find(([url]) => url === "/api/auth/logout");
+    expect(logoutCall).toBeDefined();
+    const [, init] = logoutCall ?? ["", {}];
     expect(init.method).toBe("POST");
     expect(new Headers(init.headers).get("content-type")).toBe("application/json");
   });
