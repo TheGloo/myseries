@@ -44,12 +44,35 @@ const envSchema = z.object({
     .default("CH"),
   /** Gültigkeit zwischengespeicherter Katalogdaten (Title.fetchedAt) in Stunden. */
   TITLE_CACHE_TTL_HOURS: z.coerce.number().positive().max(8760).default(24),
+  /** Mail-Versand: "smtp" (nodemailer, SMTP_*) oder "console" (nur Ausgabe, Entwicklung). */
+  MAIL_TRANSPORT: z.enum(["smtp", "console"]).default("console"),
+  SMTP_HOST: optionalString(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  /** TLS ab Verbindungsbeginn; ohne Angabe nur bei Port 465. */
+  SMTP_SECURE: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === "true")),
+  SMTP_USER: optionalString(),
+  SMTP_PASS: optionalString(),
+  SMTP_FROM: z.string().trim().min(1).default("MySeries <no-reply@localhost>"),
 });
+
+function optionalString() {
+  return z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value === "" ? undefined : value));
+}
 
 /** Regeln, die von mehreren Variablen abhängen (z. B. TMDB-Key nur ausserhalb von Tests Pflicht). */
 const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
   if (env.NODE_ENV !== "test" && env.TMDB_API_KEY === undefined) {
     ctx.addIssue({ code: "custom", path: ["TMDB_API_KEY"], message: "fehlt" });
+  }
+  if (env.MAIL_TRANSPORT === "smtp" && env.SMTP_HOST === undefined) {
+    ctx.addIssue({ code: "custom", path: ["SMTP_HOST"], message: "fehlt" });
   }
 });
 

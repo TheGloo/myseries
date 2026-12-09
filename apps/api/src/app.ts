@@ -8,6 +8,7 @@ import { CatalogService, registerCatalogRoutes } from "./catalog/index.js";
 import type { TrustProxy } from "./env.js";
 import { createCsrfProtection, installJsonParser } from "./http/csrf.js";
 import { errorHandler, notFoundHandler } from "./http/errors.js";
+import { ConsoleMailer, type Mailer } from "./mail/mailer.js";
 import type { TmdbClient } from "./tmdb/index.js";
 
 export interface AppConfig {
@@ -38,6 +39,8 @@ export interface BuildAppOptions {
   prisma?: PrismaClient;
   /** Gültigkeit des Katalog-Caches in Stunden (TITLE_CACHE_TTL_HOURS, Default 24). */
   titleCacheTtlHours?: number;
+  /** Mail-Versand (`app.mailer`); Default gibt Mails nur ins Log aus (ConsoleMailer). */
+  mailer?: Mailer;
 }
 
 /** Pfade, die nie im Log erscheinen dürfen. */
@@ -75,13 +78,20 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   app.addHook("onRequest", createCsrfProtection(config.webUrl));
 
+  app.decorate("mailer", options.mailer ?? new ConsoleMailer((line) => app.log.info(line)));
+
   void app.register(cookie);
   void app.register(rateLimit, { global: false });
   void app.register(authPlugin, { prisma });
 
   app.get("/health", async () => ({ status: "ok" as const }));
 
-  void app.register(authRoutes, { prefix: "/auth", prisma, cookieSecure: config.cookieSecure });
+  void app.register(authRoutes, {
+    prefix: "/auth",
+    prisma,
+    cookieSecure: config.cookieSecure,
+    webUrl: config.webUrl,
+  });
 
   if (options.tmdb) {
     const catalog = new CatalogService({

@@ -20,7 +20,7 @@ Das Repo ist ein pnpm-Workspace (`pnpm-workspace.yaml`). Gemeinsame Konfiguratio
 
 - Node.js 22 (siehe `.nvmrc`, z. B. `nvm use`)
 - pnpm 9 (am einfachsten via `corepack enable`; die Version ist in `package.json` unter `packageManager` fixiert)
-- Docker mit Docker Compose (für die lokale Postgres-Datenbank)
+- Docker mit Docker Compose (für die lokale Postgres-Datenbank und Mailpit)
 
 ## Setup
 
@@ -36,10 +36,14 @@ Die `.env` im Repo-Root wird von `packages/db/prisma.config.ts` geladen. Eine op
 ## Datenbank (Docker Compose)
 
 ```bash
-docker compose up -d       # startet Postgres 16 auf localhost:5432 (Volume: postgres-data)
+docker compose up -d       # startet Postgres 16 auf localhost:5432 (Volume: postgres-data) und Mailpit
 docker compose ps          # Status / Healthcheck
-docker compose down        # stoppt die Datenbank (Daten bleiben im Volume)
+docker compose down        # stoppt die Container (Daten bleiben im Volume)
 ```
+
+Mailpit fängt lokal alle Mails der API ab (SMTP `localhost:1025`, Web-UI <http://localhost:8025>).
+Dafür in der `.env` `MAIL_TRANSPORT="smtp"`, `SMTP_HOST="localhost"`, `SMTP_PORT="1025"` setzen
+(so in `.env.example`). Mit `MAIL_TRANSPORT="console"` werden Mails nur ins Log geschrieben.
 
 ## Migration
 
@@ -124,7 +128,8 @@ bereits gesetzte Variablen haben Vorrang). Pflicht sind `DATABASE_URL` und `TMDB
 nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV`, `WEB_URL`,
 `COOKIE_SECURE`, `TRUST_PROXY`, `TMDB_LANGUAGE` (Default `de-DE`), `TMDB_REGION` (Region für
 Kino-/Digitaltermine, Default `CH`, Fallback DE, US) und `TITLE_CACHE_TTL_HOURS` (Default `24`),
-siehe `.env.example`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
+`MAIL_TRANSPORT` (`smtp` oder `console`, Default `console`) mit `SMTP_*` (bei `smtp` ist
+`SMTP_HOST` Pflicht), siehe `.env.example`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
 ab, die nur die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei
 `SIGTERM`/`SIGINT`.
 
@@ -141,15 +146,29 @@ SHA-256-Hash. Passwörter werden mit Argon2id gehasht.
 | `POST /auth/logout`   | löscht Session und Cookie → `204`                                               |
 | `GET /auth/me`        | `200 { user }` oder `401`                                                       |
 
+Passwort vergessen:
+
+- `POST /auth/password-reset/request` `{ email }` → immer `202` (ohne Enumeration). Bei bekannter
+  E-Mail werden offene Tokens ungültig, ein neues Token (32 Byte, in der DB nur SHA-256, 60 min gültig)
+  erzeugt und eine Mail mit `${WEB_URL}/passwort-neu?token=…` gesendet. Versandfehler werden nur
+  geloggt.
+- `POST /auth/password-reset/confirm` `{ token, password }` → `204`: setzt das Passwort (min. 10
+  Zeichen), verbraucht das Token und meldet alle Sessions des Users ab; ungültiges, abgelaufenes oder
+  verbrauchtes Token → `400 INVALID_TOKEN`.
+- **Mail:** `app.mailer` (`src/mail/mailer.ts`) mit `send({ to, subject, text, html? })`;
+  `SmtpMailer` (nodemailer, `SMTP_*`) bei `MAIL_TRANSPORT=smtp`, sonst `ConsoleMailer`; in Tests
+  `buildApp({ mailer: new MemoryMailer() })`.
+
 - **Geschützte Routen:** `app.get("/x", { preHandler: app.requireAuth }, handler)`; im Handler liefert
   `getAuthUser(request)` (aus `src/auth/plugin.ts`) den angemeldeten User.
 - **CSRF:** POST/PUT/PATCH/DELETE brauchen `Origin` = Origin von `WEB_URL` (sonst `403`) und
   `Content-Type: application/json` (sonst `415`), auch bei leerem Body.
-- **Rate-Limits:** Login 10/15 min pro IP und 5/15 min pro E-Mail, Registrierung 5/h pro IP (`429`).
+- **Rate-Limits:** Login 10/15 min pro IP und 5/15 min pro E-Mail, Registrierung 5/h pro IP,
+  Passwort-Reset-Anfrage 5/h pro IP und 3/h pro E-Mail, Bestätigung 10/15 min pro IP (`429`).
   Hinter einem Reverse Proxy `TRUST_PROXY` setzen, sonst zählt die IP des Proxys.
 - **Fehlerformat:** `{ "error": { "code": "…", "message": "…", "details"?: … } }`, z. B.
   `VALIDATION_ERROR` (400, `details` mit `path`/`message`), `INVALID_CREDENTIALS`, `UNAUTHENTICATED`,
-  `INVALID_ORIGIN`, `EMAIL_TAKEN`, `USERNAME_TAKEN`, `RATE_LIMITED`.
+  `INVALID_ORIGIN`, `EMAIL_TAKEN`, `USERNAME_TAKEN`, `INVALID_TOKEN`, `RATE_LIMITED`.
 
 ### TMDB-Client (`apps/api/src/tmdb`)
 
