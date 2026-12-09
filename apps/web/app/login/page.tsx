@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { AuthCard } from "@/components/AuthCard";
+import authFormStyles from "@/components/AuthForm.module.css";
 import { LoginForm } from "@/components/LoginForm";
 import { safeNextPath } from "@/lib/auth";
 
@@ -13,14 +15,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   const passwordReset = params.passwort === "neu";
 
   return (
-    <main className="auth-page">
-      <h1>Anmelden</h1>
+    <AuthCard title="Anmelden">
       {passwordReset ? (
-        <p role="status" className="notice">
+        <p role="status" className={`notice ${authFormStyles.message}`}>
           Dein Passwort wurde geändert. Bitte melde dich mit dem neuen Passwort an.
         </p>
       ) : null}
       <LoginForm next={next} />
-    </main>
+    </AuthCard>
   );
 }
