@@ -144,7 +144,7 @@ Kino-/Digitaltermine, Default `CH`, Fallback DE, US) und `TITLE_CACHE_TTL_HOURS`
 `MAIL_TRANSPORT` (`smtp` oder `console`, Default `console`) mit `SMTP_*` (bei `smtp` ist
 `SMTP_HOST` Pflicht), siehe `.env.example`. Bei `NODE_ENV=production` ist `MAIL_TRANSPORT=smtp`
 Pflicht: `console` (auch als Default) bricht den Start ab, weil sonst Reset- und Abmelde-Tokens im
-Log landen würden. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
+Log landen würden; zusätzlich wirft `createMailerFromEnv` in production bei `console`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
 ab, die nur die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei
 `SIGTERM`/`SIGINT`.
 

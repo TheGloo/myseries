@@ -91,6 +91,7 @@ export class MemoryMailer implements Mailer {
 
 type MailEnv = Pick<
   Env,
+  | "NODE_ENV"
   | "MAIL_TRANSPORT"
   | "SMTP_HOST"
   | "SMTP_PORT"
@@ -100,8 +101,19 @@ type MailEnv = Pick<
   | "SMTP_FROM"
 >;
 
-/** Wählt den Mailer anhand von MAIL_TRANSPORT (smtp|console). */
+/**
+ * Wählt den Mailer anhand von MAIL_TRANSPORT (smtp|console).
+ *
+ * Zweite Absicherung neben `loadEnv`: In production wirft die Factory bei `console`, statt einen
+ * ConsoleMailer zu liefern (Mails samt Reset- und Abmelde-Tokens würden sonst im Log landen).
+ * Greift auch für Pfade, die die Env-Validierung umgehen (Worker, Alerts-CLI, Tests).
+ */
 export function createMailerFromEnv(env: MailEnv): Mailer {
+  if (env.NODE_ENV === "production" && env.MAIL_TRANSPORT !== "smtp") {
+    throw new Error(
+      "MAIL_TRANSPORT=console ist in production nicht erlaubt, MAIL_TRANSPORT=smtp setzen und SMTP_* konfigurieren",
+    );
+  }
   if (env.MAIL_TRANSPORT === "smtp") {
     if (!env.SMTP_HOST) {
       throw new Error("SMTP_HOST fehlt (Pflicht bei MAIL_TRANSPORT=smtp)");

@@ -105,6 +105,41 @@ describe("Mailer", () => {
     expect(createMailerFromEnv(smtp)).toBeInstanceOf(SmtpMailer);
   });
 
+  describe("Sperre für console in production (Factory-Guard)", () => {
+    // Bewusst ohne loadEnv: simuliert Pfade, die die Env-Validierung umgehen (Worker, Alerts-CLI).
+    const smtpEnv = {
+      SMTP_HOST: "smtp.example.com",
+      SMTP_PORT: 587,
+      SMTP_SECURE: undefined,
+      SMTP_USER: "user",
+      SMTP_PASS: "geheimes-passwort",
+      SMTP_FROM: "MySeries <noreply@example.com>",
+    };
+
+    it("wirft in production bei MAIL_TRANSPORT=console, ohne Secrets in der Meldung", () => {
+      const create = () =>
+        createMailerFromEnv({ ...smtpEnv, NODE_ENV: "production", MAIL_TRANSPORT: "console" });
+      expect(create).toThrowError(/MAIL_TRANSPORT=console ist in production nicht erlaubt/);
+      expect(create).toThrowError(
+        expect.objectContaining({ message: expect.not.stringContaining("geheimes-passwort") }),
+      );
+    });
+
+    it("liefert in production bei MAIL_TRANSPORT=smtp einen SmtpMailer", () => {
+      expect(
+        createMailerFromEnv({ ...smtpEnv, NODE_ENV: "production", MAIL_TRANSPORT: "smtp" }),
+      ).toBeInstanceOf(SmtpMailer);
+    });
+
+    it("erlaubt console in development und test weiterhin", () => {
+      for (const NODE_ENV of ["development", "test"] as const) {
+        expect(
+          createMailerFromEnv({ ...smtpEnv, NODE_ENV, MAIL_TRANSPORT: "console" }),
+        ).toBeInstanceOf(ConsoleMailer);
+      }
+    });
+  });
+
   it("SmtpMailer liefert die Mail per SMTP ohne Login aus (wie an Mailpit)", async () => {
     const server = await startFakeSmtpServer();
     try {
