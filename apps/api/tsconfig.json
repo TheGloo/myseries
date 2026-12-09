@@ -2,7 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "types": ["node"]
+    "types": ["node"],
+    // Typecheck, Tests und dev lösen @myseries/db über den Export "development" auf src auf,
+    // damit kein vorheriger db-Build nötig ist. tsconfig.build.json nutzt dist.
+    "customConditions": ["development"]
   },
   "include": ["src"]
 }

@@ -5,17 +5,17 @@
   "type": "module",
   "main": "./dist/server.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "dev:worker": "tsx watch src/worker.ts",
+    "dev": "tsx watch --conditions=development src/server.ts",
+    "dev:worker": "tsx watch --conditions=development src/worker.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "start:worker": "node dist/worker.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "tracker:run": "tsx src/tracker/cli.ts",
+    "tracker:run": "tsx --conditions=development src/tracker/cli.ts",
     "tracker:run:prod": "node dist/tracker/cli.js",
-    "alerts:run": "tsx src/alerts/cli.ts",
+    "alerts:run": "tsx --conditions=development src/alerts/cli.ts",
     "alerts:run:prod": "node dist/alerts/cli.js"
   },
   "dependencies": {

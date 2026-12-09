@@ -111,12 +111,25 @@ import { prisma } from "@myseries/db";
 const users = await prisma.user.findMany();
 ```
 
+Build und Auflösung:
+
+- `pnpm --filter @myseries/db build` führt `prisma generate` aus und kompiliert `src/` nach
+  `packages/db/dist` (JS und `.d.ts`). `pnpm build` (`pnpm -r`, topologisch) baut `@myseries/db`
+  vor `@myseries/api`.
+- `exports` zeigt standardmässig auf `dist/`. Unter der Bedingung `development` zeigt es auf
+  `src/index.ts`: Die API-Skripte `dev`, `dev:worker`, `tracker:run` und `alerts:run` starten tsx mit
+  `--conditions=development`, Vitest löst `development` automatisch auf, und `apps/api/tsconfig.json`
+  setzt `customConditions: ["development"]`. Für dev, Typecheck und Tests ist daher kein db-Build
+  nötig. `apps/api/tsconfig.build.json` setzt `customConditions: []` und baut gegen `dist/`.
+- `prisma` und `dotenv` (für `prisma.config.ts`) sind `dependencies`, damit
+  `pnpm --filter @myseries/db migrate:deploy` auch nach `pnpm install --prod` funktioniert.
+
 ## API und Worker (`@myseries/api`)
 
 ```bash
 pnpm --filter @myseries/api dev          # API mit tsx watch auf PORT (Default 3001, Host 0.0.0.0)
 pnpm --filter @myseries/api dev:worker   # Worker mit tsx watch
-pnpm --filter @myseries/api build        # kompiliert nach apps/api/dist
+pnpm build                               # baut zuerst @myseries/db, dann u. a. apps/api/dist
 pnpm --filter @myseries/api start        # API aus dist/
 pnpm --filter @myseries/api start:worker # Worker aus dist/
 ```
@@ -129,7 +142,9 @@ nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV
 `COOKIE_SECURE`, `TRUST_PROXY`, `TMDB_LANGUAGE` (Default `de-DE`), `TMDB_REGION` (Region für
 Kino-/Digitaltermine, Default `CH`, Fallback DE, US) und `TITLE_CACHE_TTL_HOURS` (Default `24`),
 `MAIL_TRANSPORT` (`smtp` oder `console`, Default `console`) mit `SMTP_*` (bei `smtp` ist
-`SMTP_HOST` Pflicht), siehe `.env.example`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
+`SMTP_HOST` Pflicht), siehe `.env.example`. Bei `NODE_ENV=production` ist `MAIL_TRANSPORT=smtp`
+Pflicht: `console` (auch als Default) bricht den Start ab, weil sonst Reset- und Abmelde-Tokens im
+Log landen würden. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung
 ab, die nur die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei
 `SIGTERM`/`SIGINT`.
 
@@ -428,9 +443,20 @@ Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMD
 ## Hosting
 
 - **Web → Vercel:** Projekt mit _Root Directory_ `apps/web` anlegen (Framework Preset Next.js).
-  Vercel erkennt den pnpm-Workspace und installiert vom Repo-Root aus. Env-Variable
-  `API_URL` auf die öffentliche URL der API setzen (für Build und Laufzeit). In der API `WEB_URL`
-  auf die Vercel-URL setzen (Origin-Prüfung).
+  `apps/web/vercel.json` legt fest: `installCommand` `pnpm install --frozen-lockfile` und
+  `buildCommand` `pnpm --filter @myseries/web... build`, beide vom Repo-Root aus (`cd ../..`), damit
+  der Lockfile gilt und benötigte Workspace-Pakete mitgebaut werden. Env-Variable `API_URL` auf die
+  öffentliche URL der API setzen (für Build und Laufzeit). Fehlt sie im Produktions-Build, bricht
+  `next build` mit der Meldung «API_URL fehlt …» ab. Es gibt keine `NEXT_PUBLIC_*`-Variable für die
+  API: Der Browser spricht nur `/api/*` auf der Web-Domain an, Next leitet per Rewrite auf
+  `${API_URL}/*` weiter. In der API `WEB_URL` auf die Vercel-URL setzen (Origin-Prüfung).
+- **Cookie über den Proxy:** Die API setzt das Session-Cookie ohne `Domain`-Attribut (`httpOnly`,
+  `SameSite=Lax`, `Path=/`, siehe `apps/api/src/auth/session.ts`). Ein solches Host-only-Cookie
+  ordnet der Browser dem Host zu, von dem er die Antwort erhalten hat, also der Web-Domain, weil die
+  Antwort über den Rewrite kommt. Es bleibt damit ein First-Party-Cookie der Web-Domain und wird bei
+  jedem `/api/*`-Request mitgesendet; CORS ist nicht nötig, weil der Browser nie Cross-Origin auf
+  die API zugreift. Ein `Domain` auf die API-Domain darf nicht gesetzt werden: Der Browser würde
+  das Cookie dann verwerfen, weil die Domain nicht zur Web-Domain passt.
 - **API und Worker → Railway (Config-as-code):** zwei Services aus demselben Repo, Root Directory
   jeweils leer (Repo-Root). Unter _Settings → Config-as-code_ den Pfad der Konfigurationsdatei setzen:
   - Service `api`: `/railway.api.json`. Build
