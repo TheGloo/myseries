@@ -12,11 +12,35 @@ import {
   watchlistHref,
 } from "@/lib/watchlists";
 
+import { WatchlistEmptyState } from "./WatchlistEmptyState";
+import styles from "./WatchlistOverview.module.css";
+
+/** Anzahl Poster-Plätze in der Vorschau einer Karte. */
+const PREVIEW_SLOTS = 4;
+
 function countLabel(count: number): string {
   return count === 1 ? "1 Eintrag" : `${count} Einträge`;
 }
 
-/** Übersicht der eigenen Watchlists: anlegen, umbenennen, löschen (mit Bestätigung). */
+/**
+ * Postervorschau einer Liste. Der Übersicht-Payload enthält keine Poster, daher zeigen die
+ * Plätze für vorhandene Einträge eine gefüllte Platzhalterfläche, die übrigen eine leere.
+ */
+function PosterPreview({ count }: { count: number }) {
+  const filled = Math.min(Math.max(count, 0), PREVIEW_SLOTS);
+  return (
+    <span className={styles.preview} aria-hidden="true" data-testid="poster-preview">
+      {Array.from({ length: PREVIEW_SLOTS }, (_, index) => (
+        <span
+          key={index}
+          className={index < filled ? `${styles.slot} ${styles.slotFilled}` : styles.slot}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Übersicht der eigenen Watchlists als Karten: anlegen, umbenennen, löschen (mit Bestätigung). */
 export function WatchlistOverview({ initial }: { initial: Watchlist[] }) {
   const [lists, setLists] = useState<Watchlist[]>(initial);
   const [error, setError] = useState<string | null>(null);
@@ -88,8 +112,10 @@ export function WatchlistOverview({ initial }: { initial: Watchlist[] }) {
     setNotice(`Liste «${list.name}» gelöscht.`);
   }
 
+  const allEmpty = lists.every((list) => list.itemCount === 0);
+
   return (
-    <div className="watchlists">
+    <div className={styles.overview}>
       {error ? (
         <p role="alert" className="error">
           {error}
@@ -102,93 +128,144 @@ export function WatchlistOverview({ initial }: { initial: Watchlist[] }) {
       ) : null}
 
       {lists.length === 0 ? (
-        <p>Du hast noch keine Listen.</p>
+        <WatchlistEmptyState
+          title="Du hast noch keine Listen."
+          action={
+            <Link href="/search" className="btn btn-primary">
+              Titel suchen
+            </Link>
+          }
+        >
+          Lege unten eine Liste an oder suche nach Filmen und Serien, um sie zu merken.
+        </WatchlistEmptyState>
       ) : (
-        <ul className="watchlist-list" aria-label="Deine Listen">
-          {lists.map((list) => (
-            <li key={list.id} className="watchlist-row">
-              {editingId === list.id ? (
-                <form
-                  className="inline-form"
-                  onSubmit={(event) => handleRename(event, list)}
-                  noValidate
-                >
-                  <label htmlFor={`rename-${list.id}`}>Neuer Name für «{list.name}»</label>
-                  <input
-                    id={`rename-${list.id}`}
-                    value={editName}
-                    maxLength={WATCHLIST_NAME_MAX_LENGTH}
-                    onChange={(event) => setEditName(event.target.value)}
-                  />
-                  <button type="submit" disabled={pending}>
-                    Speichern
-                  </button>
-                  <button type="button" onClick={() => setEditingId(null)}>
-                    Abbrechen
-                  </button>
-                </form>
-              ) : (
-                <>
-                  <span className="watchlist-name">
-                    <Link href={watchlistHref(list.id)}>{list.name}</Link>
-                    {list.isDefault ? <span className="badge badge-default">Standard</span> : null}
-                  </span>
-                  <span className="watchlist-count">{countLabel(list.itemCount)}</span>
-                  <span className="watchlist-actions">
-                    <button
-                      type="button"
-                      aria-label={`«${list.name}» umbenennen`}
-                      onClick={() => {
-                        reset();
-                        setConfirmDeleteId(null);
-                        setEditingId(list.id);
-                        setEditName(list.name);
-                      }}
-                    >
-                      Umbenennen
-                    </button>
-                    {list.isDefault ? null : confirmDeleteId === list.id ? (
-                      <span role="group" aria-label={`Löschen von «${list.name}» bestätigen`}>
-                        <span>Wirklich löschen? Alle Einträge gehen verloren.</span>{" "}
-                        <button type="button" disabled={pending} onClick={() => handleDelete(list)}>
-                          Ja, löschen
-                        </button>
-                        <button type="button" onClick={() => setConfirmDeleteId(null)}>
-                          Abbrechen
-                        </button>
-                      </span>
-                    ) : (
+        <>
+          <ul className={styles.grid} aria-label="Deine Listen">
+            {lists.map((list) => (
+              <li key={list.id} className={`card ${styles.card}`}>
+                {editingId === list.id ? (
+                  <form
+                    className={styles.renameForm}
+                    onSubmit={(event) => handleRename(event, list)}
+                    noValidate
+                  >
+                    <label htmlFor={`rename-${list.id}`} className={styles.renameLabel}>
+                      Neuer Name für «{list.name}»
+                    </label>
+                    <input
+                      id={`rename-${list.id}`}
+                      className={styles.input}
+                      value={editName}
+                      maxLength={WATCHLIST_NAME_MAX_LENGTH}
+                      onChange={(event) => setEditName(event.target.value)}
+                    />
+                    <span className={styles.actions}>
+                      <button type="submit" className="btn btn-primary" disabled={pending}>
+                        Speichern
+                      </button>
                       <button
                         type="button"
-                        aria-label={`«${list.name}» löschen`}
+                        className="btn btn-secondary"
+                        onClick={() => setEditingId(null)}
+                      >
+                        Abbrechen
+                      </button>
+                    </span>
+                  </form>
+                ) : (
+                  <>
+                    <PosterPreview count={list.itemCount} />
+                    <span className={styles.header}>
+                      <Link href={watchlistHref(list.id)} className={styles.link}>
+                        {list.name}
+                      </Link>
+                      {list.isDefault ? <span className="badge">Standard</span> : null}
+                    </span>
+                    <span className={styles.count}>{countLabel(list.itemCount)}</span>
+                    <span className={styles.actions}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        aria-label={`«${list.name}» umbenennen`}
                         onClick={() => {
                           reset();
-                          setEditingId(null);
-                          setConfirmDeleteId(list.id);
+                          setConfirmDeleteId(null);
+                          setEditingId(list.id);
+                          setEditName(list.name);
                         }}
                       >
-                        Löschen
+                        Umbenennen
                       </button>
-                    )}
-                  </span>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+                      {list.isDefault ? null : confirmDeleteId === list.id ? (
+                        <span
+                          role="group"
+                          aria-label={`Löschen von «${list.name}» bestätigen`}
+                          className={styles.confirm}
+                        >
+                          <span>Wirklich löschen? Alle Einträge gehen verloren.</span>{" "}
+                          <span className={styles.actions}>
+                            <button
+                              type="button"
+                              className="btn btn-danger"
+                              disabled={pending}
+                              onClick={() => handleDelete(list)}
+                            >
+                              Ja, löschen
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Abbrechen
+                            </button>
+                          </span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-text"
+                          aria-label={`«${list.name}» löschen`}
+                          onClick={() => {
+                            reset();
+                            setEditingId(null);
+                            setConfirmDeleteId(list.id);
+                          }}
+                        >
+                          Löschen
+                        </button>
+                      )}
+                    </span>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          {allEmpty ? (
+            <p className={styles.hint}>
+              Deine Listen sind noch leer. <Link href="/search">Titel suchen</Link> und über die
+              Titel-Detailseite hinzufügen.
+            </p>
+          ) : null}
+        </>
       )}
 
-      <section aria-labelledby="neue-liste">
-        <h2 id="neue-liste">Neue Liste</h2>
-        <form className="inline-form" onSubmit={handleCreate} noValidate>
-          <label htmlFor="new-watchlist-name">Name</label>
+      <section aria-labelledby="neue-liste" className={`card ${styles.create}`}>
+        <h2 id="neue-liste" className={styles.createHeading}>
+          Neue Liste
+        </h2>
+        <form className={styles.createForm} onSubmit={handleCreate} noValidate>
+          <label htmlFor="new-watchlist-name" className={styles.renameLabel}>
+            Name
+          </label>
           <input
             id="new-watchlist-name"
+            className={styles.input}
             value={newName}
             maxLength={WATCHLIST_NAME_MAX_LENGTH}
             onChange={(event) => setNewName(event.target.value)}
           />
-          <button type="submit" disabled={pending}>
+          <button type="submit" className="btn btn-primary" disabled={pending}>
             Liste anlegen
           </button>
         </form>

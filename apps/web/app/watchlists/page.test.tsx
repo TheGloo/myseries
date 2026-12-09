@@ -69,8 +69,11 @@ describe("Watchlist-Seiten", () => {
 
     expect(getWatchlist).toHaveBeenCalledWith("wl-default");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Meine Watchlist Standard");
-    expect(screen.getByRole("link", { name: "Game of Thrones" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "The Matrix" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Game of Thrones/ })).toHaveAttribute(
+      "href",
+      "/titles/tv-1399",
+    );
+    expect(screen.queryByRole("link", { name: /The Matrix/ })).not.toBeInTheDocument();
   });
 
   it("/watchlists/[id] löst bei fremder oder unbekannter Liste die 404-Seite aus", async () => {

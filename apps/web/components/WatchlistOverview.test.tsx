@@ -38,6 +38,24 @@ describe("WatchlistOverview", () => {
     expect(screen.getByRole("button", { name: "«Wochenende» löschen" })).toBeInTheDocument();
   });
 
+  it("zeigt je Karte eine Postervorschau mit Platzhaltern", () => {
+    render(<WatchlistOverview initial={[defaultList, otherList]} />);
+
+    const previews = screen.getAllByTestId("poster-preview");
+    expect(previews).toHaveLength(2);
+    expect(previews[0]).toHaveAttribute("aria-hidden", "true");
+    expect(previews[0]!.children).toHaveLength(4);
+  });
+
+  it("zeigt ohne Listen einen leeren Zustand mit Link zur Suche", () => {
+    render(<WatchlistOverview initial={[]} />);
+
+    expect(screen.getByText("Du hast noch keine Listen.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Titel suchen" })).toHaveAttribute("href", "/search");
+    expect(screen.queryByRole("list", { name: "Deine Listen" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Liste anlegen" })).toBeInTheDocument();
+  });
+
   it("legt eine Liste per POST /api/watchlists an", async () => {
     const created = watchlistFixture({ id: "wl-3", name: "Krimis", isDefault: false });
     const fetchMock = mockWatchlistApi(() => ({ status: 201, body: { watchlist: created } }));

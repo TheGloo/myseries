@@ -7,6 +7,8 @@ import { loginUrlFor } from "@/lib/auth";
 import { parseStatusFilter, watchlistHref } from "@/lib/watchlists";
 import { getWatchlist, getWatchlists } from "@/lib/watchlists-server";
 
+import styles from "./page.module.css";
+
 export const metadata: Metadata = { title: "Watchlist – MySeries" };
 
 interface WatchlistRouteProps {
@@ -30,17 +32,17 @@ export default async function WatchlistRoute({ params, searchParams }: Watchlist
 
   return (
     <main>
-      <p>
+      <p className={styles.back}>
         <Link href="/watchlists">Alle Watchlists</Link>
       </p>
       {detail ? (
         <>
-          <h1>
+          <h1 className={styles.heading}>
             {detail.watchlist.name}
             {detail.watchlist.isDefault ? (
               <>
                 {" "}
-                <span className="badge badge-default">Standard</span>
+                <span className="badge">Standard</span>
               </>
             ) : null}
           </h1>

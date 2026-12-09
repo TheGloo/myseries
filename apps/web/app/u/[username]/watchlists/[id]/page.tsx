@@ -43,7 +43,7 @@ export default async function SharedWatchlistRoute({
   }
 
   return (
-    <main className="profile-page">
+    <main>
       <SharedWatchlist
         key={`${owner}-${listId}-${filter}`}
         username={owner}

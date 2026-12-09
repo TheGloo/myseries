@@ -35,7 +35,10 @@ function renderDetail(filter: "all" | "PLANNED" | "WATCHING" | "WATCHED" = "all"
 function entryNames(): string[] {
   return within(screen.getByRole("list", { name: "Einträge" }))
     .getAllByRole("listitem")
-    .map((row) => row.querySelector(".watchlist-item-name a")?.textContent ?? "");
+    .map((row) => {
+      const href = within(row).getByRole("link").getAttribute("href");
+      return items.find((item) => `/titles/${item.title.id}` === href)?.title.name ?? "";
+    });
 }
 
 describe("WatchlistDetail", () => {
@@ -43,41 +46,54 @@ describe("WatchlistDetail", () => {
     vi.unstubAllGlobals();
   });
 
-  it("zeigt alle Einträge mit Poster, Name, Jahr und Link auf die Titelseite", () => {
+  it("zeigt alle Einträge im Poster-Raster mit Poster, Name, Jahr, Status und Titel-Link", () => {
     renderDetail();
 
+    expect(screen.getByText("3 Einträge")).toBeInTheDocument();
     expect(entryNames()).toEqual(["The Matrix", "Game of Thrones", "Dune"]);
-    expect(screen.getByRole("link", { name: "The Matrix" })).toHaveAttribute(
-      "href",
-      "/titles/movie-603",
-    );
-    expect(screen.getByRole("link", { name: "Game of Thrones" })).toHaveAttribute(
-      "href",
-      "/titles/tv-1399",
-    );
-    expect(screen.getByText("(1999)")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Poster von The Matrix" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("img", { name: "Kein Poster für Game of Thrones" }),
-    ).toBeInTheDocument();
+    const rows = within(screen.getByRole("list", { name: "Einträge" })).getAllByRole("listitem");
+    const matrix = within(rows[0]!).getByRole("link");
+    expect(matrix).toHaveAttribute("href", "/titles/movie-603");
+    expect(matrix).toHaveTextContent("The Matrix");
+    expect(matrix).toHaveTextContent("1999");
+    expect(within(matrix).getByRole("img", { name: "The Matrix" })).toBeInTheDocument();
+    expect(within(matrix).getByText("Geplant")).toBeInTheDocument();
+
+    const got = within(rows[1]!).getByRole("link");
+    expect(got).toHaveAttribute("href", "/titles/tv-1399");
+    expect(within(got).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(got).getByTestId("poster-placeholder")).toHaveTextContent("GO");
+    expect(within(got).getByText("Läuft")).toBeInTheDocument();
+    expect(within(rows[2]!).getByRole("link")).toHaveTextContent("Gesehen");
   });
 
-  it("verlinkt die Filter über ?status= und markiert den aktiven", () => {
+  it("verlinkt die Filter-Chips über ?status= mit Anzahl und markiert den aktiven", () => {
     renderDetail("WATCHED");
 
     const filter = screen.getByRole("navigation", { name: "Statusfilter" });
-    expect(within(filter).getByRole("link", { name: "Alle" })).toHaveAttribute(
-      "href",
-      "/watchlists/wl-default",
-    );
-    expect(within(filter).getByRole("link", { name: "Geplant" })).toHaveAttribute(
-      "href",
-      "/watchlists/wl-default?status=planned",
-    );
-    expect(within(filter).getByRole("link", { name: "Gesehen" })).toHaveAttribute(
+    const links = within(filter).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Alle3", "/watchlists/wl-default"],
+      ["Geplant1", "/watchlists/wl-default?status=planned"],
+      ["Läuft1", "/watchlists/wl-default?status=watching"],
+      ["Gesehen1", "/watchlists/wl-default?status=watched"],
+    ]);
+    expect(within(filter).getByRole("link", { name: /Gesehen/ })).toHaveAttribute(
       "aria-current",
       "page",
     );
+    expect(within(filter).getByRole("link", { name: /Alle/ })).not.toHaveAttribute("aria-current");
+  });
+
+  it("zeigt die Bearbeitungs-Controls ausserhalb des Titel-Links", () => {
+    renderDetail();
+
+    const rows = within(screen.getByRole("list", { name: "Einträge" })).getAllByRole("listitem");
+    const select = within(rows[0]!).getByRole("combobox", { name: "Status von The Matrix" });
+    expect(within(rows[0]!).getByRole("link")).not.toContainElement(select);
+    expect(
+      within(rows[0]!).getByRole("button", { name: "The Matrix entfernen" }),
+    ).toBeInTheDocument();
   });
 
   it.each([
@@ -102,8 +118,12 @@ describe("WatchlistDetail", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Status von «The Matrix» geändert.",
     );
-    expect(screen.queryByRole("link", { name: "The Matrix" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /The Matrix/ })).not.toBeInTheDocument();
     expect(screen.getByText("Keine Einträge mit diesem Status.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Filter zurücksetzen" })).toHaveAttribute(
+      "href",
+      "/watchlists/wl-default",
+    );
     expect(requestsOf(fetchMock)).toEqual([
       {
         method: "PATCH",
@@ -170,8 +190,35 @@ describe("WatchlistDetail", () => {
     ]);
   });
 
-  it("zeigt bei leerer Liste einen Hinweis", () => {
+  it("zeigt bei leerer Liste einen Hinweis mit Link zur Suche", () => {
     render(<WatchlistDetail watchlist={otherList} items={[]} lists={[otherList]} filter="all" />);
     expect(screen.getByText(/Diese Liste ist noch leer/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Titel suchen" })).toHaveAttribute("href", "/search");
+    expect(screen.queryByRole("list", { name: "Einträge" })).not.toBeInTheDocument();
+  });
+
+  it("zeigt bei Serien mit bekannten Episodenzahlen einen Fortschrittsbalken", () => {
+    const series = {
+      ...itemFixture("i9", "WATCHING", { name: "Dark", type: "tv", tmdbId: 70523 }),
+      progress: { watchedEpisodes: 5, totalEpisodes: 26 },
+    };
+    const movie = {
+      ...itemFixture("i8", "PLANNED", { name: "Heat", tmdbId: 949 }),
+      progress: { watchedEpisodes: 1, totalEpisodes: 1 },
+    };
+    render(
+      <WatchlistDetail
+        watchlist={defaultList}
+        items={[series, movie]}
+        lists={[defaultList]}
+        filter="all"
+      />,
+    );
+
+    const bars = screen.getAllByRole("progressbar");
+    expect(bars).toHaveLength(1);
+    expect(bars[0]).toHaveAccessibleName("Episodenfortschritt von Dark");
+    expect(bars[0]).toHaveAttribute("aria-valuenow", "5");
+    expect(screen.getByText("5 / 26 Episoden")).toBeInTheDocument();
   });
 });
