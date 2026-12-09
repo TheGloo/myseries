@@ -60,8 +60,16 @@ export interface CatalogSeason {
 }
 
 export interface CatalogTitle {
-  /** Interne ID (Title.id). */
+  /**
+   * Interne Datenbank-ID (Title.id, cuid). Nicht für Titel-Routen verwenden;
+   * bleibt aus Kompatibilitätsgründen erhalten.
+   */
   id: string;
+  /**
+   * Öffentliche Titel-ID im Format `{type}-{tmdbId}` (z. B. `movie-603`, `tv-1399`).
+   * Diese ID erwarten alle Routen unter `/titles/:id` und die Links der Web-App.
+   */
+  publicId: PublicTitleId;
   type: TmdbMediaType;
   tmdbId: number;
   name: string;
@@ -660,6 +668,7 @@ function toCatalogTitle(title: TitleWithSeasons): CatalogTitle {
   const type = fromTitleType(title.type);
   const result: CatalogTitle = {
     id: title.id,
+    publicId: formatTitleId(type, title.tmdbId),
     type,
     tmdbId: title.tmdbId,
     name: title.name,

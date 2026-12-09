@@ -1,7 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type {
+  AlertPreferences,
+  TitleAlertOverrides,
+  TitleAlertSettingsResponse,
+} from "@/lib/alerts";
+import type { Title } from "@/lib/api";
+import type { PublicUser } from "@/lib/auth";
 import { mockApi, movieFixture, seriesFixture } from "@/test/api-mock";
+import { defaultList, itemFixture, mockWatchlistApi, requestsOf } from "@/test/watchlist-mock";
 
 import TitleRoute from "./page";
 
@@ -10,11 +18,155 @@ vi.mock("next/navigation", () => ({
     throw new Error("NEXT_NOT_FOUND");
   },
 }));
-vi.mock("@/lib/session", () => ({ getCurrentUser: async () => null }));
+const session = vi.hoisted(() => ({ user: null as PublicUser | null }));
+vi.mock("@/lib/session", () => ({ getCurrentUser: async () => session.user }));
+
+const user: PublicUser = {
+  id: "u1",
+  email: "neo@example.com",
+  username: "neo",
+  displayName: "Neo",
+  avatarUrl: null,
+  createdAt: "2026-12-01T10:00:00.000Z",
+};
 
 async function renderTitle(id: string) {
   render(await TitleRoute({ params: Promise.resolve({ id }) }));
 }
+
+const preferences: AlertPreferences = {
+  newSeason: true,
+  newEpisode: true,
+  releaseDate: true,
+  emailEnabled: true,
+  reminderDaysBefore: null,
+};
+
+const overrides: TitleAlertOverrides = {
+  enabled: true,
+  newSeason: null,
+  newEpisode: null,
+  releaseDate: null,
+  reminderOverride: false,
+  reminderDaysBefore: null,
+};
+
+function alertSettings(titleId: string, enabled = true): TitleAlertSettingsResponse {
+  return {
+    titleId,
+    overrides: { ...overrides, enabled },
+    isCustomized: !enabled,
+    effective: {
+      enabled,
+      newSeason: enabled,
+      newEpisode: enabled,
+      releaseDate: enabled,
+      emailEnabled: true,
+      reminderDaysBefore: null,
+    },
+  };
+}
+
+/**
+ * API-Mock für die eingeloggte Detailseite: beantwortet GET /titles/:id (Server) und die
+ * Browser-Aufrufe unter /api/... ausschliesslich für die öffentliche ID. Aufrufe mit einer
+ * anderen ID (z. B. der internen) beantwortet er wie die API mit 400.
+ */
+function loggedInApi(title: Title) {
+  const publicId = title.publicId;
+  return mockWatchlistApi((request) => {
+    const { method, url } = request;
+    if (method === "GET" && url === `http://localhost:3001/titles/${publicId}`) {
+      return { body: title };
+    }
+    if (method === "GET" && url === "/api/watchlists") {
+      return { body: { watchlists: [defaultList] } };
+    }
+    if (method === "GET" && url === `/api/titles/${publicId}/watchlist-membership`) {
+      return { body: { titleId: publicId, memberships: [] } };
+    }
+    if (method === "GET" && url === `/api/titles/${publicId}/alert-settings`) {
+      return { body: alertSettings(publicId) };
+    }
+    if (method === "PUT" && url === `/api/titles/${publicId}/alert-settings`) {
+      return { body: alertSettings(publicId, false) };
+    }
+    if (method === "GET" && url === "/api/alerts/preferences") {
+      return { body: preferences };
+    }
+    if (method === "GET" && url === `/api/me/progress/titles/${publicId}`) {
+      return { body: { watchedEpisodeIds: ["ep-1-1"] } };
+    }
+    if (method === "POST" && url === "/api/watchlists/wl-default/items") {
+      return {
+        status: 201,
+        body: { item: itemFixture("i1", "PLANNED", { name: title.name, type: title.type }) },
+      };
+    }
+    return { status: 400, body: { error: { code: "BAD_REQUEST" } } };
+  });
+}
+
+describe("Titel-Detailseite eingeloggt (öffentliche Titel-ID)", () => {
+  beforeEach(() => {
+    session.user = user;
+  });
+
+  afterEach(() => {
+    session.user = null;
+    vi.unstubAllGlobals();
+  });
+
+  it("lädt beim Film Watchlist und Benachrichtigungen mit der öffentlichen ID", async () => {
+    expect(movieFixture.id).not.toBe(movieFixture.publicId);
+    const fetchMock = loggedInApi(movieFixture);
+
+    await renderTitle("movie-603");
+
+    expect(await screen.findByRole("button", { name: "Zur Watchlist" })).toBeEnabled();
+    expect(await screen.findByRole("checkbox", { name: "Alerts für diesen Titel" })).toBeChecked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Zur Watchlist" }));
+    expect(await screen.findByText("Zu «Meine Watchlist» hinzugefügt.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Alerts für diesen Titel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    expect(
+      await screen.findByText("Benachrichtigungen für diesen Titel gespeichert."),
+    ).toBeInTheDocument();
+
+    const requests = requestsOf(fetchMock);
+    expect(requests.find((request) => request.method === "POST")?.body).toEqual({
+      titleId: "movie-603",
+      status: "PLANNED",
+    });
+    expect(requests.find((request) => request.method === "PUT")?.url).toBe(
+      "/api/titles/movie-603/alert-settings",
+    );
+    expect(requests.some((request) => request.url.includes(movieFixture.id))).toBe(false);
+  });
+
+  it("lädt bei der Serie zusätzlich den Episodenfortschritt mit der öffentlichen ID", async () => {
+    expect(seriesFixture.id).not.toBe(seriesFixture.publicId);
+    const fetchMock = loggedInApi(seriesFixture);
+
+    await renderTitle("tv-1399");
+
+    expect(
+      await screen.findByRole("checkbox", { name: "Episode 1: Der Winter naht" }),
+    ).toBeChecked();
+    expect(await screen.findByRole("button", { name: "Zur Watchlist" })).toBeEnabled();
+    expect(await screen.findByRole("checkbox", { name: "Alerts für diesen Titel" })).toBeChecked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    const urls = requestsOf(fetchMock).map((request) => request.url);
+    expect(urls).toContain("/api/me/progress/titles/tv-1399");
+    expect(urls).toContain("/api/titles/tv-1399/watchlist-membership");
+    expect(urls).toContain("/api/titles/tv-1399/alert-settings");
+    expect(urls.some((url) => url.includes(seriesFixture.id))).toBe(false);
+  });
+});
 
 describe("Titel-Detailseite", () => {
   afterEach(() => {
@@ -115,6 +267,15 @@ describe("Titel-Detailseite", () => {
 
     await renderTitle("movie-603");
 
+    expect(screen.getByRole("alert")).toHaveTextContent("konnten gerade nicht geladen werden");
+  });
+
+  it("zeigt den Fehlerzustand, wenn die API-Anfrage in ein Timeout läuft", async () => {
+    mockApi(() => new DOMException("The operation timed out.", "TimeoutError"));
+
+    await renderTitle("movie-603");
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Titel nicht verfügbar");
     expect(screen.getByRole("alert")).toHaveTextContent("konnten gerade nicht geladen werden");
   });
 });

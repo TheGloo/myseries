@@ -27,7 +27,7 @@ function api(
 }
 
 function renderSeasons(loggedIn = true) {
-  render(<SeasonList titleId="tv-1399" seasons={seasons} loggedIn={loggedIn} />);
+  render(<SeasonList titlePublicId="tv-1399" seasons={seasons} loggedIn={loggedIn} />);
 }
 
 function seasonElement(index: number): HTMLElement {
@@ -202,12 +202,28 @@ describe("TitleDetail mit Episodenfortschritt", () => {
   });
 
   it("zeigt bei Serien eingeloggt die Checkboxen", async () => {
-    api(["ep-2-1"]);
+    const fetchMock = api(["ep-2-1"]);
     render(<TitleDetail title={series} loggedIn />);
 
     expect(
       await screen.findByRole("checkbox", { name: "Episode 1: Der Norden vergisst nicht" }),
     ).toBeChecked();
     expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    // Fortschritt wird mit der öffentlichen ID geladen, nicht mit der internen.
+    expect(series.id).not.toBe(series.publicId);
+    const urls = requestsOf(fetchMock).map((request) => request.url);
+    expect(urls).toEqual([PROGRESS_URL]);
+  });
+
+  it("markiert eine Staffel über die öffentliche ID als gesehen", async () => {
+    const fetchMock = api([]);
+    render(<TitleDetail title={series} loggedIn />);
+
+    const first = await screen.findByRole("checkbox", { name: "Episode 1: Der Winter naht" });
+    expect(first).not.toBeChecked();
+    fireEvent.click(within(seasonElement(0)).getByRole("button", { name: /^Staffel gesehen/ }));
+
+    await waitFor(() => expect(writes(fetchMock)).toEqual([`PUT ${PROGRESS_URL}/seasons/1`]));
+    expect(requestsOf(fetchMock).some((request) => request.url.includes(series.id))).toBe(false);
   });
 });

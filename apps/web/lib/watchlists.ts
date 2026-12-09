@@ -23,11 +23,13 @@ export interface Watchlist {
 export interface WatchlistItem {
   id: string;
   watchlistId: string;
+  /** Öffentliche Titel-ID, z. B. `movie-603` (nicht die interne Datenbank-ID). */
   titleId: string;
   status: WatchStatus;
   addedAt: string;
   updatedAt: string;
   title: {
+    /** Öffentliche Titel-ID, z. B. `movie-603` (identisch mit `titleId`). */
     id: string;
     type: TitleType;
     tmdbId: number;

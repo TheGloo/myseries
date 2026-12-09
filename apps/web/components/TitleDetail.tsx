@@ -52,7 +52,11 @@ export function TitleDetail({ title, loggedIn = false }: { title: Title; loggedI
         </div>
       </div>
       {title.type === "tv" ? (
-        <SeasonList titleId={title.id} seasons={title.seasons ?? []} loggedIn={loggedIn} />
+        <SeasonList
+          titlePublicId={title.publicId}
+          seasons={title.seasons ?? []}
+          loggedIn={loggedIn}
+        />
       ) : null}
     </article>
   );

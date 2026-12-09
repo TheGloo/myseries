@@ -28,7 +28,7 @@ import { fetchMemberships } from "@/lib/watchlist-client";
 
 interface TitleAlertSettingsProps {
   /** Öffentliche Titel-ID, z. B. `movie-603`. */
-  titleId: string;
+  titlePublicId: string;
   titleType: TitleType;
   loggedIn: boolean;
 }
@@ -80,7 +80,11 @@ function effectiveFromPreferences(preferences: AlertPreferences): EffectiveAlert
  * Erinnerung abweichend von den globalen Einstellungen, Zurücksetzen auf den Standard.
  * Ohne Login wird nichts angezeigt.
  */
-export function TitleAlertSettings({ titleId, titleType, loggedIn }: TitleAlertSettingsProps) {
+export function TitleAlertSettings({
+  titlePublicId,
+  titleType,
+  loggedIn,
+}: TitleAlertSettingsProps) {
   const [state, setState] = useState<LoadState>(loggedIn ? "loading" : "hidden");
   const [preferences, setPreferences] = useState<AlertPreferences | null>(null);
   const [settings, setSettings] = useState<TitleAlertSettingsResponse | null>(null);
@@ -97,9 +101,9 @@ export function TitleAlertSettings({ titleId, titleType, loggedIn }: TitleAlertS
     }
     let cancelled = false;
     void Promise.all([
-      fetchTitleAlertSettings(titleId),
+      fetchTitleAlertSettings(titlePublicId),
       fetchAlertPreferences(),
-      fetchMemberships(titleId),
+      fetchMemberships(titlePublicId),
     ]).then(([settingsResult, preferencesResult, membershipResult]) => {
       if (cancelled) {
         return;
@@ -123,7 +127,7 @@ export function TitleAlertSettings({ titleId, titleType, loggedIn }: TitleAlertS
     return () => {
       cancelled = true;
     };
-  }, [loggedIn, titleId]);
+  }, [loggedIn, titlePublicId]);
 
   if (state === "hidden") {
     return null;
@@ -165,7 +169,7 @@ export function TitleAlertSettings({ titleId, titleType, loggedIn }: TitleAlertS
     }
 
     setPending(true);
-    const result = await updateTitleAlertSettings(titleId, input);
+    const result = await updateTitleAlertSettings(titlePublicId, input);
     setPending(false);
     if (!result.ok) {
       setFormError(alertErrorMessage(result.error));
@@ -179,7 +183,7 @@ export function TitleAlertSettings({ titleId, titleType, loggedIn }: TitleAlertS
   async function handleReset() {
     resetMessages();
     setPending(true);
-    const result = await resetTitleAlertSettings(titleId);
+    const result = await resetTitleAlertSettings(titlePublicId);
     setPending(false);
     if (!result.ok) {
       setFormError(alertErrorMessage(result.error));
