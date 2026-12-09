@@ -9,6 +9,7 @@ Dieses Repository wird von GloAi HQ betreut.
 ```
 apps/          Applikationen (Web, API, …)
 apps/api       @myseries/api – Fastify-API (/health) und Worker
+apps/web       @myseries/web – Next.js-Frontend (App Router)
 packages/db    @myseries/db – Prisma-Schema, Migrationen, Seed, Prisma-Client
 ```
 
@@ -57,16 +58,36 @@ pnpm --filter @myseries/db exec prisma db seed
 
 Legt den Testuser `test@myseries.local` (Anzeigename «Testuser») an. Der Seed ist idempotent.
 
+## Entwicklung starten
+
+```bash
+pnpm dev
+```
+
+Startet Web und API parallel im Watch-Modus:
+
+| App             | URL                                                          |
+| --------------- | ------------------------------------------------------------ |
+| `@myseries/web` | http://localhost:3000 (Next.js, Startseite)                  |
+| `@myseries/api` | http://localhost:3001 (Fastify, `GET /health` liefert `200`) |
+
+Die API braucht eine gültige `.env` (mindestens `DATABASE_URL`, siehe Setup). Der Worker wird nicht
+mitgestartet (`pnpm --filter @myseries/api dev:worker`).
+
 ## Skripte
 
-| Befehl           | Beschreibung                           |
-| ---------------- | -------------------------------------- |
-| `pnpm dev`       | startet alle Apps im Entwicklungsmodus |
-| `pnpm build`     | baut alle Pakete/Apps                  |
-| `pnpm lint`      | ESLint in allen Paketen                |
-| `pnpm typecheck` | TypeScript-Prüfung in allen Paketen    |
-| `pnpm test`      | Tests (Vitest) in allen Paketen        |
-| `pnpm format`    | formatiert das Repo mit Prettier       |
+| Befehl           | Beschreibung                                            |
+| ---------------- | ------------------------------------------------------- |
+| `pnpm dev`       | startet Web (Port 3000) und API (Port 3001) parallel    |
+| `pnpm build`     | baut alle Pakete/Apps                                   |
+| `pnpm lint`      | ESLint in allen Paketen (gemeinsame `eslint.config.js`) |
+| `pnpm typecheck` | TypeScript-Prüfung in allen Paketen                     |
+| `pnpm test`      | Tests (Vitest) in allen Paketen                         |
+| `pnpm format`    | formatiert das Repo mit Prettier                        |
+
+Einzelne Pakete lassen sich mit `--filter` prüfen, z. B. `pnpm --filter @myseries/web test`.
+CI (`.github/workflows/ci.yml`) führt `pnpm install --frozen-lockfile`, `pnpm lint`,
+`pnpm typecheck` und `pnpm test` aus.
 
 ## Verwendung von `@myseries/db`
 
@@ -92,3 +113,32 @@ Beim Start werden die Umgebungsvariablen mit zod validiert (die `.env` im Repo-R
 bereits gesetzte Variablen haben Vorrang). Pflicht ist `DATABASE_URL`; optional sind `PORT`, `HOST`,
 `LOG_LEVEL` und `NODE_ENV`. Fehlt eine Pflichtvariable, bricht der Start mit einer Meldung ab, die nur
 die Variablennamen nennt, nie die Werte. Server und Worker beenden sich sauber bei `SIGTERM`/`SIGINT`.
+
+## Web (`@myseries/web`)
+
+Next.js (App Router, TypeScript strict) in `apps/web`.
+
+```bash
+pnpm --filter @myseries/web dev    # next dev auf Port 3000
+pnpm --filter @myseries/web build  # Produktions-Build nach apps/web/.next
+pnpm --filter @myseries/web start  # Produktions-Server auf Port 3000
+pnpm --filter @myseries/web test   # Vitest mit jsdom und Testing Library
+```
+
+Lint läuft über die gemeinsame Flat Config im Root (`eslint.config.js`) inkl. der Regeln von
+`@next/eslint-plugin-next` (recommended + Core Web Vitals) und `eslint-plugin-react-hooks`.
+
+`NEXT_PUBLIC_API_URL` (Default `http://localhost:3001`, siehe `.env.example`) ist die Basis-URL der API
+für den Browser. Next.js lädt Env-Dateien nur aus `apps/web`; lokal daher bei Bedarf
+`apps/web/.env.local` anlegen (wird nicht eingecheckt). `NEXT_PUBLIC_*`-Werte landen im Client-Bundle,
+dort also nie Secrets ablegen.
+
+## Hosting
+
+- **Web → Vercel:** Projekt mit _Root Directory_ `apps/web` anlegen (Framework Preset Next.js).
+  Vercel erkennt den pnpm-Workspace und installiert vom Repo-Root aus. Env-Variable
+  `NEXT_PUBLIC_API_URL` auf die öffentliche URL der API setzen.
+- **API → Railway:** Service mit Root Directory `apps/api` bzw. Build-/Start-Befehlen
+  `pnpm --filter @myseries/api build` und `pnpm --filter @myseries/api start`. Railway setzt `PORT`
+  automatisch; `DATABASE_URL` und weitere Secrets ausschliesslich als Service-Variablen hinterlegen.
+  Der Worker läuft als eigener Service mit `pnpm --filter @myseries/api start:worker`.
