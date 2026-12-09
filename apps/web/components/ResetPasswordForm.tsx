@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { FormField } from "@/components/FormField";
 import {
@@ -30,13 +30,32 @@ function InvalidTokenNotice() {
   );
 }
 
+/**
+ * Entfernt den Query-Parameter `token` aus der Adresszeile (ohne Navigation), damit er weder in
+ * Verlauf/Lesezeichen noch beim Teilen der URL weitergegeben wird. Andere Parameter bleiben.
+ */
+export function stripTokenFromUrl(): void {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("token")) {
+    return;
+  }
+  url.searchParams.delete("token");
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
 /** Formular «Neues Passwort setzen» für den Token aus dem Reset-Link. */
-export function ResetPasswordForm({ token }: { token: string | null }) {
+export function ResetPasswordForm({ token: initialToken }: { token: string | null }) {
   const router = useRouter();
+  // Token beim Laden in den State übernehmen; danach wird er aus der URL entfernt.
+  const [token] = useState(initialToken);
   const [errors, setErrors] = useState<FieldErrors<NewPasswordInput>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [invalidToken, setInvalidToken] = useState(false);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    stripTokenFromUrl();
+  }, []);
 
   if (!token || invalidToken) {
     return <InvalidTokenNotice />;

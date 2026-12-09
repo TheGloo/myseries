@@ -79,6 +79,24 @@ describe("ResetPasswordForm", () => {
     expect(routerMock.replace).not.toHaveBeenCalled();
   });
 
+  it("entfernt den Token beim Laden aus der URL und setzt das Passwort trotzdem", async () => {
+    window.history.replaceState(null, "", "/passwort-neu?token=geheim-42&x=1#top");
+    const fetchMock = mockFetchResponse(204);
+    render(<ResetPasswordForm token="geheim-42" />);
+
+    await waitFor(() => expect(window.location.search).toBe("?x=1"));
+    expect(window.location.pathname).toBe("/passwort-neu");
+    expect(window.location.hash).toBe("#top");
+    expect(window.location.href).not.toContain("geheim-42");
+
+    submit("sehr-geheim-123", "sehr-geheim-123");
+
+    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith(RESET_SUCCESS_PATH));
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ token: "geheim-42" });
+    window.history.replaceState(null, "", "/");
+  });
+
   it("zeigt ohne Token direkt den Hinweis", () => {
     render(<ResetPasswordForm token={null} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Der Link ist ungültig oder abgelaufen.");
