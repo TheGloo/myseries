@@ -201,6 +201,24 @@ bzw. IP (`429`).
 | `GET /users/:username/profile`        | Bereich `profile` → `200 { id, username, displayName, avatarUrl, memberSince, relation, isSelf, can: { stats, watchlists } }`      |
 | `GET /users/:username/watchlists`     | Bereich `watchlists` → `200 [{ id, name, isDefault, itemCount }]`, Standardliste zuerst                                            |
 | `GET /users/:username/watchlists/:id` | Bereich `watchlists`, `?status=` optional (sonst `400`) → `200 { watchlist, items }` wie `GET /watchlists/:id`; fremde Liste `404` |
+| `GET /users/:username/stats`          | Bereich `stats` → `200 { moviesWatched, seriesWatched, seriesStarted, episodesWatched, watchTimeHours, watchTimeIncomplete, … }`   |
+
+- **Stats** (`computeUserStats(prisma, userId, now)` in `src/users/stats.service.ts`, vier feste
+  SQL-Abfragen, keine DB-Zugriffe pro Titel). Jeder Titel zählt pro User einmal (über alle Listen):
+  - `moviesWatched`/`seriesWatched`: Filme bzw. Serien mit `WATCHED` in mindestens einer Liste;
+    `seriesStarted`: Serien mit `WATCHING`/`WATCHED` oder mindestens einer gesehenen Episode;
+    `episodesWatched`: Anzahl `EpisodeProgress`.
+  - `watchTimeHours`: gesehene Episoden (Laufzeit `Episode.runtime` → `Title.runtime` → 0) plus
+    gesehene Filme (`Title.runtime` → 0), eine Nachkommastelle; `watchTimeIncomplete`, wenn dabei
+    eine Laufzeit fehlte (0 gilt als fehlend).
+  - `topGenres`: `[{ genre, count }]`, höchstens 5, über gesehene Filme und begonnene Serien, nach
+    Anzahl absteigend, bei Gleichstand alphabetisch.
+  - `activity`: 12 ISO-Wochen (UTC, älteste zuerst, inkl. laufender Woche, lückenlos)
+    `[{ week: "2026-W50", weekStart: "2026-12-07", episodes, movies }]`; Filme nach frühestem
+    `watchedAt`.
+  - `currentlyWatching`: höchstens 10 Serien mit `WATCHING`,
+    `[{ titleId, name, posterPath, watchedEpisodes, totalEpisodes, lastWatchedAt }]`, zuletzt gesehene
+    zuerst (ohne gesehene Episode am Schluss, dann nach Name).
 
 - **Optionale Session:** `{ preHandler: app.optionalAuth }` setzt `request.user` nur bei gültiger
   Session (kein `401`); `getViewerId(request)` liefert die ID oder `null`.
@@ -212,7 +230,7 @@ bzw. IP (`429`).
   `Content-Type: application/json` (sonst `415`), auch bei leerem Body.
 - **Rate-Limits:** Login 10/15 min pro IP und 5/15 min pro E-Mail, Registrierung 5/h pro IP,
   Passwort-Reset-Anfrage 5/h pro IP und 3/h pro E-Mail, Bestätigung 10/15 min pro IP,
-  Freundschaftsanfragen 20/h und User-Suche 30/min pro User, Users-API (Profil/Watchlists) 60/min
+  Freundschaftsanfragen 20/h und User-Suche 30/min pro User, Users-API (Profil/Watchlists/Stats) 60/min
   pro User bzw. IP (`429`).
   Hinter einem Reverse Proxy `TRUST_PROXY` setzen, sonst zählt die IP des Proxys.
 - **Fehlerformat:** `{ "error": { "code": "…", "message": "…", "details"?: … } }`, z. B.
@@ -283,7 +301,10 @@ liefern einheitlich `404 NOT_FOUND`. Status: `PLANNED`, `WATCHING`, `WATCHED`.
   Postgres-Advisory-Lock, damit Standardliste und Limits auch bei parallelen Requests halten.
 - **Titel:** Ist der Titel noch nicht in der DB, wird er über den Katalog von TMDB geladen (nur wenn
   `buildApp` einen `TmdbClient` erhält); TMDB nicht erreichbar → `502 TMDB_UNAVAILABLE`.
-- Item-Antworten: `{ id, watchlistId, titleId, status, addedAt, updatedAt, title: { id, type, tmdbId, name, posterPath, releaseDate } }`.
+- Item-Antworten: `{ id, watchlistId, titleId, status, addedAt, updatedAt, watchedAt, title: { id, type, tmdbId, name, posterPath, releaseDate } }`.
+- `watchedAt`: wird beim Anlegen mit `WATCHED` bzw. beim Wechsel zu `WATCHED` gesetzt, beim Wechsel
+  weg von `WATCHED` auf `null`; ohne Statuswechsel (auch beim Verschieben) bleibt er erhalten.
+  Bestehende `WATCHED`-Einträge wurden per Migration mit `updatedAt` befüllt.
 
 ### Episodenfortschritt (`apps/api/src/progress`)
 

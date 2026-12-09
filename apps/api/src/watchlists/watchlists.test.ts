@@ -459,4 +459,96 @@ describe.skipIf(!dbReady)("Watchlist-API (mit Test-DB)", () => {
       ).toBe(aliceList);
     });
   });
+
+  describe("watchedAt", () => {
+    async function storedWatchedAt(itemId: string): Promise<Date | null> {
+      return (await prisma.watchlistItem.findUniqueOrThrow({ where: { id: itemId } })).watchedAt;
+    }
+
+    function patchItem(token: string, listId: string, itemId: string, payload: unknown) {
+      return call("PATCH", `/watchlists/${listId}/items/${itemId}`, { token, payload });
+    }
+
+    it("beim Anlegen: gesetzt bei WATCHED, sonst null", async () => {
+      const token = await register(alice);
+      const listId = await defaultListId(token);
+      await createTitle(1);
+      await createTitle(2);
+
+      const before = Date.now();
+      const watched = await addItem(token, listId, "movie-1", "WATCHED");
+      expect(watched.statusCode).toBe(201);
+      const watchedItem = watched.json().item;
+      expect(watchedItem.watchedAt).toEqual(expect.any(String));
+      expect(new Date(watchedItem.watchedAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
+      expect(await storedWatchedAt(watchedItem.id)).not.toBeNull();
+
+      const planned = (await addItem(token, listId, "movie-2")).json().item;
+      expect(planned.watchedAt).toBeNull();
+      expect(await storedWatchedAt(planned.id)).toBeNull();
+    });
+
+    it("Statuswechsel: zu WATCHED setzt, weg von WATCHED löscht, gleicher Status behält", async () => {
+      const token = await register(alice);
+      const listId = await defaultListId(token);
+      await createTitle(1);
+      const item = (await addItem(token, listId, "movie-1", "WATCHING")).json().item;
+      expect(item.watchedAt).toBeNull();
+
+      const toWatched = await patchItem(token, listId, item.id, { status: "WATCHED" });
+      expect(toWatched.statusCode).toBe(200);
+      const first = toWatched.json().item.watchedAt;
+      expect(first).toEqual(expect.any(String));
+
+      // Erneut WATCHED: Zeitpunkt bleibt unverändert.
+      const fixed = new Date("2026-01-05T10:00:00.000Z");
+      await prisma.watchlistItem.update({ where: { id: item.id }, data: { watchedAt: fixed } });
+      const again = await patchItem(token, listId, item.id, { status: "WATCHED" });
+      expect(again.json().item.watchedAt).toBe(fixed.toISOString());
+
+      const back = await patchItem(token, listId, item.id, { status: "PLANNED" });
+      expect(back.json().item.watchedAt).toBeNull();
+      expect(await storedWatchedAt(item.id)).toBeNull();
+
+      const watchedAgain = await patchItem(token, listId, item.id, { status: "WATCHED" });
+      expect(watchedAgain.json().item.watchedAt).toEqual(expect.any(String));
+      expect(watchedAgain.json().item.watchedAt).not.toBe(fixed.toISOString());
+
+      const watching = await patchItem(token, listId, item.id, { status: "WATCHING" });
+      expect(watching.json().item.watchedAt).toBeNull();
+    });
+
+    it("Verschieben behält watchedAt (mit und ohne gleichen Status)", async () => {
+      const token = await register(alice);
+      const source = await defaultListId(token);
+      const target = await createList(token, "Später");
+      const third = await createList(token, "Archiv");
+      await createTitle(1);
+      const item = (await addItem(token, source, "movie-1", "WATCHED")).json().item;
+      const fixed = new Date("2026-02-02T08:30:00.000Z");
+      await prisma.watchlistItem.update({ where: { id: item.id }, data: { watchedAt: fixed } });
+
+      const moved = await patchItem(token, source, item.id, { watchlistId: target });
+      expect(moved.statusCode).toBe(200);
+      expect(moved.json().item).toMatchObject({
+        watchlistId: target,
+        status: "WATCHED",
+        watchedAt: fixed.toISOString(),
+      });
+
+      const movedSameStatus = await patchItem(token, target, item.id, {
+        watchlistId: third,
+        status: "WATCHED",
+      });
+      expect(movedSameStatus.json().item.watchedAt).toBe(fixed.toISOString());
+      expect(await storedWatchedAt(item.id)).toEqual(fixed);
+
+      // Verschieben mit Wechsel weg von WATCHED löscht den Zeitpunkt.
+      const movedPlanned = await patchItem(token, third, item.id, {
+        watchlistId: source,
+        status: "PLANNED",
+      });
+      expect(movedPlanned.json().item).toMatchObject({ watchlistId: source, watchedAt: null });
+    });
+  });
 });
