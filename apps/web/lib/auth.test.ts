@@ -70,6 +70,8 @@ describe("Pfadlisten", () => {
     expect(isProtectedPath("/profil/x")).toBe(true);
     expect(isProtectedPath("/profilbild")).toBe(false);
     expect(isProtectedPath("/search")).toBe(false);
+    // Profilseiten sind öffentlich; die API entscheidet über die Sichtbarkeit.
+    expect(isProtectedPath("/u/anna")).toBe(false);
   });
 
   it("erkennt Gast-Seiten", () => {

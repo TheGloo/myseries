@@ -1,0 +1,333 @@
+import { render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { UserProfile as Profile, UserStats } from "@/lib/users";
+
+import { UserProfile } from "./UserProfile";
+
+type Route = { status?: number; body?: unknown };
+
+/** Mockt `fetch` für relative `/api/...`-Pfade; unbekannte Pfade liefern 404. */
+function mockRoutes(routes: Record<string, Route>) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const route = routes[String(input)] ?? { status: 404, body: { error: { code: "NOT_FOUND" } } };
+    return new Response(JSON.stringify(route.body ?? null), {
+      status: route.status ?? 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+function requestedUrls(fetchMock: ReturnType<typeof vi.fn>): string[] {
+  return fetchMock.mock.calls.map((call) => String(call[0]));
+}
+
+const annaProfile: Profile = {
+  id: "u1",
+  username: "anna",
+  displayName: "Anna Muster",
+  avatarUrl: "https://example.com/anna.png",
+  memberSince: "2026-03-01T10:00:00.000Z",
+  relation: "none",
+  isSelf: true,
+  can: { stats: true, watchlists: true },
+};
+
+const brunoProfile: Profile = {
+  id: "u2",
+  username: "bruno",
+  displayName: "Bruno Beispiel",
+  avatarUrl: "http://example.com/unsicher.png",
+  memberSince: "2026-05-10T10:00:00.000Z",
+  relation: "friends",
+  isSelf: false,
+  can: { stats: true, watchlists: true },
+};
+
+function activity(values: [number, number][]): UserStats["activity"] {
+  return values.map(([episodes, movies], index) => {
+    const week = 39 + index;
+    return {
+      week: `2026-W${String(week).padStart(2, "0")}`,
+      weekStart: `2026-09-${String(21 + index).padStart(2, "0")}`,
+      episodes,
+      movies,
+    };
+  });
+}
+
+const annaStats: UserStats = {
+  moviesWatched: 12,
+  seriesWatched: 3,
+  seriesStarted: 2,
+  episodesWatched: 140,
+  watchTimeHours: 120.5,
+  watchTimeIncomplete: true,
+  topGenres: [
+    { genre: "Drama", count: 8 },
+    { genre: "Krimi", count: 4 },
+  ],
+  activity: activity([
+    [0, 0],
+    [2, 1],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [4, 0],
+    [1, 0],
+  ]),
+  currentlyWatching: [
+    {
+      titleId: "tv-1399",
+      name: "Game of Thrones",
+      posterPath: null,
+      watchedEpisodes: 5,
+      totalEpisodes: 73,
+      lastWatchedAt: "2026-12-01T20:00:00.000Z",
+    },
+  ],
+};
+
+const brunoStats: UserStats = {
+  moviesWatched: 30,
+  seriesWatched: 7,
+  seriesStarted: 1,
+  episodesWatched: 400,
+  watchTimeHours: 310,
+  watchTimeIncomplete: false,
+  topGenres: [{ genre: "Komödie", count: 11 }],
+  activity: activity(Array.from({ length: 12 }, () => [1, 1] as [number, number])),
+  currentlyWatching: [],
+};
+
+const emptyStats: UserStats = {
+  moviesWatched: 0,
+  seriesWatched: 0,
+  seriesStarted: 0,
+  episodesWatched: 0,
+  watchTimeHours: 0,
+  watchTimeIncomplete: false,
+  topGenres: [],
+  activity: activity(Array.from({ length: 12 }, () => [0, 0] as [number, number])),
+  currentlyWatching: [],
+};
+
+function figure(label: string): HTMLElement {
+  const term = screen.getByText(label, { selector: "dt" });
+  return term.parentElement as HTMLElement;
+}
+
+describe("UserProfile", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("zeigt die eigene Seite mit Stats und ohne Vergleich", async () => {
+    const fetchMock = mockRoutes({
+      "/api/users/anna/profile": { body: annaProfile },
+      "/api/users/anna/stats": { body: annaStats },
+    });
+
+    render(<UserProfile username="anna" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Anna Muster" })).toBeVisible();
+    expect(screen.getByText("@anna")).toBeInTheDocument();
+    expect(screen.getByText("Mitglied seit 1. März 2026")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Profil bearbeiten" })).toHaveAttribute(
+      "href",
+      "/profil",
+    );
+
+    const avatar = screen.getByRole("img", { name: "Avatar von Anna Muster" });
+    expect(avatar).toHaveAttribute("src", "https://example.com/anna.png");
+    expect(avatar).toHaveAttribute("referrerpolicy", "no-referrer");
+
+    expect(screen.getByRole("heading", { name: "Statistiken" })).toBeInTheDocument();
+    expect(within(figure("Filme gesehen")).getByText("12")).toBeInTheDocument();
+    expect(within(figure("Serien gesehen")).getByText("3")).toBeInTheDocument();
+    expect(within(figure("Serien begonnen")).getByText("2")).toBeInTheDocument();
+    expect(within(figure("Episoden gesehen")).getByText("140")).toBeInTheDocument();
+    expect(figure("Sehzeit")).toHaveTextContent("120.5 Std. (geschätzt)");
+    expect(screen.getByText(/für einige Titel fehlen Laufzeitangaben/)).toBeInTheDocument();
+
+    const genres = screen.getByRole("list", { name: "Top-Genres" });
+    expect(
+      within(genres)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Drama (8)", "Krimi (4)"]);
+
+    const chart = screen.getByRole("list", { name: "Aktivität der letzten 12 Wochen" });
+    const weeks = within(chart).getAllByRole("listitem");
+    expect(weeks).toHaveLength(12);
+    expect(weeks[1]).toHaveAttribute("aria-label", "KW 40: 2 Episoden, 1 Filme");
+    // Höchster Wert (4 + 0) ergibt 100 %, 2 + 1 ergibt 75 %.
+    expect(weeks[10]?.querySelector(".activity-bar")).toHaveStyle({ height: "100%" });
+    expect(weeks[1]?.querySelector(".activity-bar")).toHaveStyle({ height: "75%" });
+
+    const running = screen.getByRole("list", { name: "Aktuell laufende Serien" });
+    expect(within(running).getByRole("link", { name: "Game of Thrones" })).toHaveAttribute(
+      "href",
+      "/titles/tv-1399",
+    );
+    expect(within(running).getByText("5 / 73 Episoden")).toBeInTheDocument();
+    const progress = within(running).getByRole("progressbar", {
+      name: "Fortschritt Game of Thrones",
+    });
+    expect(progress).toHaveAttribute("value", "5");
+    expect(progress).toHaveAttribute("max", "73");
+
+    expect(screen.queryByRole("heading", { name: "Vergleich" })).not.toBeInTheDocument();
+    expect(requestedUrls(fetchMock)).toEqual(["/api/users/anna/profile", "/api/users/anna/stats"]);
+  });
+
+  it("zeigt auf der Freundesseite den Vergleich mit den eigenen Stats", async () => {
+    const fetchMock = mockRoutes({
+      "/api/users/bruno/profile": { body: brunoProfile },
+      "/api/users/bruno/stats": { body: brunoStats },
+      "/api/users/anna/stats": { body: annaStats },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("heading", { name: "Vergleich" })).toBeInTheDocument();
+    expect(screen.getByText("Befreundet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Profil bearbeiten" })).not.toBeInTheDocument();
+    // Avatar nur mit https; sonst Platzhalter ohne Bild.
+    expect(screen.queryByRole("img", { name: /Avatar/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Keine laufenden Serien.")).toBeInTheDocument();
+
+    const table = screen.getByRole("table");
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent);
+    expect(headers).toEqual(["Kennzahl", "Du", "Bruno Beispiel"]);
+    const rows = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => Array.from(row.querySelectorAll("th, td"), (cell) => cell.textContent));
+    expect(rows).toEqual([
+      ["Filme", "12", "30"],
+      ["Serien", "3", "7"],
+      ["Episoden", "140", "400"],
+      ["Sehzeit (geschätzt)", "120.5 Std.", "310 Std."],
+      ["Top-Genre", "Drama", "Komödie"],
+    ]);
+    expect(requestedUrls(fetchMock).sort()).toEqual([
+      "/api/users/anna/stats",
+      "/api/users/bruno/profile",
+      "/api/users/bruno/stats",
+    ]);
+  });
+
+  it("zeigt für anonyme Betrachter Stats, aber keinen Vergleich und keinen Beziehungsstatus", async () => {
+    const fetchMock = mockRoutes({
+      "/api/users/bruno/profile": { body: { ...brunoProfile, relation: "none" } },
+      "/api/users/bruno/stats": { body: brunoStats },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername={null} />);
+
+    expect(await screen.findByRole("heading", { name: "Statistiken" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Vergleich" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nicht befreundet")).not.toBeInTheDocument();
+    expect(requestedUrls(fetchMock)).toEqual([
+      "/api/users/bruno/profile",
+      "/api/users/bruno/stats",
+    ]);
+  });
+
+  it("zeigt ohne Stats-Freigabe keinen Stats-Bereich und lädt keine Stats", async () => {
+    const fetchMock = mockRoutes({
+      "/api/users/bruno/profile": {
+        body: { ...brunoProfile, relation: "outgoing", can: { stats: false, watchlists: false } },
+      },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Bruno Beispiel" })).toBeVisible();
+    expect(screen.getByText("Freundschaftsanfrage gesendet")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Statistiken" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Vergleich" })).not.toBeInTheDocument();
+    expect(requestedUrls(fetchMock)).toEqual(["/api/users/bruno/profile"]);
+  });
+
+  it("zeigt bei 404 die Ansicht «Profil nicht gefunden oder nicht freigegeben»", async () => {
+    mockRoutes({
+      "/api/users/geheim/profile": { status: 404, body: { error: { code: "NOT_FOUND" } } },
+    });
+
+    render(<UserProfile username="geheim" viewerUsername={null} />);
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Profil nicht gefunden oder nicht freigegeben",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Statistiken" })).not.toBeInTheDocument();
+  });
+
+  it("zeigt leere Stats mit 0-Werten ohne Fehler", async () => {
+    mockRoutes({
+      "/api/users/anna/profile": { body: { ...annaProfile, avatarUrl: null } },
+      "/api/users/anna/stats": { body: emptyStats },
+    });
+
+    render(<UserProfile username="anna" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("heading", { name: "Statistiken" })).toBeInTheDocument();
+    expect(within(figure("Filme gesehen")).getByText("0")).toBeInTheDocument();
+    expect(within(figure("Episoden gesehen")).getByText("0")).toBeInTheDocument();
+    expect(figure("Sehzeit")).toHaveTextContent("0 Std. (geschätzt)");
+    expect(screen.getByText("Noch keine Genres.")).toBeInTheDocument();
+    expect(screen.getByText("Keine laufenden Serien.")).toBeInTheDocument();
+    const weeks = within(
+      screen.getByRole("list", { name: "Aktivität der letzten 12 Wochen" }),
+    ).getAllByRole("listitem");
+    expect(weeks).toHaveLength(12);
+    for (const week of weeks) {
+      expect(week.querySelector(".activity-bar")).toHaveStyle({ height: "0%" });
+    }
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("vergleicht mit unvollständigen Stats-Antworten ohne Fehler", async () => {
+    mockRoutes({
+      "/api/users/bruno/profile": { body: brunoProfile },
+      "/api/users/bruno/stats": { body: {} },
+      "/api/users/anna/stats": { body: emptyStats },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername="anna" />);
+
+    const table = await screen.findByRole("table");
+    const genreRow = within(table).getByRole("rowheader", { name: "Top-Genre" }).closest("tr");
+    expect(genreRow).toHaveTextContent("Top-Genre––");
+    expect(screen.getByText("Keine Aktivität.")).toBeInTheDocument();
+  });
+
+  it("meldet einen Fehler, wenn die API nicht erreichbar ist", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Netzwerkfehler");
+      }),
+    );
+
+    render(<UserProfile username="anna" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Das Profil konnte gerade nicht geladen werden.",
+    );
+  });
+});

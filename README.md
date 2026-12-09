@@ -355,7 +355,7 @@ Auth-Oberfläche:
 
 - `/registrieren` und `/login`: Formulare mit Client-Validierung analog API (Passwort mind. 10
   Zeichen) und deutschen Fehlermeldungen (409, 401, 429). Nach Erfolg Weiterleitung auf `next`.
-- Navigation: eingeloggt «Watchlists», «Freunde», Anzeigename (Link auf `/profil`), «Einstellungen» und «Abmelden» (POST `/api/auth/logout`,
+- Navigation: eingeloggt «Watchlists», «Freunde», «Mein Profil» (`/u/<username>`), Anzeigename (Link auf `/profil`), «Einstellungen» und «Abmelden» (POST `/api/auth/logout`,
   danach `/login`), sonst «Anmelden» und «Registrieren».
 - `getCurrentUser()` (`lib/session.ts`) ruft in Server Components `/auth/me` mit dem Session-Cookie auf.
 - Routenschutz in `proxy.ts` (Next.js 16, früher `middleware.ts`): Geschützte Pfade
@@ -382,6 +382,14 @@ Auth-Oberfläche:
   Benutzername (GET `/api/users/search`, ab 2 Zeichen, 300 ms entprellt) mit Aktion je `relation`
   («Anfrage senden», «Angefragt», «Annehmen», «Befreundet»). Daten werden im Browser geladen und
   nach jeder Aktion aktualisiert; deutsche Fehlermeldungen für 400, 404, 409, 429 und 5xx.
+  Namen in den Listen verlinken auf die Profilseite `/u/<username>`.
+- `/u/<username>` (öffentlich, nicht in `PROTECTED_PATHS`; anonym nur, was auf «Alle» steht): Kopf mit
+  Avatar (nur https, `referrerPolicy="no-referrer"`), Anzeigename, Username, «Mitglied seit» und
+  Beziehungsstatus. Mit `can.stats` Kennzahlen (Filme, Serien gesehen/begonnen, Episoden, Sehzeit
+  «geschätzt»), Top-Genres, Aktivität der letzten 12 Wochen als CSS-Balken und laufende Serien mit
+  Fortschritt und Link auf `/titles/:id`. Eingeloggt auf fremden Profilen zusätzlich ein Vergleich
+  (eigene Stats über `/api/users/<eigener username>/stats`). Daten lädt der Browser über
+  `/api/users/:username/profile` bzw. `…/stats`; 404 zeigt «Profil nicht gefunden oder nicht freigegeben».
 - Lokal: In `.env` der API `WEB_URL="http://localhost:3000"` und `COOKIE_SECURE="false"` setzen.
 
 Watchlist-Oberfläche (geschützt wie `/profil`, Fehler wie 409 auf Deutsch):

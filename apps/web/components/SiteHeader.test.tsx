@@ -42,6 +42,7 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: "Anna Muster" })).toHaveAttribute("href", "/profil");
     expect(screen.getByRole("link", { name: "Watchlists" })).toHaveAttribute("href", "/watchlists");
     expect(screen.getByRole("link", { name: "Freunde" })).toHaveAttribute("href", "/freunde");
+    expect(screen.getByRole("link", { name: "Mein Profil" })).toHaveAttribute("href", "/u/anna");
     expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
       "href",
       "/einstellungen/privatsphaere",
