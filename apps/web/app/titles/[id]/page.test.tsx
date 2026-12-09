@@ -269,4 +269,13 @@ describe("Titel-Detailseite", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("konnten gerade nicht geladen werden");
   });
+
+  it("zeigt den Fehlerzustand, wenn die API-Anfrage in ein Timeout läuft", async () => {
+    mockApi(() => new DOMException("The operation timed out.", "TimeoutError"));
+
+    await renderTitle("movie-603");
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Titel nicht verfügbar");
+    expect(screen.getByRole("alert")).toHaveTextContent("konnten gerade nicht geladen werden");
+  });
 });
