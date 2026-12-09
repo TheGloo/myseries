@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import styles from "./Pagination.module.css";
+
 interface PaginationProps {
   query: string;
   page: number;
@@ -20,7 +22,7 @@ export function Pagination({ query, page, totalPages }: PaginationProps) {
     return null;
   }
   return (
-    <nav aria-label="Seiten" className="pagination">
+    <nav aria-label="Seiten" className={styles.pagination}>
       {page > 1 ? (
         <Link href={pageHref(query, page - 1)} rel="prev">
           Zurück

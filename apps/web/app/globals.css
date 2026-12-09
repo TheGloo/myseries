@@ -564,13 +564,6 @@ input[type="radio"] {
   color: var(--color-text-muted);
 }
 
-.pagination {
-  display: flex;
-  gap: var(--space-4);
-  justify-content: center;
-  margin-top: var(--space-5);
-}
-
 .backdrop {
   position: relative;
   width: 100%;
@@ -869,100 +862,4 @@ input[type="radio"] {
 
 .currently-watching a {
   flex: 1;
-}
-
-.notification-bell {
-  position: relative;
-}
-
-.notification-bell-button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  background: transparent;
-  color: var(--color-text);
-  border: 0;
-  padding: var(--space-1);
-  cursor: pointer;
-}
-
-.notification-badge {
-  position: absolute;
-  top: -0.35rem;
-  right: -0.6rem;
-  min-width: 1.25rem;
-  padding: 0 0.3rem;
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
-  color: var(--color-accent-contrast);
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  line-height: 1.25rem;
-  text-align: center;
-}
-
-.notification-panel {
-  position: absolute;
-  right: 0;
-  top: calc(100% + var(--space-2));
-  z-index: 20;
-  width: min(22rem, 90vw);
-  max-height: 24rem;
-  overflow-y: auto;
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
-}
-
-.notification-panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0.6rem var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.notification-mark-all {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  color: var(--color-accent);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.notification-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.notification-list li + li {
-  border-top: 1px solid var(--color-border);
-}
-
-.site-header .notification-list a {
-  display: block;
-  padding: 0.6rem var(--space-3);
-  color: var(--color-text);
-}
-
-.site-header .notification-list a:hover,
-.site-header .notification-list a:focus-visible {
-  background: var(--color-surface-2);
-}
-
-.notification-empty,
-.notification-error {
-  margin: 0;
-  padding: var(--space-3);
-  color: var(--color-text-muted);
-}
-
-.notification-error {
-  color: var(--color-danger);
 }

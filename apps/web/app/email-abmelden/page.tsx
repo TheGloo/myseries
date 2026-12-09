@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 
 import { UnsubscribeForm } from "@/components/UnsubscribeForm";
 
+import styles from "./page.module.css";
+
 export const metadata: Metadata = {
   title: "E-Mails abbestellen – MySeries",
   // Der Token steht in der URL: Seite nicht indexieren und keinen Referrer weitergeben.
@@ -17,7 +19,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
   const token = typeof raw === "string" && raw.length > 0 && raw.length <= 200 ? raw : null;
 
   return (
-    <main className="auth-page">
+    <main className={styles.page}>
       <h1>E-Mail-Benachrichtigungen abbestellen</h1>
       <UnsubscribeForm token={token} />
     </main>
