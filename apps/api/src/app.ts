@@ -2,6 +2,7 @@ import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import { type PrismaClient, getPrisma } from "@myseries/db";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import { alertRoutes } from "./alerts/index.js";
 import { authPlugin } from "./auth/plugin.js";
 import { authRoutes } from "./auth/routes.js";
 import { meRoutes } from "./routes/me.js";
@@ -119,6 +120,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   void app.register(watchlistRoutes, { prisma, catalog });
   void app.register(progressRoutes, { prefix: "/me/progress", prisma });
+  void app.register(alertRoutes, { prisma });
 
   return app;
 }

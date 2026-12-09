@@ -31,8 +31,12 @@ model User {
   passwordResetTokens PasswordResetToken[]
   watchlists          Watchlist[]
   episodeProgress     EpisodeProgress[]
-  sentFriendships    Friendship[]         @relation("FriendshipRequester")
-  receivedFriendships Friendship[]         @relation("FriendshipAddressee")
+  sentFriendships     Friendship[]          @relation("FriendshipRequester")
+  receivedFriendships Friendship[]          @relation("FriendshipAddressee")
+  alertPreferences    UserAlertPreferences?
+  titleAlertSettings  TitleAlertSetting[]
+  notifications       Notification[]
+  emailDeliveries     EmailDelivery[]
 }
 
 /// Sichtbarkeit eines Profilbereichs (siehe apps/api/src/friends/visibility.ts).
@@ -105,7 +109,7 @@ enum TitleType {
 }
 
 model Title {
-  id                    String          @id @default(cuid())
+  id                    String              @id @default(cuid())
   tmdbId                Int
   type                  TitleType
   name                  String
@@ -125,11 +129,13 @@ model Title {
   fetchedAt             DateTime
   /// Zeitpunkt der letzten Änderungsprüfung (ContentEvent-Erkennung).
   lastCheckedAt         DateTime?
-  createdAt             DateTime        @default(now())
-  updatedAt             DateTime        @updatedAt
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
   seasons               Season[]
   contentEvents         ContentEvent[]
   watchlistItems        WatchlistItem[]
+  alertSettings         TitleAlertSetting[]
+  notifications         Notification[]
 
   @@unique([type, tmdbId])
 }
@@ -199,6 +205,9 @@ model ContentEvent {
   /// Fachlicher Schlüssel zur Deduplizierung pro Titel (siehe apps/api/src/tracker/detect.ts).
   dedupeKey     String
   detectedAt    DateTime         @default(now())
+  /// Zeitpunkt, zu dem die Benachrichtigungen für dieses Ereignis erzeugt wurden (null = offen).
+  notifiedAt    DateTime?
+  notifications Notification[]
 
   @@unique([titleId, dedupeKey])
   @@index([detectedAt])
@@ -253,4 +262,96 @@ model EpisodeProgress {
 
   @@unique([userId, episodeId])
   @@index([episodeId])
+}
+
+/// Alerts: globale Einstellungen eines Users (1:1). Fehlt der Datensatz, gelten die Defaults
+/// (siehe apps/api/src/alerts/settings.ts).
+model UserAlertPreferences {
+  userId             String   @id
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  newSeason          Boolean  @default(true)
+  newEpisode         Boolean  @default(true)
+  releaseDate        Boolean  @default(true)
+  emailEnabled       Boolean  @default(true)
+  /// Erinnerung so viele Tage vor einem Termin (0–30); null = keine Erinnerung.
+  reminderDaysBefore Int?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+/// Alerts: Einstellungen eines Users für einen einzelnen Titel. Null-Werte übernehmen die
+/// globalen Einstellungen; enabled=false schaltet alle Alerts für den Titel aus.
+model TitleAlertSetting {
+  id                 String   @id @default(cuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  titleId            String
+  title              Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  enabled            Boolean  @default(true)
+  newSeason          Boolean?
+  newEpisode         Boolean?
+  releaseDate        Boolean?
+  /// true: reminderDaysBefore dieses Datensatzes gilt statt des globalen Werts (null = aus).
+  reminderOverride   Boolean  @default(false)
+  /// Nur wirksam mit reminderOverride=true: Tage vor dem Termin (0–30), null = keine Erinnerung.
+  reminderDaysBefore Int?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([userId, titleId])
+  @@index([titleId])
+}
+
+enum NotificationKind {
+  CONTENT_EVENT
+  REMINDER
+}
+
+/// Alerts: Benachrichtigung eines Users (In-App, optional per E-Mail gebündelt).
+model Notification {
+  id              String           @id @default(cuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind            NotificationKind
+  contentEventId  String?
+  contentEvent    ContentEvent?    @relation(fields: [contentEventId], references: [id], onDelete: SetNull)
+  titleId         String
+  title           Title            @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  /// Betroffener Termin (z. B. Ausstrahlung), bei Erinnerungen massgebend.
+  eventDate       DateTime?
+  /// Anzeigedaten (Titelname, Staffel, Episode …) zum Zeitpunkt der Erzeugung.
+  payload         Json
+  /// Fachlicher Schlüssel zur Deduplizierung pro User.
+  dedupeKey       String
+  readAt          DateTime?
+  createdAt       DateTime         @default(now())
+  emailDeliveryId String?
+  emailDelivery   EmailDelivery?   @relation(fields: [emailDeliveryId], references: [id], onDelete: SetNull)
+  emailedAt       DateTime?
+  emailAttempts   Int              @default(0)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt, createdAt])
+  @@index([contentEventId])
+  @@index([titleId])
+  @@index([emailDeliveryId])
+}
+
+enum EmailDeliveryStatus {
+  SENT
+  FAILED
+}
+
+/// Alerts: Protokoll eines E-Mail-Versands (Sammelmail mit mehreren Benachrichtigungen).
+model EmailDelivery {
+  id                String              @id @default(cuid())
+  userId            String
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sentAt            DateTime            @default(now())
+  status            EmailDeliveryStatus
+  error             String?
+  notificationCount Int
+  notifications     Notification[]
+
+  @@index([userId, sentAt])
 }
