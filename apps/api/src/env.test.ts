@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { EnvValidationError, loadEnv } from "./env.js";
+import { EnvValidationError, loadEnv, parseTrustProxy } from "./env.js";
+
+describe("parseTrustProxy", () => {
+  it("versteht Boolean, Hop-Anzahl und IP-Listen", () => {
+    expect(parseTrustProxy("false")).toBe(false);
+    expect(parseTrustProxy("")).toBe(false);
+    expect(parseTrustProxy("true")).toBe(true);
+    expect(parseTrustProxy("1")).toBe(1);
+    expect(parseTrustProxy("10.0.0.0/8, 127.0.0.1")).toEqual(["10.0.0.0/8", "127.0.0.1"]);
+  });
+});
 
 const DATABASE_URL = "postgresql://user:geheim@localhost:5432/myseries";
 const TMDB_API_KEY = "tmdb-geheimer-key";
@@ -12,6 +22,9 @@ describe("loadEnv", () => {
     expect(env.HOST).toBe("0.0.0.0");
     expect(env.NODE_ENV).toBe("development");
     expect(env.LOG_LEVEL).toBe("info");
+    expect(env.WEB_URL).toBe("http://localhost:3000");
+    expect(env.COOKIE_SECURE).toBe(true);
+    expect(env.TRUST_PROXY).toBe(false);
     expect(env.TMDB_LANGUAGE).toBe("de-DE");
     expect(env.TMDB_API_KEY).toBe(TMDB_API_KEY);
     expect(env.TITLE_CACHE_TTL_HOURS).toBe(24);
@@ -22,6 +35,23 @@ describe("loadEnv", () => {
     expect(loadEnv({ DATABASE_URL, TMDB_API_KEY, TMDB_REGION: "DE" }).TMDB_REGION).toBe("DE");
     expect(() => loadEnv({ DATABASE_URL, TMDB_API_KEY, TMDB_REGION: "ch" })).toThrowError(
       /TMDB_REGION: ungültiger Wert/,
+    );
+  });
+
+  it("übernimmt COOKIE_SECURE=false und WEB_URL", () => {
+    const env = loadEnv({
+      DATABASE_URL,
+      TMDB_API_KEY,
+      COOKIE_SECURE: "false",
+      WEB_URL: "https://myseries.app",
+    });
+    expect(env.COOKIE_SECURE).toBe(false);
+    expect(env.WEB_URL).toBe("https://myseries.app");
+  });
+
+  it("lehnt ungültige COOKIE_SECURE-Werte ab", () => {
+    expect(() => loadEnv({ DATABASE_URL, TMDB_API_KEY, COOKIE_SECURE: "nein" })).toThrowError(
+      /COOKIE_SECURE/,
     );
   });
 

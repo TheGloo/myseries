@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { errorBody } from "../http/errors.js";
 import { parseTitleId, PUBLIC_TITLE_ID_PATTERN } from "./ids.js";
 import {
   CatalogUpstreamError,
@@ -39,15 +40,15 @@ const titleSchema = {
   },
 } as const;
 
-const ERROR_NAMES = { 400: "Bad Request", 404: "Not Found", 502: "Bad Gateway" } as const;
+const ERROR_CODES = { 400: "BAD_REQUEST", 404: "NOT_FOUND", 502: "TMDB_UNAVAILABLE" } as const;
 
+/** Antwortet im einheitlichen Fehlerformat (siehe http/errors.ts). */
 function sendError(
   reply: FastifyReply,
-  statusCode: keyof typeof ERROR_NAMES,
+  statusCode: keyof typeof ERROR_CODES,
   message: string,
 ): FastifyReply {
-  const error = ERROR_NAMES[statusCode];
-  return reply.code(statusCode).send({ statusCode, error, message });
+  return reply.code(statusCode).send(errorBody(ERROR_CODES[statusCode], message));
 }
 
 /** Registriert GET /titles/search und GET /titles/:id. */

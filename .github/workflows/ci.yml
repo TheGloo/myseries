@@ -31,7 +31,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # Zeigt auf den Postgres-Service-Container (Postgres 16).
+      # Wegwerf-Datenbank des Postgres-Service (Postgres 16) für die Integrationstests der API.
       DATABASE_URL: postgresql://myseries:myseries@localhost:5432/myseries?schema=public
     steps:
       - name: Checkout
