@@ -136,6 +136,35 @@ import { tmdbImageUrl } from "@/lib/format";
 - Hover und `:focus-visible`: Rahmen in `accent`, leichte Anhebung; bei
   `prefers-reduced-motion: reduce` ohne Bewegung.
 
+### AuthCard und Auth-Formulare
+
+`components/AuthCard.tsx` (Stile in `AuthCard.module.css`) ist der Rahmen für Login,
+Registrierung, Passwort vergessen/neu, E-Mail-Abmeldung und die 404-Seite.
+
+```tsx
+import { AuthCard } from "@/components/AuthCard";
+
+<AuthCard
+  title="Anmelden"
+  footer={{ text: "Noch kein Konto?", href: "/registrieren", label: "Registrieren" }}
+>
+  <LoginForm next={next} />
+</AuthCard>;
+```
+
+- Rendert das `<main>` der Seite, darin eine zentrierte Karte (`surface`, max. 28rem breit) mit
+  dem Schriftzug «MySeries» als Text, dem Titel als `<h1>` (beschriftet die Karte per
+  `aria-labelledby`), dem Inhalt und optional einem Fusszeilen-Link (`footer`).
+- Ab 360px ohne horizontales Scrollen: Karte `width: 100%`, Eingabefelder `width: 100%`, lange
+  Wörter brechen um (`overflow-wrap: anywhere`).
+- Formulare darin nutzen `components/AuthForm.module.css`: `.form` (Spalte mit Abstand),
+  `.submit` (Primär-Button über volle Breite, zusammen mit `.btn .btn-primary`), `.message`
+  (umrandete Box für `.error`/`.notice`), `.links` (Sekundär-Links).
+- Barrierefreiheit: Feldfehler über `FormField` (`id`, `aria-describedby`, `aria-invalid`),
+  Formularfehler mit `role="alert"`, Erfolg mit `role="status"`. Während des Absendens ist der
+  Button `disabled` mit `aria-busy="true"` und Lade-Text («Wird angemeldet …»); ein Ref sperrt
+  zusätzlich eine zweite Absendung, bis die Antwort da ist.
+
 ## Konventionen
 
 1. Seiten und Komponenten verwenden **nur Tokens** (`var(--color-…)`, `var(--space-…)` usw.),
@@ -234,11 +263,16 @@ Hinweise:
 - `auth-page` und `auth-form` wurden in MYS-66 zusätzlich aus `app/email-abmelden/page.tsx` und
   `components/UnsubscribeForm.tsx` (Rest, E-Mail-Abmeldung) entfernt; die globalen Regeln bleiben,
   bis MYS-61 die übrigen Verwendungen migriert hat.
+- MYS-71 hat `auth-page` aus `app/login`, `app/registrieren`, `app/passwort-vergessen` und
+  `app/passwort-neu` sowie `auth-form` aus `LoginForm`, `RegisterForm`, `ForgotPasswordForm` und
+  `ResetPasswordForm` entfernt (ersetzt durch `AuthCard` bzw. `AuthForm.module.css`). Übrig sind
+  die Verwendungen in Profil und Einstellungen (MYS-61); erst danach die globalen Regeln löschen.
 - `site-header` kam im Abschnitt nur als Elternselektor der Benachrichtigungsliste vor; die Klasse
   selbst steht im Abschnitt «Header, Footer» und gehört zu MYS-63. Ebenso gehören die Klassen
   dieses Abschnitts (`site-*`, `logout-*`, `theme-*`) zu MYS-63; sie sind keine Altklassen im
   Sinn dieses Inventars.
 - Kursiv markierte Dateien gehören einem anderen Task als die Klasse (geteilte Verwendung).
-- Rest-Stellen ohne Altklassen (`app/not-found.tsx`, `components/ProfileNotFound.tsx`,
+- Rest-Stellen ohne Altklassen (`app/not-found.tsx` – seit MYS-71 mit `AuthCard` –,
+  `components/ProfileNotFound.tsx`,
   `components/FormField.tsx`, `components/ReminderField.tsx`) nutzen nur Basis-Stile und mussten
   nicht migriert werden.

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { FormField } from "@/components/FormField";
 import {
@@ -16,12 +16,14 @@ import {
 } from "@/lib/auth";
 import { confirmPasswordReset } from "@/lib/auth-client";
 
+import styles from "./AuthForm.module.css";
+
 /** Ziel nach erfolgreichem Reset: Login mit Erfolgsmeldung. */
 export const RESET_SUCCESS_PATH = "/login?passwort=neu";
 
 function InvalidTokenNotice() {
   return (
-    <div role="alert" className="error">
+    <div role="alert" className={`error ${styles.message}`}>
       <p>Der Link ist ungültig oder abgelaufen.</p>
       <p>
         <Link href="/passwort-vergessen">Neuen Link anfordern</Link>
@@ -52,6 +54,8 @@ export function ResetPasswordForm({ token: initialToken }: { token: string | nul
   const [formError, setFormError] = useState<string | null>(null);
   const [invalidToken, setInvalidToken] = useState(false);
   const [pending, setPending] = useState(false);
+  // Sperre gegen Doppelabsendung (greift auch vor dem nächsten Render).
+  const submitting = useRef(false);
 
   useEffect(() => {
     stripTokenFromUrl();
@@ -66,6 +70,9 @@ export function ResetPasswordForm({ token: initialToken }: { token: string | nul
     if (!token) {
       return;
     }
+    if (submitting.current) {
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const input: NewPasswordInput = {
       password: String(data.get("password") ?? ""),
@@ -78,12 +85,14 @@ export function ResetPasswordForm({ token: initialToken }: { token: string | nul
       return;
     }
 
+    submitting.current = true;
     setPending(true);
     const result = await confirmPasswordReset(token, input.password);
     if (result.ok) {
       router.replace(RESET_SUCCESS_PATH);
       return;
     }
+    submitting.current = false;
     setPending(false);
     if (result.error.status === 400 && result.error.code === "INVALID_TOKEN") {
       setInvalidToken(true);
@@ -94,13 +103,13 @@ export function ResetPasswordForm({ token: initialToken }: { token: string | nul
 
   return (
     <form
-      className="auth-form"
+      className={styles.form}
       onSubmit={handleSubmit}
       noValidate
       aria-label="Neues Passwort setzen"
     >
       {formError ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${styles.message}`}>
           {formError}
         </p>
       ) : null}
@@ -124,7 +133,12 @@ export function ResetPasswordForm({ token: initialToken }: { token: string | nul
         maxLength={PASSWORD_MAX_LENGTH}
         error={errors.passwordConfirm}
       />
-      <button type="submit" disabled={pending}>
+      <button
+        type="submit"
+        className={`btn btn-primary ${styles.submit}`}
+        disabled={pending}
+        aria-busy={pending}
+      >
         {pending ? "Wird gespeichert …" : "Passwort speichern"}
       </button>
     </form>
