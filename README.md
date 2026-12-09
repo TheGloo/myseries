@@ -251,6 +251,10 @@ bzw. IP (`429`).
 - **Fehlerformat:** `{ "error": { "code": "…", "message": "…", "details"?: … } }`, z. B.
   `VALIDATION_ERROR` (400, `details` mit `path`/`message`), `INVALID_CREDENTIALS`, `UNAUTHENTICATED`,
   `INVALID_ORIGIN`, `EMAIL_TAKEN`, `USERNAME_TAKEN`, `INVALID_TOKEN`, `RATE_LIMITED`.
+- **Unerwartete Serverfehler (>= 500):** `{ "error": "internal_error", "requestId": "…" }`; der
+  Fehler wird mit `reqId` geloggt. Bei `NODE_ENV=production` nie `message` oder Stack, sonst
+  zusätzlich `message`. Bewusst geworfene Fachfehler wie `502 TMDB_UNAVAILABLE` behalten das
+  einheitliche Fehlerformat.
 
 ### TMDB-Client (`apps/api/src/tmdb`)
 

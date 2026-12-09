@@ -48,11 +48,35 @@ const clientErrorCodes: Record<number, string> = {
   429: "RATE_LIMITED",
 };
 
-export function errorHandler(
+/**
+ * Antwort auf unerwartete Serverfehler (Status >= 500). Enthält nie einen Stack und in
+ * production auch keine Message; über die requestId lässt sich der Logeintrag finden.
+ */
+export interface InternalErrorBody {
+  error: "internal_error";
+  requestId: string;
+  message?: string;
+}
+
+export interface ErrorHandlerOptions {
+  /** NODE_ENV=production: 5xx-Antworten enthalten weder message noch stack. */
+  production: boolean;
+}
+
+export type ErrorHandler = (
   error: FastifyError,
   request: FastifyRequest,
   reply: FastifyReply,
-): FastifyReply {
+) => FastifyReply;
+
+/**
+ * Zentraler Error-Handler. 4xx-Fehler behalten das Format {@link ErrorBody}. Bewusst
+ * geworfene {@link ApiError}s (auch 5xx wie TMDB_UNAVAILABLE) tragen eine kontrollierte
+ * Message ohne Interna und bleiben ebenfalls unverändert. Alle übrigen Fehler mit Status
+ * >= 500 werden mit reqId geloggt und als {@link InternalErrorBody} beantwortet.
+ */
+export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
+  return (error, request, reply) => {
   if (error instanceof ApiError) {
     return reply.status(error.statusCode).send(errorBody(error.code, error.message, error.details));
   }
@@ -67,15 +91,24 @@ export function errorHandler(
       .send(errorBody("VALIDATION_ERROR", "Die Eingaben sind ungültig.", details));
   }
 
+  const statusCode =
+    typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 600
+      ? error.statusCode
+      : 500;
+
   // Fehler von Fastify selbst (z. B. ungültiges JSON, zu grosser Body) mit 4xx-Status.
-  const statusCode = error.statusCode;
-  if (statusCode !== undefined && statusCode >= 400 && statusCode < 500) {
+  if (statusCode < 500) {
     const code = clientErrorCodes[statusCode] ?? "BAD_REQUEST";
     return reply.status(statusCode).send(errorBody(code, error.message));
   }
 
-  request.log.error({ err: error }, "Unerwarteter Fehler");
-  return reply.status(500).send(errorBody("INTERNAL_ERROR", "Interner Serverfehler."));
+  request.log.error({ err: error, reqId: request.id }, "Unerwarteter Fehler");
+  const body: InternalErrorBody = { error: "internal_error", requestId: request.id };
+  if (!options.production && typeof error.message === "string" && error.message !== "") {
+    body.message = error.message;
+  }
+  return reply.status(statusCode).send(body);
+  };
 }
 
 export function notFoundHandler(request: FastifyRequest, reply: FastifyReply): FastifyReply {
