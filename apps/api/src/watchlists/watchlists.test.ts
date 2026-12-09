@@ -1,0 +1,462 @@
+import { TitleType, getPrisma } from "@myseries/db";
+import type { FastifyInstance, LightMyRequestResponse } from "fastify";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "../app.js";
+import { SESSION_COOKIE_NAME } from "../auth/session.js";
+import { createTmdbMock, movie } from "../catalog/fixtures.test-utils.js";
+import { requireDatabaseInCi, resetDatabase } from "../test/db.js";
+import { TmdbNotFoundError } from "../tmdb/index.js";
+import { DEFAULT_WATCHLIST_NAME, MAX_WATCHLISTS_PER_USER } from "./service.js";
+
+const WEB_URL = "http://localhost:3000";
+const prisma = getPrisma();
+
+// Integrationstests gegen die Test-DB (DATABASE_URL, migriert); siehe auth.test.ts.
+const dbReady = await requireDatabaseInCi(prisma);
+
+const alice = { email: "alice@example.com", username: "alice", password: "sehr-geheimes-passwort" };
+const bob = { email: "bob@example.com", username: "bob", password: "noch-geheimeres-passwort" };
+
+let app: FastifyInstance;
+let tmdb: ReturnType<typeof createTmdbMock>;
+
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+
+function call(
+  method: Method,
+  url: string,
+  options: { token?: string; payload?: unknown; origin?: string } = {},
+) {
+  const headers: Record<string, string> = {};
+  if (method !== "GET") {
+    headers.origin = options.origin ?? WEB_URL;
+    headers["content-type"] = "application/json";
+  }
+  return app.inject({
+    method,
+    url,
+    headers,
+    payload: options.payload === undefined ? undefined : JSON.stringify(options.payload),
+    cookies: options.token === undefined ? {} : { [SESSION_COOKIE_NAME]: options.token },
+  });
+}
+
+function sessionToken(response: LightMyRequestResponse): string {
+  const value = response.cookies.find((cookie) => cookie.name === SESSION_COOKIE_NAME)?.value;
+  expect(value).toBeDefined();
+  return value ?? "";
+}
+
+async function register(user: typeof alice): Promise<string> {
+  const response = await call("POST", "/auth/register", { payload: user });
+  expect(response.statusCode).toBe(201);
+  return sessionToken(response);
+}
+
+async function createTitle(tmdbId: number, name = `Film ${tmdbId}`) {
+  return prisma.title.create({
+    data: { tmdbId, type: TitleType.MOVIE, name, genres: [], fetchedAt: new Date() },
+  });
+}
+
+async function lists(token: string) {
+  const response = await call("GET", "/watchlists", { token });
+  expect(response.statusCode).toBe(200);
+  return response.json().watchlists as { id: string; name: string; isDefault: boolean }[];
+}
+
+async function defaultListId(token: string): Promise<string> {
+  const found = (await lists(token)).find((list) => list.isDefault);
+  expect(found).toBeDefined();
+  return found?.id ?? "";
+}
+
+async function createList(token: string, name: string): Promise<string> {
+  const response = await call("POST", "/watchlists", { token, payload: { name } });
+  expect(response.statusCode).toBe(201);
+  return response.json().watchlist.id;
+}
+
+async function addItem(token: string, listId: string, titleId: string, status?: string) {
+  return call("POST", `/watchlists/${listId}/items`, { token, payload: { titleId, status } });
+}
+
+describe.skipIf(!dbReady)("Watchlist-API (mit Test-DB)", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    tmdb = createTmdbMock();
+    app = buildApp({ config: { webUrl: WEB_URL, cookieSecure: true }, prisma, tmdb });
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  describe("Standardliste", () => {
+    it("neuer User hat nach der Registrierung genau eine Standardliste", async () => {
+      const token = await register(alice);
+      const user = await prisma.user.findUniqueOrThrow({ where: { username: "alice" } });
+      const rows = await prisma.watchlist.findMany({ where: { userId: user.id } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ name: DEFAULT_WATCHLIST_NAME, isDefault: true });
+
+      const response = await lists(token);
+      expect(response).toEqual([
+        expect.objectContaining({ name: DEFAULT_WATCHLIST_NAME, isDefault: true, itemCount: 0 }),
+      ]);
+    });
+
+    it("parallele GET /watchlists erzeugen für Bestandsuser genau eine Standardliste", async () => {
+      const token = await register(alice);
+      await prisma.watchlist.deleteMany({});
+
+      const responses = await Promise.all(
+        Array.from({ length: 8 }, () => call("GET", "/watchlists", { token })),
+      );
+      for (const response of responses) {
+        expect(response.statusCode).toBe(200);
+        expect(response.json().watchlists).toHaveLength(1);
+      }
+      expect(await prisma.watchlist.count({ where: { isDefault: true } })).toBe(1);
+    });
+
+    it("Standardliste löschen liefert 409, umbenennen ist erlaubt", async () => {
+      const token = await register(alice);
+      const id = await defaultListId(token);
+
+      const del = await call("DELETE", `/watchlists/${id}`, { token });
+      expect(del.statusCode).toBe(409);
+      expect(del.json().error.code).toBe("DEFAULT_WATCHLIST");
+
+      const rename = await call("PATCH", `/watchlists/${id}`, {
+        token,
+        payload: { name: "Alles" },
+      });
+      expect(rename.statusCode).toBe(200);
+      expect(rename.json().watchlist).toMatchObject({ name: "Alles", isDefault: true });
+    });
+  });
+
+  describe("Listen-CRUD", () => {
+    it("legt an, liest, benennt um und löscht", async () => {
+      const token = await register(alice);
+
+      const created = await call("POST", "/watchlists", { token, payload: { name: "  Krimis  " } });
+      expect(created.statusCode).toBe(201);
+      const list = created.json().watchlist;
+      expect(list).toMatchObject({ name: "Krimis", isDefault: false, itemCount: 0 });
+
+      expect((await lists(token)).map((l) => l.name)).toEqual([DEFAULT_WATCHLIST_NAME, "Krimis"]);
+
+      const read = await call("GET", `/watchlists/${list.id}`, { token });
+      expect(read.statusCode).toBe(200);
+      expect(read.json()).toMatchObject({ watchlist: { id: list.id, name: "Krimis" }, items: [] });
+
+      const renamed = await call("PATCH", `/watchlists/${list.id}`, {
+        token,
+        payload: { name: "Thriller" },
+      });
+      expect(renamed.statusCode).toBe(200);
+      expect(renamed.json().watchlist.name).toBe("Thriller");
+
+      const deleted = await call("DELETE", `/watchlists/${list.id}`, { token });
+      expect(deleted.statusCode).toBe(204);
+      expect((await call("GET", `/watchlists/${list.id}`, { token })).statusCode).toBe(404);
+    });
+
+    it("doppelter Name liefert 409 (anlegen und umbenennen)", async () => {
+      const token = await register(alice);
+      await createList(token, "Krimis");
+      const other = await createList(token, "Doku");
+
+      const dup = await call("POST", "/watchlists", { token, payload: { name: "Krimis" } });
+      expect(dup.statusCode).toBe(409);
+      expect(dup.json().error.code).toBe("WATCHLIST_NAME_TAKEN");
+
+      const rename = await call("PATCH", `/watchlists/${other}`, {
+        token,
+        payload: { name: "Krimis" },
+      });
+      expect(rename.statusCode).toBe(409);
+    });
+
+    it("gleicher Name bei verschiedenen Usern ist erlaubt", async () => {
+      const aliceToken = await register(alice);
+      const bobToken = await register(bob);
+      await createList(aliceToken, "Krimis");
+      await createList(bobToken, "Krimis");
+    });
+
+    it("validiert den Namen (1–60 Zeichen)", async () => {
+      const token = await register(alice);
+      for (const name of ["", "   ", "x".repeat(61), 42]) {
+        const response = await call("POST", "/watchlists", { token, payload: { name } });
+        expect(response.statusCode).toBe(400);
+        expect(response.json().error.code).toBe("VALIDATION_ERROR");
+      }
+      const ok = await call("POST", "/watchlists", { token, payload: { name: "x".repeat(60) } });
+      expect(ok.statusCode).toBe(201);
+    });
+
+    it(`begrenzt auf ${MAX_WATCHLISTS_PER_USER} Listen pro User`, async () => {
+      const token = await register(alice);
+      const user = await prisma.user.findUniqueOrThrow({ where: { username: "alice" } });
+      await prisma.watchlist.createMany({
+        data: Array.from({ length: MAX_WATCHLISTS_PER_USER - 1 }, (_, i) => ({
+          userId: user.id,
+          name: `Liste ${i}`,
+        })),
+      });
+      const response = await call("POST", "/watchlists", { token, payload: { name: "Zu viel" } });
+      expect(response.statusCode).toBe(409);
+      expect(response.json().error.code).toBe("WATCHLIST_LIMIT_REACHED");
+    });
+  });
+
+  describe("Einträge", () => {
+    it("fügt hinzu, doppelt 409, unbekannter Titel 404", async () => {
+      const token = await register(alice);
+      const listId = await defaultListId(token);
+      await createTitle(603, "The Matrix");
+
+      const added = await addItem(token, listId, "movie-603");
+      expect(added.statusCode).toBe(201);
+      expect(added.json().item).toMatchObject({
+        watchlistId: listId,
+        titleId: "movie-603",
+        status: "PLANNED",
+        title: { id: "movie-603", type: "movie", tmdbId: 603, name: "The Matrix" },
+      });
+
+      const dup = await addItem(token, listId, "movie-603");
+      expect(dup.statusCode).toBe(409);
+      expect(dup.json().error.code).toBe("ALREADY_IN_WATCHLIST");
+
+      tmdb.getMovie.mockRejectedValue(new TmdbNotFoundError("nicht gefunden"));
+      const unknown = await addItem(token, listId, "movie-999999");
+      expect(unknown.statusCode).toBe(404);
+      expect(unknown.json().error.code).toBe("NOT_FOUND");
+
+      const invalid = await addItem(token, listId, "buch-1");
+      expect(invalid.statusCode).toBe(400);
+    });
+
+    it("lädt einen noch nicht zwischengespeicherten Titel über den Katalog", async () => {
+      const token = await register(alice);
+      const listId = await defaultListId(token);
+      tmdb.getMovie.mockResolvedValue(movie(550));
+
+      const added = await addItem(token, listId, "movie-550", "WATCHING");
+      expect(added.statusCode).toBe(201);
+      expect(added.json().item).toMatchObject({ titleId: "movie-550", status: "WATCHING" });
+      expect(tmdb.getMovie).toHaveBeenCalledWith(550);
+    });
+
+    it("ändert den Status, filtert nach Status und entfernt", async () => {
+      const token = await register(alice);
+      const listId = await defaultListId(token);
+      await createTitle(1);
+      await createTitle(2);
+      const first = (await addItem(token, listId, "movie-1")).json().item;
+      await addItem(token, listId, "movie-2", "WATCHED");
+
+      const patched = await call("PATCH", `/watchlists/${listId}/items/${first.id}`, {
+        token,
+        payload: { status: "WATCHING" },
+      });
+      expect(patched.statusCode).toBe(200);
+      expect(patched.json().item.status).toBe("WATCHING");
+
+      const watching = await call("GET", `/watchlists/${listId}?status=WATCHING`, { token });
+      expect(watching.statusCode).toBe(200);
+      expect(watching.json().items.map((i: { titleId: string }) => i.titleId)).toEqual(["movie-1"]);
+      expect(watching.json().watchlist.itemCount).toBe(2);
+
+      const all = await call("GET", `/watchlists/${listId}`, { token });
+      expect(all.json().items).toHaveLength(2);
+
+      const invalidFilter = await call("GET", `/watchlists/${listId}?status=DONE`, { token });
+      expect(invalidFilter.statusCode).toBe(400);
+      expect(invalidFilter.json().error.code).toBe("VALIDATION_ERROR");
+
+      const invalidStatus = await call("PATCH", `/watchlists/${listId}/items/${first.id}`, {
+        token,
+        payload: { status: "done" },
+      });
+      expect(invalidStatus.statusCode).toBe(400);
+
+      const empty = await call("PATCH", `/watchlists/${listId}/items/${first.id}`, {
+        token,
+        payload: {},
+      });
+      expect(empty.statusCode).toBe(400);
+
+      const removed = await call("DELETE", `/watchlists/${listId}/items/${first.id}`, { token });
+      expect(removed.statusCode).toBe(204);
+      const again = await call("DELETE", `/watchlists/${listId}/items/${first.id}`, { token });
+      expect(again.statusCode).toBe(404);
+      expect((await call("GET", `/watchlists/${listId}`, { token })).json().items).toHaveLength(1);
+    });
+
+    it("verschiebt in eine eigene Liste, Duplikat im Ziel 409", async () => {
+      const token = await register(alice);
+      const source = await defaultListId(token);
+      const target = await createList(token, "Später");
+      await createTitle(1);
+      await createTitle(2);
+      const item = (await addItem(token, source, "movie-1")).json().item;
+      await addItem(token, target, "movie-2");
+
+      const moved = await call("PATCH", `/watchlists/${source}/items/${item.id}`, {
+        token,
+        payload: { watchlistId: target, status: "WATCHED" },
+      });
+      expect(moved.statusCode).toBe(200);
+      expect(moved.json().item).toMatchObject({
+        id: item.id,
+        watchlistId: target,
+        status: "WATCHED",
+      });
+      expect((await call("GET", `/watchlists/${source}`, { token })).json().items).toHaveLength(0);
+      expect((await call("GET", `/watchlists/${target}`, { token })).json().items).toHaveLength(2);
+
+      // Alte Liste in der URL passt nicht mehr zum Eintrag.
+      const stale = await call("PATCH", `/watchlists/${source}/items/${item.id}`, {
+        token,
+        payload: { status: "PLANNED" },
+      });
+      expect(stale.statusCode).toBe(404);
+
+      const back = (await addItem(token, source, "movie-1")).json().item;
+      const dup = await call("PATCH", `/watchlists/${source}/items/${back.id}`, {
+        token,
+        payload: { watchlistId: target },
+      });
+      expect(dup.statusCode).toBe(409);
+      expect(dup.json().error.code).toBe("ALREADY_IN_WATCHLIST");
+    });
+
+    it("GET /titles/:id/watchlist-membership listet die eigenen Listen mit dem Titel", async () => {
+      const aliceToken = await register(alice);
+      const bobToken = await register(bob);
+      const aliceDefault = await defaultListId(aliceToken);
+      const aliceOther = await createList(aliceToken, "Favoriten");
+      await createTitle(603);
+      await addItem(aliceToken, aliceDefault, "movie-603");
+      await addItem(aliceToken, aliceOther, "movie-603", "WATCHED");
+      await addItem(bobToken, await defaultListId(bobToken), "movie-603");
+
+      const response = await call("GET", "/titles/movie-603/watchlist-membership", {
+        token: aliceToken,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        titleId: "movie-603",
+        memberships: [
+          { watchlistId: aliceDefault, isDefault: true, status: "PLANNED" },
+          { watchlistId: aliceOther, watchlistName: "Favoriten", status: "WATCHED" },
+        ],
+      });
+      expect(response.json().memberships).toHaveLength(2);
+
+      const none = await call("GET", "/titles/tv-1/watchlist-membership", { token: aliceToken });
+      expect(none.statusCode).toBe(200);
+      expect(none.json().memberships).toEqual([]);
+
+      const invalid = await call("GET", "/titles/x-1/watchlist-membership", { token: aliceToken });
+      expect(invalid.statusCode).toBe(400);
+    });
+  });
+
+  describe("Zugriffsschutz", () => {
+    it("ohne Session liefern alle Routen 401", async () => {
+      const requests: [Method, string, unknown?][] = [
+        ["GET", "/watchlists"],
+        ["POST", "/watchlists", { name: "X" }],
+        ["GET", "/watchlists/abc"],
+        ["PATCH", "/watchlists/abc", { name: "X" }],
+        ["DELETE", "/watchlists/abc"],
+        ["POST", "/watchlists/abc/items", { titleId: "movie-1" }],
+        ["PATCH", "/watchlists/abc/items/def", { status: "WATCHED" }],
+        ["DELETE", "/watchlists/abc/items/def"],
+        ["GET", "/titles/movie-1/watchlist-membership"],
+      ];
+      for (const [method, url, payload] of requests) {
+        const response = await call(method, url, { payload });
+        expect(response.statusCode, `${method} ${url}`).toBe(401);
+        expect(response.json().error.code).toBe("UNAUTHENTICATED");
+      }
+    });
+
+    it("falscher Origin liefert 403", async () => {
+      const token = await register(alice);
+      const response = await call("POST", "/watchlists", {
+        token,
+        payload: { name: "X" },
+        origin: "https://evil.example.com",
+      });
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe("INVALID_ORIGIN");
+    });
+
+    it("fremde Listen und Einträge liefern 404 und bleiben unverändert", async () => {
+      const aliceToken = await register(alice);
+      const bobToken = await register(bob);
+      const aliceList = await createList(aliceToken, "Privat");
+      await createTitle(1);
+      const aliceItem = (await addItem(aliceToken, aliceList, "movie-1")).json().item;
+      const bobList = await defaultListId(bobToken);
+
+      const attempts: [Method, string, unknown?][] = [
+        ["GET", `/watchlists/${aliceList}`],
+        ["PATCH", `/watchlists/${aliceList}`, { name: "Gehackt" }],
+        ["DELETE", `/watchlists/${aliceList}`],
+        ["POST", `/watchlists/${aliceList}/items`, { titleId: "movie-1" }],
+        ["PATCH", `/watchlists/${aliceList}/items/${aliceItem.id}`, { status: "WATCHED" }],
+        ["DELETE", `/watchlists/${aliceList}/items/${aliceItem.id}`],
+        // Fremdes Item über die eigene Liste ansprechen.
+        ["PATCH", `/watchlists/${bobList}/items/${aliceItem.id}`, { status: "WATCHED" }],
+        ["DELETE", `/watchlists/${bobList}/items/${aliceItem.id}`],
+        ["GET", "/watchlists/gibt-es-nicht"],
+      ];
+      for (const [method, url, payload] of attempts) {
+        const response = await call(method, url, { token: bobToken, payload });
+        expect(response.statusCode, `${method} ${url}`).toBe(404);
+        expect(response.json().error.code).toBe("NOT_FOUND");
+      }
+
+      const list = await prisma.watchlist.findUniqueOrThrow({
+        where: { id: aliceList },
+        include: { items: true },
+      });
+      expect(list.name).toBe("Privat");
+      expect(list.items).toEqual([
+        expect.objectContaining({ id: aliceItem.id, status: "PLANNED" }),
+      ]);
+    });
+
+    it("Verschieben in eine fremde Liste liefert 404", async () => {
+      const aliceToken = await register(alice);
+      const bobToken = await register(bob);
+      const aliceList = await defaultListId(aliceToken);
+      const bobList = await defaultListId(bobToken);
+      await createTitle(1);
+      const item = (await addItem(aliceToken, aliceList, "movie-1")).json().item;
+
+      const response = await call("PATCH", `/watchlists/${aliceList}/items/${item.id}`, {
+        token: aliceToken,
+        payload: { watchlistId: bobList },
+      });
+      expect(response.statusCode).toBe(404);
+      expect(await prisma.watchlistItem.count({ where: { watchlistId: bobList } })).toBe(0);
+      expect(
+        (await prisma.watchlistItem.findUniqueOrThrow({ where: { id: item.id } })).watchlistId,
+      ).toBe(aliceList);
+    });
+  });
+});
