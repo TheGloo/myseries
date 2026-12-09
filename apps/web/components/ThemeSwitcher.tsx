@@ -4,6 +4,8 @@ import { type KeyboardEvent, useRef, useState } from "react";
 
 import { applyThemeInDocument, type Theme, THEMES } from "@/lib/theme";
 
+import styles from "./ThemeSwitcher.module.css";
+
 const THEME_LABELS: Record<Theme, string> = {
   bordeaux: "Bordeaux",
   toxic: "Toxic",
@@ -58,7 +60,7 @@ export function ThemeSwitcher({ initialTheme }: ThemeSwitcherProps) {
   }
 
   return (
-    <div className="theme-switcher" role="radiogroup" aria-label="Farbthema">
+    <div className={styles.switcher} role="radiogroup" aria-label="Farbthema">
       {THEMES.map((option, index) => {
         const checked = option === theme;
         return (
@@ -73,7 +75,7 @@ export function ThemeSwitcher({ initialTheme }: ThemeSwitcherProps) {
             aria-label={THEME_LABELS[option]}
             title={THEME_LABELS[option]}
             tabIndex={checked ? 0 : -1}
-            className={`theme-swatch theme-swatch-${option}`}
+            className={`${styles.swatch} ${styles[option]}`}
             onClick={() => applyTheme(option)}
             onKeyDown={(event) => handleKeyDown(event, index)}
           />
