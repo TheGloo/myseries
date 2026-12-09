@@ -288,7 +288,7 @@ Unbekannter Titel/Staffel `404`, Film bei Staffel-Routen `400 NOT_A_SERIES`, ung
 
 ### Tracker (`apps/api/src/tracker`)
 
-Der Worker gleicht periodisch alle Titel mit TMDB ab und erkennt dabei neue Inhalte
+Der Worker gleicht periodisch alle Titel in Watchlists mit TMDB ab und erkennt dabei neue Inhalte
 (`TRACKER_ENABLED`, `TRACKER_INTERVAL_HOURS`, `TRACKER_CONCURRENCY`, `TRACKER_DELAY_MS`). Manuell:
 `pnpm --filter api tracker:run [--title <type-tmdbId>]`. Details siehe
 [apps/api/README.md](apps/api/README.md).

@@ -4,7 +4,7 @@ import { CatalogService } from "../catalog/service.js";
 import { createTmdbMock, episode, movie, season, tvShow } from "../catalog/fixtures.test-utils.js";
 import { TmdbNotFoundError, TmdbUnavailableError } from "../tmdb/index.js";
 import { createAdvisoryLock } from "./lock.js";
-import { allTitlesSource, runTracker, type TrackerLogger } from "./run.js";
+import { runTracker, watchlistTitlesSource, type TrackerLogger } from "./run.js";
 
 /**
  * Tests gegen die Test-DB (DATABASE_URL, migriert). In CI ist die DB Pflicht;
@@ -40,8 +40,37 @@ const TEST_IDS = [MOVIE_ID, TV_ID, MISSING_ID, DOWN_ID, OTHER_ID];
 /** Eigener Lock-Schlüssel, damit parallele Testdateien sich nicht in die Quere kommen. */
 const TEST_LOCK_KEY = 990_000_100n;
 
+/** Präfix der Test-User; Löschen kaskadiert auf Watchlists und Einträge. */
+const TEST_USER_PREFIX = "tracker-test-";
+
 async function cleanup(): Promise<void> {
+  await prisma.user.deleteMany({ where: { username: { startsWith: TEST_USER_PREFIX } } });
   await prisma.title.deleteMany({ where: { tmdbId: { in: TEST_IDS } } });
+}
+
+/** Legt einen Test-User mit einer Watchlist an, die die angegebenen Filme enthält. */
+async function createWatchlist(name: string, movieIds: number[]): Promise<void> {
+  const username = `${TEST_USER_PREFIX}${name}`;
+  const titles = await prisma.title.findMany({
+    where: { type: TitleType.MOVIE, tmdbId: { in: movieIds } },
+    select: { id: true },
+  });
+  expect(titles).toHaveLength(movieIds.length);
+  await prisma.user.create({
+    data: {
+      email: `${username}@example.com`,
+      username,
+      displayName: username,
+      passwordHash: "!",
+      watchlists: {
+        create: {
+          name: "Meine Watchlist",
+          isDefault: true,
+          items: { create: titles.map((title) => ({ titleId: title.id })) },
+        },
+      },
+    },
+  });
 }
 
 function silentLogger(): TrackerLogger {
@@ -158,18 +187,46 @@ describe.skipIf(!dbReady)("Tracker-Lauf (mit Test-DB)", () => {
     expect(await run([`movie-${OTHER_ID}`])).toMatchObject({ status: "completed", updated: 1 });
   });
 
-  it("Standardquelle liefert alle Titel, ungeprüfte zuerst", async () => {
+  it("Standardquelle liefert nur Titel in Watchlists, je genau einmal, ungeprüfte zuerst", async () => {
     tmdb.getMovie.mockImplementation((id) => Promise.resolve(movie(id)));
     await catalog.syncTitle(`movie-${MOVIE_ID}`);
     await catalog.syncTitle(`movie-${OTHER_ID}`);
+    await catalog.syncTitle(`movie-${DOWN_ID}`); // ohne Watchlist-Eintrag
     await prisma.title.update({
       where: { type_tmdbId: { type: TitleType.MOVIE, tmdbId: OTHER_ID } },
       data: { lastCheckedAt: null },
     });
+    // MOVIE_ID steht in zwei Watchlists, OTHER_ID in einer.
+    await createWatchlist("a", [MOVIE_ID, OTHER_ID]);
+    await createWatchlist("b", [MOVIE_ID]);
 
-    const ids = await allTitlesSource(prisma)();
+    const ids = await watchlistTitlesSource(prisma)();
 
     const ours = ids.filter((id) => TEST_IDS.some((n) => id.endsWith(`-${n}`)));
     expect(ours).toEqual([`movie-${OTHER_ID}`, `movie-${MOVIE_ID}`]);
+  });
+
+  it("prüft im Lauf mit Standardquelle nur Watchlist-Titel, jeden genau einmal", async () => {
+    tmdb.getMovie.mockImplementation((id) => Promise.resolve(movie(id)));
+    await catalog.syncTitle(`movie-${MOVIE_ID}`);
+    await catalog.syncTitle(`movie-${OTHER_ID}`); // ohne Watchlist-Eintrag
+    await createWatchlist("a", [MOVIE_ID]);
+    await createWatchlist("b", [MOVIE_ID]);
+    tmdb.getMovie.mockClear();
+
+    // Nur Titel dieses Tests, damit andere Daten der Test-DB den Lauf nicht beeinflussen.
+    const source = watchlistTitlesSource(prisma);
+    const result = await runTracker({
+      source: async () =>
+        (await source()).filter((id) => TEST_IDS.some((n) => id.endsWith(`-${n}`))),
+      sync: (id) => catalog.syncTitle(id),
+      lock: createAdvisoryLock(prisma, { key: TEST_LOCK_KEY }),
+      logger: silentLogger(),
+      delayMs: 0,
+    });
+
+    expect(result).toMatchObject({ status: "completed", total: 1, checked: 1, updated: 1 });
+    expect(tmdb.getMovie).toHaveBeenCalledTimes(1);
+    expect(tmdb.getMovie.mock.calls[0]?.[0]).toBe(MOVIE_ID);
   });
 });
