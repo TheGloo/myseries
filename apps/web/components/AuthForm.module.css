@@ -1,0 +1,62 @@
+/* Gemeinsames Layout der Formulare in AuthCard (Login, Registrierung, Passwort, Abmeldung). */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.form > :where(p) {
+  margin: 0;
+}
+
+.form :where(input:not([type="checkbox"], [type="radio"])) {
+  width: 100%;
+  min-width: 0;
+}
+
+.submit {
+  width: 100%;
+  padding-block: var(--space-3);
+  font-weight: 600;
+}
+
+.submit[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* Hinweis- bzw. Fehlerbox; die Farbe kommt von .notice bzw. .error. */
+.message {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.message > :where(p) {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.message > :where(p:first-child) {
+  color: inherit;
+  font-weight: 600;
+}
+
+.message > :where(p + p) {
+  margin-top: var(--space-2);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.links > :where(p) {
+  margin: 0;
+}

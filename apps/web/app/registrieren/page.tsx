@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AuthCard } from "@/components/AuthCard";
 import { RegisterForm } from "@/components/RegisterForm";
 import { safeNextPath } from "@/lib/auth";
 
@@ -11,9 +12,8 @@ export default async function RegisterPage({ searchParams }: { searchParams: Sea
   const next = safeNextPath((await searchParams).next);
 
   return (
-    <main className="auth-page">
-      <h1>Registrieren</h1>
+    <AuthCard title="Registrieren">
       <RegisterForm next={next} />
-    </main>
+    </AuthCard>
   );
 }

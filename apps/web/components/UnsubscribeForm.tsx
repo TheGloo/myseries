@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
 import { unsubscribeAlertEmails } from "@/lib/alerts";
 
-import styles from "./UnsubscribeForm.module.css";
+import styles from "./AuthForm.module.css";
 
 type State = "idle" | "pending" | "done" | "invalid" | "error";
 
 function InvalidLinkNotice() {
   return (
-    <div role="alert" className="error">
+    <div role="alert" className={`error ${styles.message}`}>
       <p>Der Abmeldelink ist ungültig.</p>
       <p>
         Du kannst E-Mail-Benachrichtigungen auch in den{" "}
@@ -27,6 +27,8 @@ function InvalidLinkNotice() {
  */
 export function UnsubscribeForm({ token }: { token: string | null }) {
   const [state, setState] = useState<State>("idle");
+  // Sperre gegen Doppelabsendung (greift auch vor dem nächsten Render).
+  const submitting = useRef(false);
 
   if (!token || state === "invalid") {
     return <InvalidLinkNotice />;
@@ -35,7 +37,7 @@ export function UnsubscribeForm({ token }: { token: string | null }) {
   if (state === "done") {
     return (
       <div className={styles.form}>
-        <p role="status" className="notice">
+        <p role="status" className={`notice ${styles.message}`}>
           Du erhältst keine E-Mail-Benachrichtigungen mehr. In der App siehst du neue Inhalte
           weiterhin.
         </p>
@@ -49,11 +51,13 @@ export function UnsubscribeForm({ token }: { token: string | null }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token) {
+    if (!token || submitting.current) {
       return;
     }
+    submitting.current = true;
     setState("pending");
     const result = await unsubscribeAlertEmails(token);
+    submitting.current = false;
     if (result.ok) {
       setState("done");
     } else if (result.error.status === 400) {
@@ -63,16 +67,23 @@ export function UnsubscribeForm({ token }: { token: string | null }) {
     }
   }
 
+  const pending = state === "pending";
+
   return (
     <form className={styles.form} onSubmit={handleSubmit} aria-label="E-Mails abbestellen">
       {state === "error" ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${styles.message}`}>
           Das hat nicht geklappt. Bitte versuche es später erneut.
         </p>
       ) : null}
       <p>Möchtest du keine E-Mail-Benachrichtigungen von MySeries mehr erhalten?</p>
-      <button type="submit" className="btn btn-primary" disabled={state === "pending"}>
-        {state === "pending" ? "Wird abbestellt …" : "E-Mails abbestellen"}
+      <button
+        type="submit"
+        className={`btn btn-primary ${styles.submit}`}
+        disabled={pending}
+        aria-busy={pending}
+      >
+        {pending ? "Wird abbestellt …" : "E-Mails abbestellen"}
       </button>
     </form>
   );
