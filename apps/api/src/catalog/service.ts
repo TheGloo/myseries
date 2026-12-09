@@ -1,4 +1,4 @@
-import { TitleType, type ContentEventType, type Prisma, type PrismaClient } from "@myseries/db";
+import { Prisma, TitleType, type ContentEventType, type PrismaClient } from "@myseries/db";
 import {
   TmdbError,
   TmdbNotFoundError,
@@ -281,6 +281,12 @@ export class CatalogService {
    * (entfallene werden gelöscht) und speichert die gegenüber dem bisherigen
    * Stand erkannten ContentEvents (dedupliziert über dedupeKey). Die
    * Erstanlage eines Titels erzeugt keine Events.
+   *
+   * Episoden werden als Massenoperation geschrieben: Der bisherige Stand wird
+   * einmal geladen und im Speicher verglichen; neue Episoden per
+   * createManyAndReturn (in Blöcken), geänderte per gebündeltem UPDATE,
+   * entfallene per deleteMany. Unveränderte Episoden werden nicht angefasst
+   * (IDs und damit der Episodenfortschritt bleiben erhalten).
    */
   private async save(
     type: TitleType,
@@ -312,39 +318,96 @@ export class CatalogService {
           },
         });
 
+        const storedSeasons = new Map(existing?.seasons.map((s) => [s.seasonNumber, s]) ?? []);
+        const toCreate: Prisma.EpisodeCreateManyInput[] = [];
+        const toUpdate: EpisodeUpdateRow[] = [];
+        const toDelete: string[] = [];
+        // Anzahl Episoden, deren ID für ContentEvents bekannt sein soll.
+        let expectedIds = 0;
+
         for (const { episodes, episodesLoaded, ...seasonData } of seasons) {
-          const season = await tx.season.upsert({
-            where: {
-              titleId_seasonNumber: { titleId: title.id, seasonNumber: seasonData.seasonNumber },
-            },
-            create: { titleId: title.id, ...seasonData },
-            update: seasonData,
-          });
-          seasonIds.set(season.seasonNumber, season.id);
+          const stored = storedSeasons.get(seasonData.seasonNumber);
+          // Unveränderte Staffeln nicht schreiben; sonst upsert (statt create), damit ein
+          // paralleler Erstabruf derselben Serie nicht an der Unique-Constraint scheitert.
+          const seasonId =
+            stored && sameSeason(stored, seasonData)
+              ? stored.id
+              : (
+                  await tx.season.upsert({
+                    where: {
+                      titleId_seasonNumber: {
+                        titleId: title.id,
+                        seasonNumber: seasonData.seasonNumber,
+                      },
+                    },
+                    create: { titleId: title.id, ...seasonData },
+                    update: seasonData,
+                  })
+                ).id;
+          seasonIds.set(seasonData.seasonNumber, seasonId);
           if (!episodesLoaded) {
             // Staffeldetails nicht geladen: bestehende Episoden bleiben unverändert.
             continue;
           }
 
-          await tx.episode.deleteMany({
-            where: {
-              seasonId: season.id,
-              episodeNumber: { notIn: episodes.map((e) => e.episodeNumber) },
-            },
-          });
-
+          const storedEpisodes = new Map(stored?.episodes.map((e) => [e.episodeNumber, e]) ?? []);
+          expectedIds += episodes.length;
           for (const episode of episodes) {
-            const saved = await tx.episode.upsert({
-              where: {
-                seasonId_episodeNumber: {
-                  seasonId: season.id,
-                  episodeNumber: episode.episodeNumber,
-                },
-              },
-              create: { seasonId: season.id, ...episode },
-              update: episode,
-            });
-            episodeIds.set(episodeKey(season.seasonNumber, saved.episodeNumber), saved.id);
+            const storedEpisode = storedEpisodes.get(episode.episodeNumber);
+            if (!storedEpisode) {
+              toCreate.push({ seasonId, ...episode });
+              continue;
+            }
+            storedEpisodes.delete(episode.episodeNumber);
+            episodeIds.set(
+              episodeKey(seasonData.seasonNumber, episode.episodeNumber),
+              storedEpisode.id,
+            );
+            if (!sameEpisode(storedEpisode, episode)) {
+              toUpdate.push({ id: storedEpisode.id, ...episode });
+            }
+          }
+          // Übrig bleiben Episoden, die TMDB nicht mehr liefert.
+          for (const removed of storedEpisodes.values()) {
+            toDelete.push(removed.id);
+          }
+        }
+
+        for (const ids of chunk(toDelete, EPISODE_CHUNK_SIZE)) {
+          await tx.episode.deleteMany({ where: { id: { in: ids } } });
+        }
+        for (const rows of chunk(toUpdate, EPISODE_CHUNK_SIZE)) {
+          await tx.$executeRaw(updateEpisodesSql(rows));
+        }
+        const seasonNumberById = new Map([...seasonIds].map(([number, id]) => [id, number]));
+        for (const rows of chunk(toCreate, EPISODE_CHUNK_SIZE)) {
+          const created = await tx.episode.createManyAndReturn({
+            data: rows,
+            select: { id: true, seasonId: true, episodeNumber: true },
+            // Legt ein paralleler Abruf dieselbe Episode an, gewinnt dessen Zeile.
+            skipDuplicates: true,
+          });
+          // Episoden-IDs für die ContentEvents über (Staffel, Episode) zuordnen.
+          for (const episode of created) {
+            const seasonNumber = seasonNumberById.get(episode.seasonId);
+            if (seasonNumber !== undefined) {
+              episodeIds.set(episodeKey(seasonNumber, episode.episodeNumber), episode.id);
+            }
+          }
+        }
+        if (toCreate.length > 0 && episodeIds.size < expectedIds) {
+          // Übersprungene Duplikate: IDs einmalig nachladen.
+          const missing = await tx.episode.findMany({
+            where: { season: { titleId: title.id } },
+            select: { id: true, seasonId: true, episodeNumber: true },
+          });
+          for (const episode of missing) {
+            const seasonNumber = seasonNumberById.get(episode.seasonId);
+            const key =
+              seasonNumber === undefined ? null : episodeKey(seasonNumber, episode.episodeNumber);
+            if (key !== null && !episodeIds.has(key)) {
+              episodeIds.set(key, episode.id);
+            }
           }
         }
 
@@ -438,7 +501,8 @@ function fromTv(show: TmdbTvShow): { title: TitleData; seasons: SeasonData[] } {
         name: episode.name ?? `Episode ${episode.episodeNumber}`,
         overview: episode.overview,
         airDate: parseDate(episode.airDate),
-        runtime: episode.runtime,
+        // Spalte ist INTEGER; TMDB liefert vereinzelt Kommazahlen.
+        runtime: episode.runtime === null ? null : Math.round(episode.runtime),
       });
     }
     seasons.set(season.seasonNumber, {
@@ -472,6 +536,74 @@ function fromTv(show: TmdbTvShow): { title: TitleData; seasons: SeasonData[] } {
 
 function episodeKey(seasonNumber: number, episodeNumber: number): string {
   return `${seasonNumber}:${episodeNumber}`;
+}
+
+/** Zeilen je Massenoperation (createMany, UPDATE, deleteMany). */
+const EPISODE_CHUNK_SIZE = 500;
+
+type EpisodeData = SeasonData["episodes"][number];
+type EpisodeUpdateRow = EpisodeData & { id: string };
+type StoredSeason = TitleWithSeasons["seasons"][number];
+type StoredEpisode = StoredSeason["episodes"][number];
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function sameDate(a: Date | null, b: Date | null): boolean {
+  return a === null || b === null ? a === b : a.getTime() === b.getTime();
+}
+
+function sameSeason(stored: StoredSeason, next: Omit<SeasonData, "episodes" | "episodesLoaded">) {
+  return (
+    stored.name === next.name &&
+    stored.overview === next.overview &&
+    sameDate(stored.airDate, next.airDate) &&
+    stored.posterPath === next.posterPath &&
+    stored.episodeCount === next.episodeCount
+  );
+}
+
+function sameEpisode(stored: StoredEpisode, next: EpisodeData): boolean {
+  return (
+    stored.name === next.name &&
+    stored.overview === next.overview &&
+    sameDate(stored.airDate, next.airDate) &&
+    stored.runtime === next.runtime
+  );
+}
+
+/**
+ * Ein UPDATE für viele Episoden (UPDATE ... FROM VALUES). Datumswerte gehen als
+ * Text ohne Zonenangabe an Postgres (siehe {@link toPgTimestamp}).
+ */
+function updateEpisodesSql(rows: EpisodeUpdateRow[]): Prisma.Sql {
+  const values = Prisma.join(
+    rows.map(
+      (row) =>
+        Prisma.sql`(${row.id}::text, ${row.name}::text, ${row.overview}::text, ${
+          toPgTimestamp(row.airDate)
+        }::timestamp(3), ${row.runtime}::integer)`,
+    ),
+  );
+  return Prisma.sql`
+    UPDATE "Episode" AS e
+    SET "name" = v."name", "overview" = v."overview", "airDate" = v."airDate", "runtime" = v."runtime"
+    FROM (VALUES ${values}) AS v("id", "name", "overview", "airDate", "runtime")
+    WHERE e."id" = v."id"`;
+}
+
+/**
+ * Date als TIMESTAMP(3)-Literal in UTC ohne Zonenangabe («2024-01-31 00:00:00.000»),
+ * so wie Prisma DateTime-Spalten speichert. Der Cast hängt damit weder von der
+ * Session-Zeitzone ab noch davon, wie Postgres eine Zonenangabe behandelt.
+ */
+export function toPgTimestamp(date: Date | null): string | null {
+  return date ? date.toISOString().slice(0, 23).replace("T", " ") : null;
 }
 
 /** Bisheriger Stand aus der DB für die Event-Erkennung. */
