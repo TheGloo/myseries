@@ -440,38 +440,139 @@ Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMD
 - Bilder kommen von `image.tmdb.org` (`images.remotePatterns` in `next.config.ts`).
 - Die TMDB-Attribution (Logo `public/tmdb-logo.svg` und Hinweistext) steht im Footer des Layouts.
 
-## Hosting
+## Deployment
 
-- **Web → Vercel:** Projekt mit _Root Directory_ `apps/web` anlegen (Framework Preset Next.js).
-  `apps/web/vercel.json` legt fest: `installCommand` `pnpm install --frozen-lockfile` und
-  `buildCommand` `pnpm --filter @myseries/web... build`, beide vom Repo-Root aus (`cd ../..`), damit
-  der Lockfile gilt und benötigte Workspace-Pakete mitgebaut werden. Env-Variable `API_URL` auf die
-  öffentliche URL der API setzen (für Build und Laufzeit). Fehlt sie im Produktions-Build, bricht
-  `next build` mit der Meldung «API_URL fehlt …» ab. Es gibt keine `NEXT_PUBLIC_*`-Variable für die
-  API: Der Browser spricht nur `/api/*` auf der Web-Domain an, Next leitet per Rewrite auf
-  `${API_URL}/*` weiter. In der API `WEB_URL` auf die Vercel-URL setzen (Origin-Prüfung).
-- **Cookie über den Proxy:** Die API setzt das Session-Cookie ohne `Domain`-Attribut (`httpOnly`,
-  `SameSite=Lax`, `Path=/`, siehe `apps/api/src/auth/session.ts`). Ein solches Host-only-Cookie
-  ordnet der Browser dem Host zu, von dem er die Antwort erhalten hat, also der Web-Domain, weil die
-  Antwort über den Rewrite kommt. Es bleibt damit ein First-Party-Cookie der Web-Domain und wird bei
-  jedem `/api/*`-Request mitgesendet; CORS ist nicht nötig, weil der Browser nie Cross-Origin auf
-  die API zugreift. Ein `Domain` auf die API-Domain darf nicht gesetzt werden: Der Browser würde
-  das Cookie dann verwerfen, weil die Domain nicht zur Web-Domain passt.
-- **API und Worker → Railway (Config-as-code):** zwei Services aus demselben Repo, Root Directory
-  jeweils leer (Repo-Root). Unter _Settings → Config-as-code_ den Pfad der Konfigurationsdatei setzen:
-  - Service `api`: `/railway.api.json`. Build
-    `pnpm install --frozen-lockfile --prod=false && pnpm --filter @myseries/api... build`
-    (`--prod=false`, weil Service-Variablen wie `NODE_ENV=production` auch beim Build gelten und
-    pnpm sonst die devDependencies `typescript` und `prisma` weglässt, die Build und
-    Pre-Deploy-Migration brauchen), vor jedem Deploy
-    `pnpm --filter @myseries/db migrate:deploy` (Pre-Deploy-Command), Start `pnpm --filter @myseries/api start`, Healthcheck `GET /health`.
-  - Service `worker`: `/railway.worker.json`. Gleicher Build, Start
-    `pnpm --filter @myseries/api start:worker`, **keine** Migrationen und kein Healthcheck.
-  - Beide: Restart-Policy `ON_FAILURE` mit begrenzten Wiederholungen; `watchPatterns` lösen
-    Deploys nur bei Änderungen an API, DB-Paket oder Workspace-Dateien aus.
-  - Railway setzt `PORT` automatisch; `DATABASE_URL` und weitere Secrets ausschliesslich als
-    Service-Variablen hinterlegen (beide Services brauchen u. a. `DATABASE_URL`, `TMDB_API_KEY`,
-    `ALERTS_UNSUBSCRIBE_SECRET` mit demselben Wert und `NODE_ENV=production`).
+Produktiv laufen drei Dienste: **api** und **worker** auf Railway (beide aus diesem Repo, eine
+gemeinsame Postgres-Datenbank) und **web** auf Vercel. Der Browser spricht nur die Web-Domain an;
+Next leitet `/api/*` serverseitig an die API weiter.
+
+### Railway: Projekt, Postgres, api und worker
+
+1. In Railway ein neues Projekt anlegen (_New Project → Empty Project_).
+2. Datenbank hinzufügen: _Create → Database → PostgreSQL_. Der Service heisst standardmässig
+   `Postgres` und stellt die Variable `DATABASE_URL` bereit.
+3. Service **api** anlegen: _Create → GitHub Repo_ → dieses Repo wählen, Service in `api`
+   umbenennen. Unter _Settings_:
+   - _Source → Root Directory_ leer lassen (Repo-Root, wegen pnpm-Workspace und Lockfile).
+   - _Config-as-code → Railway Config File_: Pfad **`/railway.api.json`** eintragen.
+   - _Networking → Generate Domain_: öffentliche Domain erzeugen (z. B.
+     `https://myseries-api.up.railway.app`). Diese URL ist später `API_URL` auf Vercel.
+4. Service **worker** anlegen: nochmals _Create → GitHub Repo_ mit demselben Repo, in `worker`
+   umbenennen. Unter _Settings_:
+   - _Source → Root Directory_ leer lassen.
+   - _Config-as-code → Railway Config File_: Pfad **`/railway.worker.json`** eintragen.
+   - Keine öffentliche Domain (der Worker nimmt keine HTTP-Requests an).
+5. Variablen pro Service unter _Variables_ setzen (siehe [Variablen](#variablen)). `DATABASE_URL`
+   nicht kopieren, sondern als Referenzvariable eintragen: `DATABASE_URL=${{Postgres.DATABASE_URL}}`
+   (in api und worker). Werte, die beide Services identisch brauchen (z. B.
+   `ALERTS_UNSUBSCRIBE_SECRET`, `TMDB_API_KEY`, `SMTP_*`), können als _Shared Variables_ des
+   Projekts angelegt und per `${{shared.NAME}}` referenziert werden.
+6. Deploy auslösen. Die Config-Dateien legen fest:
+   - `railway.api.json`: Build
+     `pnpm install --frozen-lockfile --prod=false && pnpm --filter @myseries/api... build`,
+     **Pre-Deploy** `pnpm --filter @myseries/db migrate:deploy`, Start
+     `pnpm --filter @myseries/api start`, Healthcheck `GET /health`.
+   - `railway.worker.json`: gleicher Build, Start `pnpm --filter @myseries/api start:worker`,
+     **keine** Migrationen und kein Healthcheck.
+   - `--prod=false` ist nötig, weil Service-Variablen wie `NODE_ENV=production` auch beim Build
+     gelten und pnpm sonst die devDependencies `typescript` und `prisma` weglässt, die Build und
+     Pre-Deploy-Migration brauchen.
+   - Beide: Restart-Policy `ON_FAILURE` mit begrenzten Wiederholungen; `watchPatterns` lösen
+     Deploys nur bei Änderungen an API, DB-Paket oder Workspace-Dateien aus.
+
+### Vercel: web
+
+1. _Add New → Project_ → dieses Repo importieren.
+2. _Root Directory_: **`apps/web`** (Framework Preset Next.js). `apps/web/vercel.json` setzt
+   `installCommand` (`pnpm install --frozen-lockfile`) und `buildCommand`
+   (`pnpm --filter @myseries/web... build`), beide vom Repo-Root aus, damit der Lockfile gilt und
+   benötigte Workspace-Pakete mitgebaut werden. Diese Befehle im UI nicht überschreiben.
+3. _Settings → Environment Variables_: **`API_URL`** auf die öffentliche Railway-URL der API setzen
+   (für Production und Preview). Fehlt sie im Produktions-Build, bricht `next build` mit der
+   Meldung «API_URL fehlt …» ab. Nach einer Änderung neu deployen, weil der Rewrite beim Build
+   festgelegt wird.
+4. Nach dem ersten Deploy die Vercel-Domain (z. B. `https://myseries.vercel.app` oder eigene Domain)
+   in Railway bei **api und worker** als `WEB_URL` eintragen.
+
+### Variablen
+
+Massgebend ist `apps/api/src/env.ts` (API und Worker validieren dieselbe Umgebung beim Start und
+brechen bei Fehlern mit einer Liste der betroffenen Variablen ab) bzw. `apps/web/lib/api-rewrite.ts`
+für `API_URL`. Die Beispielwerte sind Platzhalter, keine echten Secrets. «✓» = setzen, «–» = nicht
+setzen bzw. nicht relevant.
+
+| Variable                    | api | worker | Vercel | Pflicht/optional                                        | Beispielwert                          |
+| --------------------------- | --- | ------ | ------ | ------------------------------------------------------- | ------------------------------------- |
+| `NODE_ENV`                  | ✓   | ✓      | –      | Pflicht (in Produktion `production`)                    | `production`                          |
+| `DATABASE_URL`              | ✓   | ✓      | –      | Pflicht (Referenzvariable)                              | `${{Postgres.DATABASE_URL}}`          |
+| `TMDB_API_KEY`              | ✓   | ✓      | –      | Pflicht                                                 | `<tmdb-api-key>`                      |
+| `ALERTS_UNSUBSCRIBE_SECRET` | ✓   | ✓      | –      | Pflicht in Produktion, mind. 32 Zeichen, überall gleich | `<zufallswert-mind-32-zeichen>`       |
+| `WEB_URL`                   | ✓   | ✓      | –      | Pflicht (Default nur für lokal)                         | `https://myseries.vercel.app`         |
+| `MAIL_TRANSPORT`            | ✓   | ✓      | –      | Pflicht in Produktion, nur `smtp` erlaubt               | `smtp`                                |
+| `SMTP_HOST`                 | ✓   | ✓      | –      | Pflicht bei `MAIL_TRANSPORT=smtp`                       | `smtp.example.com`                    |
+| `SMTP_PORT`                 | ✓   | ✓      | –      | optional, Default `587`                                 | `587`                                 |
+| `SMTP_SECURE`               | ✓   | ✓      | –      | optional, ohne Angabe TLS nur bei Port 465              | `false`                               |
+| `SMTP_USER`                 | ✓   | ✓      | –      | optional (je nach Mailanbieter)                         | `<smtp-user>`                         |
+| `SMTP_PASS`                 | ✓   | ✓      | –      | optional (je nach Mailanbieter)                         | `<smtp-passwort>`                     |
+| `SMTP_FROM`                 | ✓   | ✓      | –      | optional, Default `MySeries <no-reply@localhost>`       | `MySeries <no-reply@example.com>`     |
+| `TRUST_PROXY`               | ✓   | –      | –      | Pflicht hinter Proxy (Default `false`)                  | `2`                                   |
+| `COOKIE_SECURE`             | ✓   | –      | –      | optional, Default `true` (in Produktion so lassen)      | `true`                                |
+| `PORT`                      | ✓   | –      | –      | von Railway gesetzt, nicht selbst setzen                | (automatisch)                         |
+| `HOST`                      | ✓   | –      | –      | optional, Default `0.0.0.0`                             | `0.0.0.0`                             |
+| `LOG_LEVEL`                 | ✓   | ✓      | –      | optional, Default `info`                                | `info`                                |
+| `TMDB_LANGUAGE`             | ✓   | ✓      | –      | optional, Default `de-DE`                               | `de-DE`                               |
+| `TMDB_REGION`               | ✓   | ✓      | –      | optional, Default `CH`                                  | `CH`                                  |
+| `TITLE_CACHE_TTL_HOURS`     | ✓   | –      | –      | optional, Default `24`                                  | `24`                                  |
+| `ALERTS_ENABLED`            | –   | ✓      | –      | optional, Default `true`                                | `true`                                |
+| `ALERTS_INTERVAL_MINUTES`   | –   | ✓      | –      | optional, Default `60` (1–10080)                        | `60`                                  |
+| `ALERTS_TIMEZONE`           | –   | ✓      | –      | optional, Default `Europe/Zurich`                       | `Europe/Zurich`                       |
+| `TRACKER_ENABLED`           | –   | ✓      | –      | optional, Default `true`                                | `true`                                |
+| `TRACKER_INTERVAL_HOURS`    | –   | ✓      | –      | optional, Default `6`                                   | `6`                                   |
+| `TRACKER_CONCURRENCY`       | –   | ✓      | –      | optional, Default `2`                                   | `2`                                   |
+| `TRACKER_DELAY_MS`          | –   | ✓      | –      | optional, Default `250`                                 | `250`                                 |
+| `API_URL`                   | –   | –      | ✓      | Pflicht (Build und Laufzeit)                            | `https://myseries-api.up.railway.app` |
+
+Erläuterungen:
+
+- **Der Worker braucht dieselbe Basis wie die API:** Er validiert beim Start dieselbe Umgebung
+  (`loadEnvOrExit` aus `env.ts`). Ohne `TMDB_API_KEY`, `MAIL_TRANSPORT=smtp` samt `SMTP_HOST` oder
+  `ALERTS_UNSUBSCRIBE_SECRET` startet er in Produktion nicht. `WEB_URL` braucht er für die Links in
+  Alert-Mails (Titel, Einstellungen, Abmeldung); der Default `http://localhost:3000` wäre falsch.
+- **`ALERTS_UNSUBSCRIBE_SECRET`** muss in api und worker identisch sein (der Worker signiert die
+  Abmeldelinks, die API prüft sie). Erzeugen z. B. mit `openssl rand -base64 48`. Ein neuer Wert
+  macht alle bisher verschickten Abmeldelinks ungültig.
+- **`ALERTS_*` und `TRACKER_*`** verwendet nur der Worker. Die API validiert `ALERTS_*` zwar mit,
+  nutzt die Werte aber nicht; dort weglassen (Defaults gelten).
+- **`TRUST_PROXY`:** Anzahl der Proxy-Hops vor der API, damit die Rate-Limits die Client-IP und
+  nicht die IP eines Proxys zählen. Der Weg ist Browser → Vercel (Rewrite) → Railway-Edge → API,
+  daher `2`. Nicht `true` setzen, sonst würde ein vom Client gefälschter `X-Forwarded-For`-Header
+  übernommen. Den Wert nach dem ersten Deploy anhand der protokollierten Request-IPs prüfen.
+- **`COOKIE_SECURE`** nur lokal über HTTP auf `false` setzen; in Produktion weglassen oder `true`.
+- **`NODE_ENV`** auf Vercel nicht setzen, Vercel und Next setzen ihn selbst.
+- **`PORT`** setzt Railway automatisch für die API; der Worker öffnet keinen Port.
+
+### Hinweise
+
+- **Migrationen laufen im Pre-Deploy der API** (`pnpm --filter @myseries/db migrate:deploy` aus
+  `railway.api.json`). Schlägt die Migration fehl, wird die neue Version nicht ausgerollt. Der
+  Worker führt keine Migrationen aus; nach einer Schema-Änderung zuerst den API-Deploy abwarten.
+- **`MAIL_TRANSPORT=console` ist in Produktion verboten:** API und Worker verweigern bei
+  `NODE_ENV=production` den Start, wenn `MAIL_TRANSPORT` fehlt oder `console` ist, weil sonst Mails
+  samt Reset- und Abmelde-Tokens im Log landen. In Produktion immer `MAIL_TRANSPORT=smtp` und
+  `SMTP_*` setzen.
+- **Cookie first-party über den Next-Proxy, kein CORS:** Die API-URL ist nur serverseitig bekannt
+  (`API_URL`), es gibt keine im Browser sichtbare Variable dafür. Der Browser spricht nur `/api/*`
+  auf der Web-Domain an, Next leitet per Rewrite auf `${API_URL}/*` weiter. Die API setzt das
+  Session-Cookie ohne `Domain`-Attribut (`httpOnly`, `SameSite=Lax`, `Path=/`, siehe
+  `apps/api/src/auth/session.ts`). Ein solches Host-only-Cookie ordnet der Browser dem Host zu, von
+  dem er die Antwort erhalten hat, also der Web-Domain, weil die Antwort über den Rewrite kommt. Es
+  bleibt damit ein First-Party-Cookie der Web-Domain und wird bei jedem `/api/*`-Request
+  mitgesendet. CORS ist weder nötig noch konfiguriert, weil der Browser nie Cross-Origin auf die
+  API zugreift. Ein `Domain` auf die API-Domain darf nicht gesetzt werden: Der Browser würde das
+  Cookie dann verwerfen, weil die Domain nicht zur Web-Domain passt.
+- **`WEB_URL` muss exakt der Origin des Frontends entsprechen** (Schema und Host, ohne Pfad):
+  POST/PATCH/DELETE mit anderem `Origin`-Header lehnt die API ab (CSRF-Schutz). Bei einer eigenen
+  Domain auf Vercel `WEB_URL` in api und worker anpassen.
 - **CI-Job «API-Start aus dist»:** baut wie Railway, wendet die Migrationen auf die CI-Postgres an,
   startet `node dist/server.js` im Hintergrund und erwartet von `/health` innerhalb von 30 Sekunden
   Status 200, sonst schlägt der Job fehl.
