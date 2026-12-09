@@ -22,6 +22,8 @@ export interface SearchPage {
 }
 
 export interface Episode {
+  /** Interne Episoden-ID (für den Episodenfortschritt `/me/progress/episodes/:episodeId`). */
+  id: string;
   episodeNumber: number;
   name: string;
   overview: string | null;
