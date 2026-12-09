@@ -10,9 +10,14 @@ Sync des Katalogs (`CatalogService.syncTitle`): Title/Season/Episode werden aktu
 `fetchedAt` und `lastCheckedAt` gesetzt und neue `ContentEvent`s gespeichert (dedupliziert über
 `dedupeKey`, ein wiederholter Lauf erzeugt keine Duplikate).
 
-- **Lauf** (`run.ts`, `runTracker`): Titelquelle als injizierbare Funktion (vorläufig alle Titel
-  in der DB, am längsten nicht geprüfte zuerst). Begrenzte Parallelität und Pause pro Titel.
-  Retry/Backoff bei 429 (inkl. `Retry-After`) und 5xx macht der TMDB-Client; scheitert ein Titel
+- **Titelauswahl** (`run.ts`, `watchlistTitlesSource`): Standardquelle sind alle Titel, die in
+  mindestens einer Watchlist stehen (`WatchlistItem`), am längsten nicht geprüfte zuerst. Eine
+  einzige Abfrage auf `Title` mit EXISTS-Bedingung, jeder Titel genau einmal pro Lauf, auch wenn
+  er in mehreren Watchlists steht. Titel ohne Watchlist-Eintrag werden nicht geprüft (bleiben aber
+  im Katalog-Cache). Mit `--title` im Skript wird die Quelle durch genau diesen Titel ersetzt,
+  unabhängig von Watchlists.
+- **Lauf** (`run.ts`, `runTracker`): Titelquelle als injizierbare Funktion. Begrenzte
+  Parallelität und Pause pro Titel. Retry/Backoff bei 429 (inkl. `Retry-After`) und 5xx macht der TMDB-Client; scheitert ein Titel
   endgültig (auch 404 oder Timeout), wird er als fehlgeschlagen gezählt und der Lauf geht weiter.
 - **Lock** (`lock.ts`): Postgres Advisory Lock (`pg_try_advisory_xact_lock`) pro Lauf. Läuft
   bereits ein Lauf (z. B. Worker und manuelles Skript gleichzeitig), wird der zweite übersprungen
@@ -40,7 +45,7 @@ mit dem Variablennamen.
 ### Manueller Lauf
 
 ```bash
-pnpm --filter api tracker:run                     # alle Titel
+pnpm --filter api tracker:run                     # alle Titel in Watchlists
 pnpm --filter api tracker:run --title tv-1399     # nur ein Titel
 pnpm --filter api tracker:run:prod                # aus dist/ (nach build)
 ```
@@ -52,6 +57,6 @@ Env), `2` bei ungültigen Argumenten.
 ### Tests
 
 `run.test.ts` und `scheduler.test.ts` laufen ohne DB (TMDB per gemocktem `fetch`, Fake-Timer).
-`tracker.db.test.ts` (Advisory Lock, keine Duplikat-Events) braucht wie `catalog.db.test.ts` eine
+`tracker.db.test.ts` (Advisory Lock, keine Duplikat-Events, Titelauswahl über Watchlists) braucht wie `catalog.db.test.ts` eine
 migrierte DB unter `DATABASE_URL`; lokal ohne DB übersprungen, in CI Pflicht. Verwendet nur TMDB-IDs
 ab 990000101.
