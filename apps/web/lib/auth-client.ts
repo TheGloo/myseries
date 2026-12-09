@@ -30,6 +30,8 @@ export async function requestApi<T>(
   try {
     response = await fetch(url, {
       method,
+      // Zustandsändernde Requests (auch DELETE ohne Body) brauchen application/json (CSRF-Schutz
+      // der API); GET kommt ohne Content-Type aus.
       headers:
         method === "GET"
           ? { accept: "application/json" }

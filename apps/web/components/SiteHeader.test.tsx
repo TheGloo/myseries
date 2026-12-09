@@ -30,6 +30,7 @@ describe("SiteHeader", () => {
       "/registrieren",
     );
     expect(screen.queryByRole("button", { name: "Abmelden" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Watchlists" })).not.toBeInTheDocument();
   });
 
   it("zeigt eingeloggt den Anzeigenamen und meldet per Button ab", async () => {
@@ -38,6 +39,7 @@ describe("SiteHeader", () => {
     render(await SiteHeader());
 
     expect(screen.getByRole("link", { name: "Anna Muster" })).toHaveAttribute("href", "/profil");
+    expect(screen.getByRole("link", { name: "Watchlists" })).toHaveAttribute("href", "/watchlists");
     expect(screen.getByRole("link", { name: "Freunde" })).toHaveAttribute("href", "/freunde");
     expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
       "href",

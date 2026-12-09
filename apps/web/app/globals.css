@@ -317,6 +317,91 @@ a {
   margin-top: 2rem;
 }
 
+.badge-default {
+  margin-left: 0.5rem;
+  vertical-align: middle;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.inline-form input,
+.inline-form select {
+  padding: 0.4rem;
+  font-size: 1rem;
+}
+
+.watchlist-list,
+.watchlist-items,
+.memberships {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+}
+
+.watchlist-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.watchlist-name {
+  flex: 1 1 12rem;
+  font-weight: 600;
+}
+
+.watchlist-count {
+  color: var(--muted);
+}
+
+.watchlist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.status-filter {
+  display: flex;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.status-filter a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.watchlist-item {
+  display: flex;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.watchlist-item-name {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+
+.watchlist-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.watchlist-button {
+  margin-top: 2rem;
+}
+
 .avatar-preview {
   width: 96px;
   height: 96px;

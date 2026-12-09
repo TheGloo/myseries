@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
     throw new Error("NEXT_NOT_FOUND");
   },
 }));
+vi.mock("@/lib/session", () => ({ getCurrentUser: async () => null }));
 
 async function renderTitle(id: string) {
   render(await TitleRoute({ params: Promise.resolve({ id }) }));
@@ -32,6 +33,12 @@ describe("Titel-Detailseite", () => {
     expect(screen.getByText("Erscheinungsdatum")).toBeInTheDocument();
     expect(screen.getByText("31. März 1999")).toBeInTheDocument();
     expect(screen.getByText("2 Std. 16 Min.")).toBeInTheDocument();
+    // Nicht eingeloggt: statt «Zur Watchlist» ein Link zum Login.
+    expect(screen.getByRole("link", { name: "Melde dich an" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Ftitles%2Fmovie-603",
+    );
+    expect(screen.queryByRole("button", { name: "Zur Watchlist" })).not.toBeInTheDocument();
     expect(screen.getByText("Veröffentlicht")).toBeInTheDocument();
     expect(
       screen.getByText("Ein Hacker erfährt die Wahrheit über seine Realität."),

@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 
 import { TitleDetail } from "@/components/TitleDetail";
+import { WatchlistButton } from "@/components/WatchlistButton";
 import { getTitle, type Title } from "@/lib/api";
+import { getCurrentUser } from "@/lib/session";
 
 export default async function TitleRoute({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,9 +26,12 @@ export default async function TitleRoute({ params }: { params: Promise<{ id: str
     notFound();
   }
 
+  const user = await getCurrentUser();
+
   return (
     <main>
       <TitleDetail title={title} />
+      <WatchlistButton titleId={title.id} loggedIn={user !== null} />
     </main>
   );
 }
