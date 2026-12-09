@@ -13,6 +13,8 @@ import {
   isVisibility,
 } from "@/lib/privacy";
 
+import formStyles from "./SettingsForm.module.css";
+
 /** Formular «Privatsphäre» (PATCH /api/me/privacy) mit den serverseitig geladenen Werten. */
 export function PrivacyForm({ initial }: { initial: PrivacySettings }) {
   const [settings, setSettings] = useState<PrivacySettings>(initial);
@@ -38,14 +40,19 @@ export function PrivacyForm({ initial }: { initial: PrivacySettings }) {
   }
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit} noValidate>
+    <form
+      className={formStyles.form}
+      onSubmit={handleSubmit}
+      noValidate
+      aria-label="Privatsphäre-Einstellungen"
+    >
       {formError ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${formStyles.message}`}>
           {formError}
         </p>
       ) : null}
       {success ? (
-        <p role="status" className="notice">
+        <p role="status" className={`notice ${formStyles.message}`}>
           {success}
         </p>
       ) : null}
@@ -95,9 +102,16 @@ export function PrivacyForm({ initial }: { initial: PrivacySettings }) {
           </div>
         );
       })}
-      <button type="submit" disabled={pending}>
-        {pending ? "Wird gespeichert …" : "Einstellungen speichern"}
-      </button>
+      <div className={formStyles.actions}>
+        <button
+          type="submit"
+          className={`btn btn-primary ${formStyles.submit}`}
+          disabled={pending}
+          aria-busy={pending || undefined}
+        >
+          {pending ? "Wird gespeichert …" : "Einstellungen speichern"}
+        </button>
+      </div>
     </form>
   );
 }

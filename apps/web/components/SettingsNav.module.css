@@ -1,0 +1,76 @@
+/* Unternavigation der Einstellungen: nur Tokens. Mobile zuerst (Tabs), ab 768px seitlich. */
+
+.nav {
+  min-width: 0;
+}
+
+/* Tab-Leiste: scrollt horizontal innerhalb der Leiste, nicht die ganze Seite. */
+.list {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.item {
+  flex: 0 0 auto;
+}
+
+.link {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.link:hover {
+  background: var(--color-surface-2);
+}
+
+/* Fokus-Ring nach innen, damit ihn der Scroll-Container nicht abschneidet. */
+.link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.link[aria-current="page"] {
+  color: var(--color-accent);
+  font-weight: 600;
+  border-bottom-color: var(--color-accent);
+}
+
+@media (min-width: 768px) {
+  .nav {
+    position: sticky;
+    top: var(--space-4);
+    align-self: start;
+  }
+
+  .list {
+    flex-direction: column;
+    gap: var(--space-1);
+    overflow: visible;
+    border-bottom: 0;
+    border-left: 1px solid var(--color-border);
+  }
+
+  .link {
+    border-bottom: 0;
+    border-left: 3px solid transparent;
+    margin-left: -2px;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+
+  .link[aria-current="page"] {
+    border-left-color: var(--color-accent);
+    background: var(--color-surface);
+  }
+}

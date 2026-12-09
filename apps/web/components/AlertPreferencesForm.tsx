@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 
 import { ReminderField } from "@/components/ReminderField";
+import { Switch } from "@/components/Switch";
 import {
   ALERT_TYPE_FIELDS,
   type AlertPreferences,
@@ -13,6 +14,8 @@ import {
   type ReminderDraft,
   updateAlertPreferences,
 } from "@/lib/alerts";
+
+import formStyles from "./SettingsForm.module.css";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -97,30 +100,34 @@ export function AlertPreferencesForm() {
   }
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit} noValidate>
+    <form
+      className={formStyles.form}
+      onSubmit={handleSubmit}
+      noValidate
+      aria-label="Benachrichtigungs-Einstellungen"
+    >
       {formError ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${formStyles.message}`}>
           {formError}
         </p>
       ) : null}
       {success ? (
-        <p role="status" className="notice">
+        <p role="status" className={`notice ${formStyles.message}`}>
           {success}
         </p>
       ) : null}
-      <fieldset className="alert-switches">
+      <fieldset className={formStyles.group}>
         <legend>Benachrichtigen bei</legend>
         {ALERT_TYPE_FIELDS.map((field) => (
-          <label key={field.name} className="checkbox-field">
-            <input
-              type="checkbox"
-              checked={switches[field.name]}
-              onChange={(event) =>
-                setSwitches((current) => ({ ...current, [field.name]: event.target.checked }))
-              }
-            />{" "}
-            {field.label}
-          </label>
+          <Switch
+            key={field.name}
+            name={field.name}
+            label={field.label}
+            checked={switches[field.name]}
+            onChange={(checked) =>
+              setSwitches((current) => ({ ...current, [field.name]: checked }))
+            }
+          />
         ))}
       </fieldset>
       <ReminderField
@@ -130,19 +137,22 @@ export function AlertPreferencesForm() {
         onChange={setReminder}
         error={reminderError}
       />
-      <label className="checkbox-field">
-        <input
-          type="checkbox"
-          checked={switches.emailEnabled}
-          onChange={(event) =>
-            setSwitches((current) => ({ ...current, emailEnabled: event.target.checked }))
-          }
-        />{" "}
-        E-Mail-Benachrichtigungen
-      </label>
-      <button type="submit" disabled={pending}>
-        {pending ? "Wird gespeichert …" : "Einstellungen speichern"}
-      </button>
+      <Switch
+        name="emailEnabled"
+        label="E-Mail-Benachrichtigungen"
+        checked={switches.emailEnabled}
+        onChange={(checked) => setSwitches((current) => ({ ...current, emailEnabled: checked }))}
+      />
+      <div className={formStyles.actions}>
+        <button
+          type="submit"
+          className={`btn btn-primary ${formStyles.submit}`}
+          disabled={pending}
+          aria-busy={pending || undefined}
+        >
+          {pending ? "Wird gespeichert …" : "Einstellungen speichern"}
+        </button>
+      </div>
     </form>
   );
 }

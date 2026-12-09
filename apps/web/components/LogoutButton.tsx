@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import { logout } from "@/lib/auth-client";
 
+import styles from "./LogoutButton.module.css";
+
 /** Meldet ab (POST /api/auth/logout) und leitet danach auf /login weiter. */
 export function LogoutButton() {
   const router = useRouter();
@@ -25,15 +27,21 @@ export function LogoutButton() {
   }
 
   return (
-    <>
-      <button type="button" className="logout-button" onClick={handleClick} disabled={pending}>
-        Abmelden
+    <span className={styles.wrapper}>
+      <button
+        type="button"
+        className={`btn btn-secondary ${styles.button}`}
+        onClick={handleClick}
+        disabled={pending}
+        aria-busy={pending || undefined}
+      >
+        {pending ? "Wird abgemeldet …" : "Abmelden"}
       </button>
       {failed ? (
-        <span role="alert" className="logout-error">
+        <span role="alert" className={`error ${styles.error}`}>
           Abmelden fehlgeschlagen
         </span>
       ) : null}
-    </>
+    </span>
   );
 }

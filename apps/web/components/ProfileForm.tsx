@@ -17,6 +17,9 @@ import {
 } from "@/lib/auth";
 import { updateProfile } from "@/lib/auth-client";
 
+import formStyles from "./SettingsForm.module.css";
+import styles from "./ProfileForm.module.css";
+
 type ProfileUser = Pick<PublicUser, "displayName" | "username" | "avatarUrl">;
 
 /** Formular «Profil bearbeiten» (PATCH /api/me/profile). */
@@ -64,14 +67,19 @@ export function ProfileForm({ user }: { user: ProfileUser }) {
   const showPreview = trimmedAvatarUrl.length > 0 && isHttpsUrl(trimmedAvatarUrl);
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit} noValidate aria-label="Profil bearbeiten">
+    <form
+      className={formStyles.form}
+      onSubmit={handleSubmit}
+      noValidate
+      aria-label="Profil bearbeiten"
+    >
       {formError ? (
-        <p role="alert" className="error">
+        <p role="alert" className={`error ${formStyles.message}`}>
           {formError}
         </p>
       ) : null}
       {success ? (
-        <p role="status" className="notice">
+        <p role="status" className={`notice ${formStyles.message}`}>
           {success}
         </p>
       ) : null}
@@ -111,7 +119,7 @@ export function ProfileForm({ user }: { user: ProfileUser }) {
         // Externe Bild-URL des Benutzers: bewusst kein next/image (keine Domain-Freigabe nötig).
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          className="avatar-preview"
+          className={styles.avatarPreview}
           src={trimmedAvatarUrl}
           alt="Vorschau des Avatars"
           width={96}
@@ -119,9 +127,16 @@ export function ProfileForm({ user }: { user: ProfileUser }) {
           referrerPolicy="no-referrer"
         />
       ) : null}
-      <button type="submit" disabled={pending}>
-        {pending ? "Wird gespeichert …" : "Profil speichern"}
-      </button>
+      <div className={formStyles.actions}>
+        <button
+          type="submit"
+          className={`btn btn-primary ${formStyles.submit}`}
+          disabled={pending}
+          aria-busy={pending || undefined}
+        >
+          {pending ? "Wird gespeichert …" : "Profil speichern"}
+        </button>
+      </div>
     </form>
   );
 }
