@@ -22,7 +22,7 @@ export function postAuth<T>(path: string, body?: unknown): Promise<AuthResult<T>
 
 /** Anfrage an einen beliebigen API-Pfad (`/api/...`) mit JSON-Body. */
 export async function requestApi<T>(
-  method: "POST" | "PATCH",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   url: string,
   body?: unknown,
 ): Promise<AuthResult<T>> {
@@ -30,7 +30,10 @@ export async function requestApi<T>(
   try {
     response = await fetch(url, {
       method,
-      headers: { "content-type": "application/json", accept: "application/json" },
+      headers:
+        method === "GET"
+          ? { accept: "application/json" }
+          : { "content-type": "application/json", accept: "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: "same-origin",
     });

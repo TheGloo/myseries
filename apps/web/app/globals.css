@@ -329,3 +329,35 @@ a {
   padding: 0.5rem;
   font-size: 1rem;
 }
+
+.friends-page {
+  max-width: 640px;
+}
+
+.friends-page section {
+  margin-top: 2rem;
+}
+
+.friend-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.friend-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.friend-username {
+  color: var(--muted);
+}
+
+.friend-actions {
+  display: flex;
+  gap: 0.5rem;
+}
