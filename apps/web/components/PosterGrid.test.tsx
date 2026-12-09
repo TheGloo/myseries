@@ -52,6 +52,18 @@ describe("PosterGrid", () => {
     expect(screen.getByRole("link")).toHaveTextContent("Dark");
   });
 
+  it("rendert einen optionalen footer unterhalb und ausserhalb des Links", () => {
+    render(
+      <PosterGrid
+        items={[{ ...withoutPoster, footer: <button type="button">Entfernen</button> }]}
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: "Entfernen" });
+    expect(screen.getByRole("listitem")).toContainElement(button);
+    expect(screen.getByRole("link")).not.toContainElement(button);
+  });
+
   it("rendert eine leere Liste ohne Fehler", () => {
     render(<PosterGrid items={[]} ariaLabel="Leer" />);
 

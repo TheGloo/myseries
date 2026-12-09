@@ -3,22 +3,20 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { releaseYear } from "@/lib/format";
 import {
   fetchUserWatchlist,
   profileHref,
   type SharedWatchlistDetail,
   sharedWatchlistHref,
 } from "@/lib/users";
-import {
-  STATUS_FILTERS,
-  type StatusFilter,
-  titleHref,
-  WATCH_STATUS_LABELS,
-} from "@/lib/watchlists";
+import type { StatusFilter } from "@/lib/watchlists";
 
-import { Poster } from "./Poster";
+import { PosterGrid } from "./PosterGrid";
 import { ProfileNotFound } from "./ProfileNotFound";
+import styles from "./SharedWatchlist.module.css";
+import { watchlistGridItem } from "./watchlist-grid-item";
+import { WatchlistEmptyState } from "./WatchlistEmptyState";
+import { WatchlistStatusFilter } from "./WatchlistStatusFilter";
 
 interface SharedWatchlistProps {
   /** Besitzer der Liste (aus der URL). */
@@ -84,49 +82,45 @@ export function SharedWatchlist({ username, id, filter }: SharedWatchlistProps) 
 
   const { watchlist, items } = state.detail;
   return (
-    <>
-      <p>
+    <div className={styles.shared}>
+      <p className={styles.back}>
         <Link href={profileHref(username)}>Zurück zum Profil von @{username}</Link>
       </p>
-      <h1>{watchlist.name}</h1>
-      <p className="muted">
-        Watchlist von @{username} ·{" "}
-        {watchlist.itemCount === 1 ? "1 Eintrag" : `${watchlist.itemCount} Einträge`}
+      <h1 className={styles.heading}>{watchlist.name}</h1>
+      <p className={styles.owner}>
+        <span className={styles.readonly}>Nur lesen</span>
+        <span>
+          Watchlist von <Link href={profileHref(username)}>@{username}</Link> ·{" "}
+          {watchlist.itemCount === 1 ? "1 Eintrag" : `${watchlist.itemCount} Einträge`}
+        </span>
       </p>
 
-      <nav aria-label="Statusfilter" className="status-filter">
-        {STATUS_FILTERS.map((option) => (
-          <Link
-            key={option.value}
-            href={sharedWatchlistHref(username, watchlist.id, option.value)}
-            aria-current={option.value === filter ? "page" : undefined}
-          >
-            {option.label}
-          </Link>
-        ))}
-      </nav>
+      <WatchlistStatusFilter
+        active={filter}
+        hrefFor={(value) => sharedWatchlistHref(username, watchlist.id, value)}
+      />
 
       {items.length === 0 ? (
-        <p>{filter === "all" ? "Diese Liste ist leer." : "Keine Einträge mit diesem Status."}</p>
+        filter === "all" ? (
+          <WatchlistEmptyState title="Diese Liste ist leer.">
+            @{username} hat noch keine Titel in diese Liste aufgenommen.
+          </WatchlistEmptyState>
+        ) : (
+          <WatchlistEmptyState
+            title="Keine Einträge mit diesem Status."
+            action={
+              <Link
+                href={sharedWatchlistHref(username, watchlist.id)}
+                className="btn btn-secondary"
+              >
+                Filter zurücksetzen
+              </Link>
+            }
+          />
+        )
       ) : (
-        <ul className="watchlist-items" aria-label="Einträge">
-          {items.map((item) => {
-            const year = releaseYear(item.title.releaseDate);
-            return (
-              <li key={item.id} className="watchlist-item">
-                <Poster path={item.title.posterPath} name={item.title.name} width={92} />
-                <div className="watchlist-item-body">
-                  <p className="watchlist-item-name">
-                    <Link href={titleHref(item.title)}>{item.title.name}</Link>
-                    {year ? <span className="search-result-year"> ({year})</span> : null}
-                  </p>
-                  <p className="muted">{WATCH_STATUS_LABELS[item.status] ?? item.status}</p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <PosterGrid ariaLabel="Einträge" items={items.map((item) => watchlistGridItem(item))} />
       )}
-    </>
+    </div>
   );
 }
