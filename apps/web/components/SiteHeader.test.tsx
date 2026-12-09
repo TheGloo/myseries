@@ -7,12 +7,18 @@ import { SiteHeader } from "./SiteHeader";
 
 const getCurrentUser = vi.fn();
 
-vi.mock("next/navigation", () => ({ useRouter: () => routerMock }));
+const pathname = vi.fn<() => string | null>(() => "/");
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => routerMock,
+  usePathname: () => pathname(),
+}));
 vi.mock("@/lib/session", () => ({ getCurrentUser: () => getCurrentUser() }));
 
 describe("SiteHeader", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    pathname.mockReturnValue("/");
   });
 
   afterEach(() => {
@@ -79,5 +85,87 @@ describe("SiteHeader", () => {
 
     expect(screen.getByRole("radiogroup", { name: "Farbthema" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Toxic" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("verlinkt den Schriftzug auf die Startseite", async () => {
+    getCurrentUser.mockResolvedValue(null);
+    render(await SiteHeader());
+
+    expect(screen.getByRole("link", { name: "MySeries" })).toHaveAttribute("href", "/");
+  });
+
+  it("hebt den aktiven Link hervor", async () => {
+    getCurrentUser.mockResolvedValue(userFixture);
+    mockFetchResponse(200, { count: 0 });
+    pathname.mockReturnValue("/einstellungen/alerts");
+    render(await SiteHeader());
+
+    expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Watchlists" })).not.toHaveAttribute("aria-current");
+  });
+
+  describe("Mobile-Menü", () => {
+    async function renderLoggedIn() {
+      getCurrentUser.mockResolvedValue(userFixture);
+      mockFetchResponse(200, { count: 0 });
+      render(await SiteHeader());
+      const button = screen.getByRole("button", { name: "Menü" });
+      const nav = screen.getByRole("navigation", { name: "Hauptnavigation" });
+      return { button, nav };
+    }
+
+    it("verknüpft den Menü-Button mit der Navigation und ist anfangs zu", async () => {
+      const { button, nav } = await renderLoggedIn();
+
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(button).toHaveAttribute("aria-controls", nav.id);
+      expect(nav).toHaveAttribute("data-open", "false");
+    });
+
+    it("öffnet und schliesst per Klick", async () => {
+      const { button, nav } = await renderLoggedIn();
+
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("aria-expanded", "true");
+      expect(nav).toHaveAttribute("data-open", "true");
+
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(nav).toHaveAttribute("data-open", "false");
+    });
+
+    it("schliesst mit Escape und gibt den Fokus an den Button zurück", async () => {
+      const { button, nav } = await renderLoggedIn();
+
+      fireEvent.click(button);
+      const link = screen.getByRole("link", { name: "Freunde" });
+      link.focus();
+      fireEvent.keyDown(link, { key: "Escape" });
+
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(nav).toHaveAttribute("data-open", "false");
+      expect(button).toHaveFocus();
+    });
+
+    it("schliesst nach einem Klick auf einen Link", async () => {
+      const { button, nav } = await renderLoggedIn();
+
+      fireEvent.click(button);
+      fireEvent.click(screen.getByRole("link", { name: "Watchlists" }));
+
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(nav).toHaveAttribute("data-open", "false");
+    });
+
+    it("lässt Glocke und Schriftzug ausserhalb des Menüs", async () => {
+      const { nav } = await renderLoggedIn();
+
+      expect(nav).not.toContainElement(screen.getByRole("button", { name: /Benachrichtigungen/ }));
+      expect(nav).not.toContainElement(screen.getByRole("link", { name: "MySeries" }));
+      expect(nav).toContainElement(screen.getByRole("radiogroup", { name: "Farbthema" }));
+    });
   });
 });

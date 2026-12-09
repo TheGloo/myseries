@@ -1,0 +1,156 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
+
+import { LogoutButton } from "@/components/LogoutButton";
+import { NotificationBell } from "@/components/NotificationBell";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import type { Theme } from "@/lib/theme";
+import { profileHref } from "@/lib/users";
+
+import styles from "./SiteHeader.module.css";
+
+/** Für den Header nötige Angaben zum eingeloggten User. */
+export type HeaderUser = {
+  username: string;
+  displayName: string;
+};
+
+type NavLink = {
+  href: string;
+  label: string;
+  /** Pfad-Präfix, ab dem der Link als aktiv gilt (Standard: `href`). */
+  match?: string;
+};
+
+type SiteHeaderNavProps = {
+  user: HeaderUser | null;
+  theme: Theme;
+};
+
+/** Ein Link ist aktiv, wenn der aktuelle Pfad ihm entspricht oder darunter liegt. */
+export function isActivePath(pathname: string | null, match: string): boolean {
+  if (!pathname) {
+    return false;
+  }
+  return pathname === match || pathname.startsWith(`${match}/`);
+}
+
+/**
+ * Interaktiver Teil des Headers: Schriftzug, Navigation, Glocke, Themen-Umschalter und Login/Logout.
+ * Unter 768 px klappt ein Menü-Button die Navigation auf und zu (Escape schliesst und gibt den
+ * Fokus an den Button zurück, ein Klick auf einen Link schliesst das Menü).
+ */
+export function SiteHeaderNav({ user, theme }: SiteHeaderNavProps) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const navId = useId();
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  const close = () => setOpen(false);
+
+  const mainLinks: NavLink[] = [{ href: "/search", label: "Suche" }];
+  const accountLinks: NavLink[] = [];
+  if (user) {
+    mainLinks.push(
+      { href: "/watchlists", label: "Watchlists" },
+      { href: "/freunde", label: "Freunde" },
+    );
+    accountLinks.push(
+      { href: profileHref(user.username), label: "Mein Profil" },
+      { href: "/profil", label: user.displayName },
+      { href: "/einstellungen/privatsphaere", label: "Einstellungen", match: "/einstellungen" },
+    );
+  } else {
+    accountLinks.push(
+      { href: "/login", label: "Anmelden" },
+      { href: "/registrieren", label: "Registrieren" },
+    );
+  }
+
+  const renderLink = ({ href, label, match }: NavLink) => {
+    const active = isActivePath(pathname, match ?? href);
+    return (
+      <li key={href}>
+        <Link
+          href={href}
+          className={styles.link}
+          aria-current={active ? "page" : undefined}
+          onClick={close}
+        >
+          {label}
+        </Link>
+      </li>
+    );
+  };
+
+  return (
+    <div className={styles.bar}>
+      <Link
+        href="/"
+        className={styles.brand}
+        aria-current={pathname === "/" ? "page" : undefined}
+        onClick={close}
+      >
+        MySeries
+      </Link>
+
+      <div className={styles.quick}>
+        <button
+          ref={buttonRef}
+          type="button"
+          className={styles.toggle}
+          aria-expanded={open}
+          aria-controls={navId}
+          aria-label="Menü"
+          onClick={() => setOpen((value) => !value)}
+        >
+          <svg
+            aria-hidden="true"
+            focusable="false"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+          </svg>
+        </button>
+        {user ? <NotificationBell /> : null}
+      </div>
+
+      <nav
+        id={navId}
+        aria-label="Hauptnavigation"
+        className={styles.nav}
+        data-open={open ? "true" : "false"}
+      >
+        <ul className={styles.list}>{mainLinks.map(renderLink)}</ul>
+        <div className={styles.account}>
+          <ul className={styles.list}>{accountLinks.map(renderLink)}</ul>
+          {user ? <LogoutButton /> : null}
+          <ThemeSwitcher initialTheme={theme} />
+        </div>
+      </nav>
+    </div>
+  );
+}
