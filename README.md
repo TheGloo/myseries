@@ -165,6 +165,16 @@ Profil (`apps/api/src/routes/me.ts`, alle mit Session, sonst `401`):
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PATCH /me/profile` | `{ displayName?, username?, avatarUrl? \| null }` → `200 { user }` wie `GET /auth/me`; `displayName` 1–50 Zeichen, `username` 3–30 `[a-z0-9_]` (`409 USERNAME_TAKEN`), `avatarUrl` nur `https:`, ≤ 2048 |
 | `POST /me/password` | `{ currentPassword, newPassword }` (≥ 10 Zeichen) → `204`; falsches aktuelles Passwort `401`; alle anderen Sessions des Users werden beendet, die aktuelle bleibt                                       |
+| `GET /me/privacy`   | `200 { privacy: { profileVisibility, watchlistVisibility, statsVisibility } }`, Werte `NOBODY` \| `FRIENDS` \| `PUBLIC` (Default `FRIENDS`)                                                             |
+| `PATCH /me/privacy` | dieselben drei Felder, alle optional → `200 { privacy }`; andere Werte oder unbekannte Felder `400 VALIDATION_ERROR`                                                                                    |
+
+- **Sichtbarkeit:** `apps/api/src/friends/visibility.ts` ist der zentrale Kern für Daten anderer
+  User: `canView(prisma, viewerId | null, ownerId, "profile" | "watchlists" | "stats")`. Eigentümer
+  sieht immer alles; `watchlists`/`stats` nur, wenn Profil UND Bereich freigegeben sind; `FRIENDS`
+  heisst angenommene Freundschaft (`Friendship.status = ACCEPTED`, Helfer `areFriends`); anonym nur
+  `PUBLIC`. Die Regel selbst steckt in der reinen Funktion `decideVisibility`.
+- **Friendship:** ein Datensatz pro Paar, richtungsunabhängig über `userLowId`/`userHighId`
+  (`friendshipPair(a, b)`, DB-Check erzwingt die Sortierung wie in JavaScript).
 
 - **Geschützte Routen:** `app.get("/x", { preHandler: app.requireAuth }, handler)`; im Handler liefert
   `getAuthUser(request)` (aus `src/auth/plugin.ts`) den angemeldeten User.

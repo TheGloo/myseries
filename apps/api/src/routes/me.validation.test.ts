@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
-import { changePasswordSchema, updateProfileSchema } from "./me.js";
+import { changePasswordSchema, updatePrivacySchema, updateProfileSchema } from "./me.js";
 
 // Diese Tests brauchen keine Datenbank: Ohne Session-Cookie weist requireAuth vor jedem
 // DB-Zugriff ab, und die Validierung wird direkt an den Zod-Schemas geprüft.
@@ -79,5 +79,23 @@ describe("changePasswordSchema", () => {
     expect(
       changePasswordSchema.safeParse({ currentPassword: "alt", newPassword: "1234567890" }).success,
     ).toBe(true);
+  });
+});
+
+describe("updatePrivacySchema", () => {
+  it("akzeptiert leere und teilweise Eingaben", () => {
+    expect(updatePrivacySchema.parse({})).toEqual({});
+    expect(updatePrivacySchema.parse({ statsVisibility: "NOBODY" })).toEqual({
+      statsVisibility: "NOBODY",
+    });
+  });
+
+  it.each([
+    { profileVisibility: "EVERYONE" },
+    { watchlistVisibility: "public" },
+    { statsVisibility: null },
+    { username: "alice" },
+  ])("lehnt %j ab", (input) => {
+    expect(updatePrivacySchema.safeParse(input).success).toBe(false);
   });
 });

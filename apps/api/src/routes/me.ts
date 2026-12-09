@@ -1,4 +1,4 @@
-import { type PrismaClient, Prisma } from "@myseries/db";
+import { type PrismaClient, Prisma, Visibility } from "@myseries/db";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { getAuthUser } from "../auth/plugin.js";
@@ -59,7 +59,26 @@ export const changePasswordSchema = z.object({
     .max(256, "Das Passwort darf höchstens 256 Zeichen lang sein."),
 });
 
-/** Routen unter /me: eigenes Profil und Passwort ändern (alle hinter requireAuth). */
+const visibilitySchema = z.enum(Visibility);
+
+/** PATCH /me/privacy: alle Felder optional, nur Enumwerte, unbekannte Felder sind ein Fehler. */
+export const updatePrivacySchema = z.strictObject({
+  profileVisibility: visibilitySchema.optional(),
+  watchlistVisibility: visibilitySchema.optional(),
+  statsVisibility: visibilitySchema.optional(),
+});
+
+/** Sichtbarkeitseinstellungen des Users (Antwort von GET/PATCH /me/privacy). */
+const privacySelect = {
+  profileVisibility: true,
+  watchlistVisibility: true,
+  statsVisibility: true,
+} as const;
+
+/**
+ * Routen unter /me: eigenes Profil, Passwort und Privatsphäre-Einstellungen
+ * (alle hinter requireAuth).
+ */
 export const meRoutes: FastifyPluginAsync<MeRoutesOptions> = async (app, options) => {
   const { prisma } = options;
   const errorResponseBuilder = () => rateLimitedError();
@@ -130,4 +149,24 @@ export const meRoutes: FastifyPluginAsync<MeRoutesOptions> = async (app, options
       return reply.status(204).send();
     },
   );
+
+  app.get("/privacy", { preHandler: app.requireAuth }, async (request) => {
+    const current = getAuthUser(request);
+    const privacy = await prisma.user.findUniqueOrThrow({
+      where: { id: current.id },
+      select: privacySelect,
+    });
+    return { privacy };
+  });
+
+  app.patch("/privacy", { preHandler: app.requireAuth }, async (request) => {
+    const current = getAuthUser(request);
+    const input = updatePrivacySchema.parse(request.body ?? {});
+    const privacy = await prisma.user.update({
+      where: { id: current.id },
+      data: input,
+      select: privacySelect,
+    });
+    return { privacy };
+  });
 };
