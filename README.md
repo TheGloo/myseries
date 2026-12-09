@@ -155,6 +155,13 @@ Die DB-Tests (`catalog.db.test.ts`) brauchen eine migrierte DB unter `DATABASE_U
 Pflicht, lokal werden sie übersprungen, wenn keine DB erreichbar ist. Sie verwenden nur TMDB-IDs ab
 990000001 und räumen diese selbst auf. TMDB wird in allen Tests gemockt.
 
+### Tracker (`apps/api/src/tracker`)
+
+Der Worker gleicht periodisch alle Titel mit TMDB ab und erkennt dabei neue Inhalte
+(`TRACKER_ENABLED`, `TRACKER_INTERVAL_HOURS`, `TRACKER_CONCURRENCY`, `TRACKER_DELAY_MS`). Manuell:
+`pnpm --filter api tracker:run [--title <type-tmdbId>]`. Details siehe
+[apps/api/README.md](apps/api/README.md).
+
 ## Web (`@myseries/web`)
 
 Next.js (App Router, TypeScript strict) in `apps/web`.
