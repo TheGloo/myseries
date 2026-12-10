@@ -13,7 +13,12 @@ import {
   type SaveOutcome,
   saveEntry,
 } from "@/lib/voice-import-client";
-import type { Watchlist, WatchlistItem } from "@/lib/watchlists";
+import {
+  WATCH_STATUS_LABELS,
+  type Watchlist,
+  type WatchlistItem,
+  type WatchStatus,
+} from "@/lib/watchlists";
 
 import { MicIcon } from "./MicIcon";
 import styles from "./VoiceImport.module.css";
@@ -29,6 +34,44 @@ interface VoiceImportProps {
 type Phase = "input" | "resolving" | "review" | "saving";
 
 const EXAMPLE = "Breaking Bad, Dark Staffel 1 bis 2 und The Office bis Staffel 3 Folge 4";
+
+/** Kategorien in der Reihenfolge der Auswahl. */
+const CATEGORIES: readonly {
+  value: WatchStatus;
+  label: string;
+  hint: string;
+  example: string;
+}[] = [
+  { value: "WATCHED", label: "Gesehen", hint: "was du schon gesehen hast", example: EXAMPLE },
+  {
+    value: "WATCHING",
+    label: "Läuft",
+    hint: "was du gerade schaust",
+    example: "Severance bis Staffel 2 Folge 3 und The Bear",
+  },
+  {
+    value: "PLANNED",
+    label: "Geplant",
+    hint: "was du noch schauen willst",
+    example: "Andor, Shōgun und Dune",
+  },
+];
+
+type Entry = ResolvedEntry & { category: WatchStatus };
+
+/** Was beim Speichern mit einem Eintrag passiert (Zeile unter dem Treffer). */
+function describeOutcome(entry: Entry, candidate: Candidate): string {
+  const series = candidate.type === "tv";
+  const partial = series && entry.scope.kind !== "all";
+  switch (entry.category) {
+    case "PLANNED":
+      return "Geplant";
+    case "WATCHING":
+      return partial ? `Läuft, gesehen: ${describeScope(entry.scope)}` : "Läuft";
+    case "WATCHED":
+      return partial ? `Läuft, gesehen: ${describeScope(entry.scope)}` : "Ganz gesehen";
+  }
+}
 
 function candidateLabel(candidate: Candidate): string {
   const kind = candidate.type === "tv" ? "Serie" : "Film";
@@ -51,13 +94,15 @@ function summarize(outcomes: SaveOutcome[]): string {
 }
 
 /**
- * «Gesehenes nachtragen»: Titel einsprechen oder eintippen, Treffer prüfen und gesammelt als
- * gesehen speichern. Gespeichert wird erst nach dem Bestätigen der Liste.
+ * «Per Sprache eintragen»: Titel einsprechen oder eintippen, Treffer prüfen und gesammelt in der
+ * gewählten Kategorie (Gesehen, Läuft, Geplant) speichern. Gespeichert wird erst nach dem
+ * Bestätigen der Liste.
  */
 export function VoiceImport({ watchlist, items, onSaved, onClose }: VoiceImportProps) {
   const [text, setText] = useState("");
   const [phase, setPhase] = useState<Phase>("input");
-  const [entries, setEntries] = useState<ResolvedEntry[]>([]);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [category, setCategory] = useState<WatchStatus>("WATCHED");
   const [failures, setFailures] = useState<SaveOutcome[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const headingId = useId();
@@ -84,13 +129,13 @@ export function VoiceImport({ watchlist, items, onSaved, onClose }: VoiceImportP
     const resolved = await Promise.all(
       parsed.map((entry, index) => resolveEntry(entry, items, index)),
     );
-    setEntries(resolved);
+    setEntries(resolved.map((entry) => ({ ...entry, category })));
     setPhase("review");
   }
 
-  function select(key: string, selectedId: string | null) {
+  function change(key: string, update: Partial<Entry>) {
     setEntries((current) =>
-      current.map((entry) => (entry.key === key ? { ...entry, selectedId } : entry)),
+      current.map((entry) => (entry.key === key ? { ...entry, ...update } : entry)),
     );
   }
 
@@ -104,7 +149,7 @@ export function VoiceImport({ watchlist, items, onSaved, onClose }: VoiceImportP
     for (const entry of chosen) {
       const candidate = entry.candidates.find((option) => option.id === entry.selectedId);
       if (candidate) {
-        outcomes.push(await saveEntry(watchlist.id, candidate, entry.scope));
+        outcomes.push(await saveEntry(watchlist.id, candidate, entry.scope, entry.category));
       }
     }
     const changed = outcomes.flatMap((outcome) =>
@@ -129,12 +174,13 @@ export function VoiceImport({ watchlist, items, onSaved, onClose }: VoiceImportP
   }
 
   const busy = phase === "resolving" || phase === "saving";
+  const current = CATEGORIES.find((option) => option.value === category) ?? CATEGORIES[0]!;
 
   return (
     <section className={styles.panel} aria-labelledby={headingId}>
       <div className={styles.header}>
         <h2 id={headingId} className={styles.title}>
-          Gesehenes nachtragen
+          Per Sprache eintragen
         </h2>
         <button
           type="button"
@@ -148,9 +194,28 @@ export function VoiceImport({ watchlist, items, onSaved, onClose }: VoiceImportP
 
       {phase === "input" || phase === "resolving" ? (
         <>
+          <fieldset className={styles.categories} disabled={busy}>
+            <legend className={styles.label}>Eintragen als</legend>
+            <div className={styles.categoryOptions}>
+              {CATEGORIES.map((option) => (
+                <label key={option.value} className={styles.category}>
+                  <input
+                    type="radio"
+                    name={`${headingId}-category`}
+                    value={option.value}
+                    checked={category === option.value}
+                    onChange={() => setCategory(option.value)}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <p id={hintId} className={styles.hint}>
-            Sag oder tippe, was du schon gesehen hast, z. B. «{EXAMPLE}». Bevor etwas gespeichert
-            wird, kannst du jeden Treffer prüfen.
+            Sag oder tippe, {CATEGORIES.find((option) => option.value === category)?.hint}, z. B. «
+            {EXAMPLE}». Bevor etwas gespeichert wird, kannst du jeden Treffer prüfen und die
+            Kategorie pro Titel ändern.
           </p>
 
           {speech.supported ? (
@@ -192,7 +257,7 @@ export function VoiceImport({ watchlist, items, onSaved, onClose }: VoiceImportP
             rows={3}
             maxLength={2000}
             aria-describedby={hintId}
-            placeholder={EXAMPLE}
+            placeholder={current.example}
             disabled={busy}
           />
           {message ? (
@@ -235,7 +300,7 @@ export function VoiceImport({ watchlist, items, onSaved, onClose }: VoiceImportP
                 key={entry.key}
                 entry={entry}
                 disabled={phase === "saving"}
-                onSelect={(id) => select(entry.key, id)}
+                onChange={(update) => change(entry.key, update)}
               />
             ))}
           </ul>
@@ -271,17 +336,16 @@ export function VoiceImport({ watchlist, items, onSaved, onClose }: VoiceImportP
 }
 
 interface EntryRowProps {
-  entry: ResolvedEntry;
+  entry: Entry;
   disabled: boolean;
-  onSelect: (id: string | null) => void;
+  onChange: (update: Partial<Entry>) => void;
 }
 
-function EntryRow({ entry, disabled, onSelect }: EntryRowProps) {
+function EntryRow({ entry, disabled, onChange }: EntryRowProps) {
   const selectId = useId();
+  const categoryId = useId();
   const selected = entry.candidates.find((candidate) => candidate.id === entry.selectedId) ?? null;
   const poster = selected ? tmdbImageUrl(selected.posterPath, "w92") : null;
-  const isMovie = selected?.type === "movie";
-  const scope = isMovie ? "Ganz gesehen" : describeScope(entry.scope);
 
   return (
     <li className={`${styles.row} ${selected ? "" : styles.skipped}`}>
@@ -301,7 +365,7 @@ function EntryRow({ entry, disabled, onSelect }: EntryRowProps) {
               id={selectId}
               className={styles.select}
               value={entry.selectedId ?? ""}
-              onChange={(event) => onSelect(event.target.value || null)}
+              onChange={(event) => onChange({ selectedId: event.target.value || null })}
               disabled={disabled}
             >
               {entry.candidates.map((candidate) => (
@@ -318,12 +382,30 @@ function EntryRow({ entry, disabled, onSelect }: EntryRowProps) {
           </p>
         )}
         {selected ? (
-          <p className={styles.scope}>
-            {scope}
-            {selected.inList ? (
-              <span className={styles.inList}> · steht in dieser Liste</span>
-            ) : null}
-          </p>
+          <div className={styles.rowMeta}>
+            <label htmlFor={categoryId} className="visually-hidden">
+              Kategorie für «{selected.name}»
+            </label>
+            <select
+              id={categoryId}
+              className={styles.categorySelect}
+              value={entry.category}
+              onChange={(event) => onChange({ category: event.target.value as WatchStatus })}
+              disabled={disabled}
+            >
+              {CATEGORIES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {WATCH_STATUS_LABELS[option.value]}
+                </option>
+              ))}
+            </select>
+            <p className={styles.scope}>
+              {describeOutcome(entry, selected)}
+              {selected.inList ? (
+                <span className={styles.inList}> · steht in dieser Liste</span>
+              ) : null}
+            </p>
+          </div>
         ) : null}
       </div>
     </li>
