@@ -129,6 +129,8 @@ export interface SharedWatchlist {
   name: string;
   isDefault: boolean;
   itemCount: number;
+  /** Posterpfade der Vorschau wie `Watchlist.previewPosters` (fehlt ggf. bei älteren API-Ständen). */
+  previewPosters?: string[];
 }
 
 /** Antwort von GET /users/:username/watchlists/:id (read-only, Einträge nach Status gefiltert). */

@@ -115,7 +115,13 @@ describe.skipIf(!dbReady)("Users-API (mit Test-DB)", () => {
     secondListId = second.id;
     const [movie, show] = await Promise.all([
       prisma.title.create({
-        data: { tmdbId: 603, type: TitleType.MOVIE, name: "Matrix", fetchedAt: new Date() },
+        data: {
+          tmdbId: 603,
+          type: TitleType.MOVIE,
+          name: "Matrix",
+          posterPath: "/matrix.jpg",
+          fetchedAt: new Date(),
+        },
       }),
       prisma.title.create({
         data: { tmdbId: 1399, type: TitleType.TV, name: "Serie", fetchedAt: new Date() },
@@ -249,9 +255,26 @@ describe.skipIf(!dbReady)("Users-API (mit Test-DB)", () => {
       const response = await get("/users/owner/watchlists", friend.session);
       expect(response.statusCode).toBe(200);
       expect(response.json()).toEqual([
-        { id: defaultListId, name: "Meine Watchlist", isDefault: true, itemCount: 2 },
-        { id: secondListId, name: "Später", isDefault: false, itemCount: 0 },
+        {
+          id: defaultListId,
+          name: "Meine Watchlist",
+          isDefault: true,
+          itemCount: 2,
+          previewPosters: ["/matrix.jpg"],
+        },
+        { id: secondListId, name: "Später", isDefault: false, itemCount: 0, previewPosters: [] },
       ]);
+    });
+
+    it("previewPosters nur für sichtbare Listen: anonym bei PUBLIC ja, sonst 404 ohne Poster", async () => {
+      const hidden = await get("/users/owner/watchlists");
+      await expectNotFound(hidden);
+      expect(hidden.body).not.toContain("/matrix.jpg");
+
+      await setPrivacy(owner, { profileVisibility: "PUBLIC", watchlistVisibility: "PUBLIC" });
+      const response = await get("/users/owner/watchlists");
+      expect(response.statusCode).toBe(200);
+      expect(response.json()[0].previewPosters).toEqual(["/matrix.jpg"]);
     });
 
     it("Eigentümer sieht seine Listen auch bei NOBODY", async () => {

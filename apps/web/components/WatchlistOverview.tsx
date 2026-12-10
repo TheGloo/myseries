@@ -1,11 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 
+import { tmdbImageUrl } from "@/lib/format";
 import { createWatchlist, deleteWatchlist, renameWatchlist } from "@/lib/watchlist-client";
 import {
+  previewPostersOf,
   validateWatchlistName,
+  WATCHLIST_PREVIEW_POSTERS,
   type Watchlist,
   WATCHLIST_NAME_MAX_LENGTH,
   watchlistErrorMessage,
@@ -16,26 +20,40 @@ import { WatchlistEmptyState } from "./WatchlistEmptyState";
 import styles from "./WatchlistOverview.module.css";
 
 /** Anzahl Poster-Plätze in der Vorschau einer Karte. */
-const PREVIEW_SLOTS = 4;
+const PREVIEW_SLOTS = WATCHLIST_PREVIEW_POSTERS;
 
 function countLabel(count: number): string {
   return count === 1 ? "1 Eintrag" : `${count} Einträge`;
 }
 
 /**
- * Postervorschau einer Liste. Der Übersicht-Payload enthält keine Poster, daher zeigen die
- * Plätze für vorhandene Einträge eine gefüllte Platzhalterfläche, die übrigen eine leere.
+ * Postervorschau einer Liste (rein dekorativ, `aria-hidden`): die Poster der zuletzt
+ * hinzugefügten Einträge aus `previewPosters` (w185 via next/image). Übrige Plätze zeigen eine
+ * gefüllte Platzhalterfläche, solange die Liste weitere Einträge (ohne Poster) hat, sonst eine
+ * leere. Die Plätze haben fest 2:3, das Bild füllt sie aus (kein Layout-Sprung beim Laden).
  */
-function PosterPreview({ count }: { count: number }) {
-  const filled = Math.min(Math.max(count, 0), PREVIEW_SLOTS);
+function PosterPreview({ list }: { list: Watchlist }) {
+  const posters = previewPostersOf(list);
+  const filled = Math.min(Math.max(list.itemCount, posters.length, 0), PREVIEW_SLOTS);
   return (
     <span className={styles.preview} aria-hidden="true" data-testid="poster-preview">
-      {Array.from({ length: PREVIEW_SLOTS }, (_, index) => (
-        <span
-          key={index}
-          className={index < filled ? `${styles.slot} ${styles.slotFilled}` : styles.slot}
-        />
-      ))}
+      {Array.from({ length: PREVIEW_SLOTS }, (_, index) => {
+        const src = tmdbImageUrl(posters[index] ?? null, "w185");
+        if (src) {
+          return (
+            <span key={index} className={`${styles.slot} ${styles.slotImage}`}>
+              <Image src={src} alt="" fill sizes="185px" className={styles.slotPoster} />
+            </span>
+          );
+        }
+        return (
+          <span
+            key={index}
+            className={index < filled ? `${styles.slot} ${styles.slotFilled}` : styles.slot}
+            data-slot={index < filled ? "filled" : "empty"}
+          />
+        );
+      })}
     </span>
   );
 }
@@ -174,7 +192,7 @@ export function WatchlistOverview({ initial }: { initial: Watchlist[] }) {
                   </form>
                 ) : (
                   <>
-                    <PosterPreview count={list.itemCount} />
+                    <PosterPreview list={list} />
                     <span className={styles.header}>
                       <Link href={watchlistHref(list.id)} className={styles.link}>
                         {list.name}
