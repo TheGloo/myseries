@@ -21,6 +21,7 @@ import {
   toWatchlistSummaryDto,
   watchedAtOnCreate,
   watchedAtOnStatusChange,
+  watchlistItemOrder,
   watchlistItemSelect,
   watchlistSummaryInclude,
 } from "./service.js";
@@ -74,6 +75,14 @@ export const updateItemSchema = z
   .refine((value) => value.status !== undefined || value.watchlistId !== undefined, {
     message: "status oder watchlistId angeben.",
   });
+
+/** Neue Schaureihenfolge von «Geplant»: alle geplanten Einträge der Liste, erster zuerst. */
+export const reorderPlannedSchema = z.object({
+  itemIds: z
+    .array(idSchema)
+    .max(MAX_ITEMS_PER_WATCHLIST)
+    .refine((ids) => new Set(ids).size === ids.length, { message: "Einträge doppelt angegeben." }),
+});
 
 const listParams = z.object({ id: idSchema });
 const itemParams = z.object({ id: idSchema, itemId: idSchema });
@@ -203,7 +212,7 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
     const items = await prisma.watchlistItem.findMany({
       where: { watchlistId: list.id, status },
       select: watchlistItemSelect,
-      orderBy: [{ addedAt: "desc" }, { id: "asc" }],
+      orderBy: watchlistItemOrder,
     });
     return {
       watchlist: toWatchlistSummaryDto(list),
@@ -319,11 +328,14 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
           watchlistId = target.id;
         }
         const now = new Date();
+        const statusChanged = input.status !== undefined && input.status !== current.status;
         const updated = await tx.watchlistItem.update({
           where: { id: current.id },
           data: {
             status: input.status,
             watchlistId,
+            // Neuer Status oder andere Liste: der Platz in der Reihenfolge gilt nicht mehr.
+            ...(statusChanged || watchlistId !== undefined ? { position: null } : {}),
             watchedAt: watchedAtOnStatusChange(current.status, input.status, now),
           },
           select: watchlistItemSelect,
@@ -345,6 +357,50 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
       }
       throw error;
     }
+  });
+
+  /**
+   * Schaureihenfolge von «Geplant» speichern. `itemIds` muss genau die geplanten Einträge der Liste
+   * enthalten; sonst 409 (z. B. weil ein anderes Gerät die Liste inzwischen geändert hat).
+   */
+  app.put("/watchlists/:id/planned-order", async (request) => {
+    const user = getAuthUser(request);
+    const { id } = listParams.parse(request.params);
+    const { itemIds } = reorderPlannedSchema.parse(request.body);
+    const items = await prisma.$transaction(async (tx) => {
+      await lockUserWatchlists(tx, user.id);
+      const list = await tx.watchlist.findFirst({ where: { id, userId: user.id } });
+      if (!list) {
+        throw notFound();
+      }
+      const planned = await tx.watchlistItem.findMany({
+        where: { watchlistId: id, status: WatchStatus.PLANNED },
+        select: { id: true },
+      });
+      const plannedIds = new Set(planned.map((item) => item.id));
+      if (plannedIds.size !== itemIds.length || itemIds.some((itemId) => !plannedIds.has(itemId))) {
+        throw new ApiError(
+          409,
+          "PLANNED_ORDER_OUTDATED",
+          "Die Liste hat sich inzwischen geändert. Bitte lade die Seite neu.",
+        );
+      }
+      if (itemIds.length > 0) {
+        // Eine Abfrage für alle Positionen statt einem Update pro Eintrag.
+        const rows = itemIds.map((itemId, index) => Prisma.sql`(${itemId}, ${index}::int)`);
+        await tx.$executeRaw`
+          UPDATE "WatchlistItem" AS item
+          SET "position" = data.position, "updatedAt" = NOW()
+          FROM (VALUES ${Prisma.join(rows)}) AS data(id, position)
+          WHERE item.id = data.id AND item."watchlistId" = ${id}`;
+      }
+      return tx.watchlistItem.findMany({
+        where: { watchlistId: id, status: WatchStatus.PLANNED },
+        select: watchlistItemSelect,
+        orderBy: watchlistItemOrder,
+      });
+    });
+    return { items: items.map(toItemDto) };
   });
 
   app.delete("/watchlists/:id/items/:itemId", async (request, reply) => {

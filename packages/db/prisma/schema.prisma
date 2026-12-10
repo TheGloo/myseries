@@ -269,6 +269,10 @@ model WatchlistItem {
   /// Zeitpunkt, ab dem der Eintrag WATCHED ist (null in allen anderen Status). Bleibt beim
   /// Verschieben in eine andere Liste erhalten; Grundlage der Stats-Aktivität.
   watchedAt   DateTime?
+  /// Selbst gewählte Schaureihenfolge innerhalb «Geplant» (aufsteigend, 0 = zuerst). `null` =
+  /// nie sortiert; solche Einträge folgen nach den sortierten. Wird bei Statuswechsel und
+  /// Verschieben in eine andere Liste zurückgesetzt.
+  position    Int?
 
   @@unique([watchlistId, titleId])
   @@index([watchlistId, status])
