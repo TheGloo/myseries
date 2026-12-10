@@ -32,6 +32,22 @@ describe("ThemeSwitcher", () => {
     expect(bordeaux).toHaveAttribute("tabindex", "-1");
   });
 
+  it("zeigt je Thema Name und Beschreibung, die aktive Option sichtbar als «Aktiv»", () => {
+    render(<ThemeSwitcher initialTheme="bordeaux" />);
+
+    const bordeaux = screen.getByRole("radio", { name: "Bordeaux" });
+    const toxic = screen.getByRole("radio", { name: "Toxic" });
+    expect(bordeaux).toHaveAccessibleDescription("Weinrot und Rosé mit Gold-Akzent");
+    expect(toxic).toHaveAccessibleDescription("Violett mit Neongrün-Akzent");
+    expect(bordeaux).toHaveTextContent("Aktiv");
+    expect(toxic).not.toHaveTextContent("Aktiv");
+
+    fireEvent.click(toxic);
+
+    expect(toxic).toHaveTextContent("Aktiv");
+    expect(bordeaux).not.toHaveTextContent("Aktiv");
+  });
+
   it("setzt per Klick dataset.theme, Cookie und aria-checked", () => {
     const cookieSetter = vi.spyOn(Document.prototype, "cookie", "set");
     render(<ThemeSwitcher initialTheme="bordeaux" />);
