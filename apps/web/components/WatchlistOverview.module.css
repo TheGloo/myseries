@@ -64,35 +64,6 @@
   }
 }
 
-.preview {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.slot {
-  aspect-ratio: 2 / 3;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-sm);
-}
-
-.slotFilled {
-  border-style: solid;
-  background: var(--color-surface-2);
-}
-
-/* Platz mit Poster: hält 2:3, das Bild (next/image mit fill) füllt ihn aus. */
-.slotImage {
-  position: relative;
-  overflow: hidden;
-  border-style: solid;
-  background: var(--color-surface-2);
-}
-
-.slotPoster {
-  object-fit: cover;
-}
-
 .header {
   display: flex;
   flex-wrap: wrap;

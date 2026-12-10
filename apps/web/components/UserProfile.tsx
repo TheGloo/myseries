@@ -19,6 +19,7 @@ import {
 } from "@/lib/users";
 
 import { Avatar } from "./Avatar";
+import { PosterPreview } from "./PosterPreview";
 import { ProfileNotFound } from "./ProfileNotFound";
 import styles from "./UserProfile.module.css";
 
@@ -381,6 +382,7 @@ function WatchlistsSection({
         <ul className={styles.listCards} aria-labelledby="profil-watchlists">
           {watchlists.map((list) => (
             <li key={list.id} className={`card ${styles.listCard}`}>
+              <PosterPreview list={list} />
               <Link className={styles.listName} href={sharedWatchlistHref(username, list.id)}>
                 {list.name}
               </Link>

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { UserProfile as Profile, UserStats } from "@/lib/users";
+import type { SharedWatchlist, UserProfile as Profile, UserStats } from "@/lib/users";
 
 import { UserProfile } from "./UserProfile";
 
@@ -118,6 +118,18 @@ const emptyStats: UserStats = {
   activity: activity(Array.from({ length: 12 }, () => [0, 0] as [number, number])),
   currentlyWatching: [],
 };
+
+/** Eintrag von GET /users/:username/watchlists wie ihn die API liefert. */
+function sharedList(overrides: Partial<SharedWatchlist> = {}): SharedWatchlist {
+  return {
+    id: "w1",
+    name: "Standard",
+    isDefault: true,
+    itemCount: 3,
+    previewPosters: [],
+    ...overrides,
+  };
+}
 
 function figure(label: string): HTMLElement {
   const term = screen.getByText(label, { selector: "dt" });
@@ -254,8 +266,8 @@ describe("UserProfile", () => {
       },
       "/api/users/bruno/watchlists": {
         body: [
-          { id: "w1", name: "Standard", isDefault: true, itemCount: 3 },
-          { id: "w 2", name: "Krimis", isDefault: false, itemCount: 1 },
+          sharedList({ previewPosters: ["/a.jpg", "/b.jpg", "/c.jpg"] }),
+          sharedList({ id: "w 2", name: "Krimis", isDefault: false, itemCount: 1 }),
         ],
       },
     });
@@ -277,6 +289,77 @@ describe("UserProfile", () => {
     expect(rows[1]).toHaveTextContent("1 Eintrag");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Statistiken" })).not.toBeInTheDocument();
+  });
+
+  /** Rendert die Freundesseite mit den gegebenen Listen und liefert die Postervorschauen. */
+  async function sharedPreviews(lists: unknown[]) {
+    mockRoutes({
+      "/api/users/bruno/profile": {
+        body: { ...brunoProfile, can: { stats: false, watchlists: true } },
+      },
+      "/api/users/bruno/watchlists": { body: lists },
+    });
+    render(<UserProfile username="bruno" viewerUsername="anna" />);
+    await screen.findByRole("list", { name: "Watchlists" });
+    return screen.getAllByTestId("poster-preview").map((preview) => ({
+      preview,
+      images: Array.from(preview.querySelectorAll("img")),
+      filled: preview.querySelectorAll('[data-slot="filled"]').length,
+      empty: preview.querySelectorAll('[data-slot="empty"]').length,
+    }));
+  }
+
+  it("zeigt in den Listenkarten Poster aus previewPosters (3 Bilder, 1 leerer Platz)", async () => {
+    const [first] = await sharedPreviews([
+      sharedList({ previewPosters: ["/a.jpg", "/b.jpg", "/c.jpg"] }),
+    ]);
+
+    expect(first!.preview).toHaveAttribute("aria-hidden", "true");
+    expect(first!.preview.children).toHaveLength(4);
+    expect(first!.images).toHaveLength(3);
+    for (const image of first!.images) {
+      expect(image).toHaveAttribute("alt", "");
+    }
+    expect(decodeURIComponent(first!.images[0]!.getAttribute("src") ?? "")).toContain(
+      "https://image.tmdb.org/t/p/w185/a.jpg",
+    );
+    expect(first!.filled).toBe(0);
+    expect(first!.empty).toBe(1);
+  });
+
+  it("leere Liste: keine Bilder, 4 leere Plätze", async () => {
+    const [first] = await sharedPreviews([sharedList({ itemCount: 0 })]);
+
+    expect(first!.images).toHaveLength(0);
+    expect(first!.filled).toBe(0);
+    expect(first!.empty).toBe(4);
+  });
+
+  it("Einträge ohne Poster erscheinen als gefüllte Platzhalter, nicht als Bild", async () => {
+    const [first] = await sharedPreviews([
+      sharedList({ itemCount: 3, previewPosters: ["/nur-eins.jpg"] }),
+    ]);
+
+    expect(first!.images).toHaveLength(1);
+    expect(first!.filled).toBe(2);
+    expect(first!.empty).toBe(1);
+  });
+
+  it("toleriert fehlendes oder ungültiges previewPosters (Platzhalter nach itemCount)", async () => {
+    const legacy: Record<string, unknown> = { ...sharedList({ itemCount: 5 }) };
+    delete legacy.previewPosters;
+    const [missing, invalid] = await sharedPreviews([
+      legacy,
+      { ...sharedList({ id: "w3", name: "Kaputt", itemCount: 2 }), previewPosters: "x" },
+    ]);
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(missing!.images).toHaveLength(0);
+    expect(missing!.filled).toBe(4);
+    expect(missing!.empty).toBe(0);
+    expect(invalid!.images).toHaveLength(0);
+    expect(invalid!.filled).toBe(2);
+    expect(invalid!.empty).toBe(2);
   });
 
   it("blendet den Watchlists-Bereich ohne can.watchlists aus und lädt keine Listen", async () => {

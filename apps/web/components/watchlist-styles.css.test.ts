@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 // Stylesheets der Watchlist-Seiten: nur Tokens für Farben (beide Themen über globals.css).
 const files = [
   "WatchlistOverview.module.css",
+  "PosterPreview.module.css",
   "WatchlistDetail.module.css",
   "SharedWatchlist.module.css",
   "WatchlistStatusBadge.module.css",
