@@ -59,13 +59,13 @@ describe("WatchlistDetail", () => {
     vi.unstubAllGlobals();
   });
 
-  it("öffnet und schliesst «Gesehenes nachtragen»", () => {
+  it("öffnet und schliesst «Per Sprache eintragen»", () => {
     renderDetail();
-    fireEvent.click(screen.getByRole("button", { name: "Gesehenes nachtragen" }));
-    const panel = screen.getByRole("region", { name: "Gesehenes nachtragen" });
+    fireEvent.click(screen.getByRole("button", { name: "Per Sprache eintragen" }));
+    const panel = screen.getByRole("region", { name: "Per Sprache eintragen" });
     expect(within(panel).getByLabelText("Erkannter Text")).toBeInTheDocument();
     fireEvent.click(within(panel).getByRole("button", { name: "Schliessen" }));
-    expect(screen.queryByRole("region", { name: "Gesehenes nachtragen" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Per Sprache eintragen" })).toBeNull();
   });
 
   it("zeigt alle Einträge im Poster-Raster mit Poster, Name, Jahr, Status und Titel-Link", () => {

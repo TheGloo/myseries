@@ -158,18 +158,25 @@ async function markScope(
 }
 
 /**
- * Speichert einen bestätigten Eintrag. Ganz gesehen: Status «Gesehen» (die API hakt dabei die
- * ausgestrahlten Folgen ab). Teilweise gesehen: Staffeln/Folgen abhaken und den Titel auf «Läuft»
- * setzen, sofern er noch nicht gesehen ist. Steht der Titel schon in einer eigenen Liste, wird
- * dieser Eintrag geändert (bevorzugt in der aktuellen Liste), sonst kommt er in die aktuelle.
+ * Speichert einen bestätigten Eintrag in der gewählten Kategorie.
+ *
+ * - «Gesehen» ohne Staffelangabe: Status «Gesehen» (die API hakt dabei die ausgestrahlten Folgen
+ *   ab). Mit Staffel- oder Folgenangabe: diese abhaken und den Titel auf «Läuft» setzen, sofern er
+ *   noch nicht gesehen ist.
+ * - «Läuft»: Status «Läuft»; genannte Staffeln oder Folgen werden ebenfalls abgehakt.
+ * - «Geplant»: nur der Status, kein Fortschritt.
+ *
+ * Steht der Titel schon in einer eigenen Liste, wird dieser Eintrag geändert (bevorzugt in der
+ * aktuellen Liste), sonst kommt er in die aktuelle.
  */
 export async function saveEntry(
   listId: string,
   candidate: Candidate,
   scope: WatchedScope,
+  category: WatchStatus = "WATCHED",
 ): Promise<SaveOutcome> {
   const name = candidate.name;
-  const partial = scope.kind !== "all" && candidate.type === "tv";
+  const progress = scope.kind !== "all" && candidate.type === "tv" && category !== "PLANNED";
 
   const memberships = await fetchMemberships(candidate.id);
   if (!memberships.ok) {
@@ -179,40 +186,39 @@ export async function saveEntry(
     memberships.data.memberships.find((entry) => entry.watchlistId === listId) ??
     memberships.data.memberships[0];
 
-  if (partial) {
+  // Teilweise gesehen heisst «Läuft», ausser der Titel ist schon ganz gesehen.
+  const target: WatchStatus = progress && category === "WATCHED" ? "WATCHING" : category;
+
+  let item: WatchlistItem | null = null;
+  let listName: string | null = null;
+  if (!membership) {
     // Titel zuerst in die Liste, damit Staffeln und Folgen sicher in der DB stehen.
-    if (!membership) {
-      const added = await addWatchlistItem(listId, candidate.id, "WATCHING");
-      if (!added.ok) {
-        return { ok: false, name, message: "Der Titel konnte nicht hinzugefügt werden." };
-      }
-      const error = await markScope(candidate.id, scope);
-      if (error) {
-        return { ok: false, name, message: error };
-      }
-      return { ok: true, name, item: added.data.item, listName: null };
+    const added = await addWatchlistItem(listId, candidate.id, target);
+    if (!added.ok) {
+      return { ok: false, name, message: "Der Titel konnte nicht hinzugefügt werden." };
     }
+    item = added.data.item;
+  } else {
+    listName = otherListName(listId, membership);
+    const keep = membership.status === target || (progress && membership.status === "WATCHED");
+    if (!keep) {
+      const updated = await updateWatchlistItem(membership.watchlistId, membership.itemId, {
+        status: target,
+      });
+      if (!updated.ok) {
+        return { ok: false, name, message: "Der Status konnte nicht geändert werden." };
+      }
+      item = updated.data.item;
+    }
+  }
+
+  if (progress) {
     const error = await markScope(candidate.id, scope);
     if (error) {
       return { ok: false, name, message: error };
     }
-    if (membership.status === "PLANNED") {
-      return updateStatus(listId, membership, "WATCHING", name);
-    }
-    return { ok: true, name, item: null, listName: otherListName(listId, membership) };
   }
-
-  if (!membership) {
-    const added = await addWatchlistItem(listId, candidate.id, "WATCHED");
-    if (!added.ok) {
-      return { ok: false, name, message: "Der Titel konnte nicht hinzugefügt werden." };
-    }
-    return { ok: true, name, item: added.data.item, listName: null };
-  }
-  if (membership.status === "WATCHED") {
-    return { ok: true, name, item: null, listName: otherListName(listId, membership) };
-  }
-  return updateStatus(listId, membership, "WATCHED", name);
+  return { ok: true, name, item, listName };
 }
 
 function otherListName(
@@ -220,17 +226,4 @@ function otherListName(
   membership: { watchlistId: string; watchlistName: string },
 ): string | null {
   return membership.watchlistId === listId ? null : membership.watchlistName;
-}
-
-async function updateStatus(
-  listId: string,
-  membership: { watchlistId: string; watchlistName: string; itemId: string },
-  status: WatchStatus,
-  name: string,
-): Promise<SaveOutcome> {
-  const result = await updateWatchlistItem(membership.watchlistId, membership.itemId, { status });
-  if (!result.ok) {
-    return { ok: false, name, message: "Der Status konnte nicht geändert werden." };
-  }
-  return { ok: true, name, item: result.data.item, listName: otherListName(listId, membership) };
 }

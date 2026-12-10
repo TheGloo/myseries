@@ -138,13 +138,13 @@ describe("VoiceImport", () => {
     expect(requestsOf(fetchMock).every((request) => request.method === "GET")).toBe(true);
 
     // Breaking Bad: aus der Liste vorausgewählt, ganz gesehen.
-    expect(within(rows[0]!).getByRole("combobox")).toHaveValue("tv-1396");
+    expect(within(rows[0]!).getByLabelText("Treffer für «Breaking Bad»")).toHaveValue("tv-1396");
     expect(within(rows[0]!).getByText("Ganz gesehen")).toBeInTheDocument();
     // Dark mit Staffelangabe: nur die Serie, nicht der Film.
-    const darkSelect = within(rows[1]!).getByRole("combobox");
+    const darkSelect = within(rows[1]!).getByLabelText("Treffer für «Dark»");
     expect(darkSelect).toHaveValue("tv-70523");
     expect(within(darkSelect).queryByText(/Film/)).toBeNull();
-    expect(within(rows[1]!).getByText("Staffeln 1–2")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("Läuft, gesehen: Staffeln 1–2")).toBeInTheDocument();
     // Kein Treffer.
     expect(within(rows[2]!).getByText("Kein passender Titel gefunden.")).toBeInTheDocument();
 
@@ -180,7 +180,7 @@ describe("VoiceImport", () => {
       target: { value: "Breaking Bad" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Titel erkennen" }));
-    const select = await screen.findByRole("combobox");
+    const select = await screen.findByLabelText("Treffer für «Breaking Bad»");
     fireEvent.change(select, { target: { value: "" } });
     expect(screen.getByRole("button", { name: "0 Titel speichern" })).toBeDisabled();
     expect(requestsOf(fetchMock).some((request) => request.method !== "GET")).toBe(false);
@@ -194,5 +194,37 @@ describe("VoiceImport", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Titel erkennen" }));
     expect(screen.getByRole("alert")).toHaveTextContent("keinen Titel erkannt");
+  });
+
+  it("speichert in der gewählten Kategorie und lässt sie pro Titel ändern", async () => {
+    const fetchMock = mockWatchlistApi(handler);
+    render(
+      <VoiceImport watchlist={defaultList} items={[planned]} onSaved={vi.fn()} onClose={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Geplant" }));
+    fireEvent.change(screen.getByLabelText("Erkannter Text"), {
+      target: { value: "Breaking Bad und Dark Staffel 1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Titel erkennen" }));
+
+    const darkCategory = await screen.findByLabelText("Kategorie für «Dark»");
+    expect(darkCategory).toHaveValue("PLANNED");
+    expect(screen.getByLabelText("Kategorie für «Breaking Bad»")).toHaveValue("PLANNED");
+    fireEvent.change(darkCategory, { target: { value: "WATCHING" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "2 Titel speichern" }));
+    await waitFor(() =>
+      expect(requestsOf(fetchMock).filter((request) => request.method === "PUT")).toHaveLength(1),
+    );
+    const writes = requestsOf(fetchMock).filter((request) => request.method !== "GET");
+    // Breaking Bad ist schon geplant: nichts zu ändern. Dark kommt auf «Läuft», Staffel 1 abgehakt.
+    expect(writes).toEqual([
+      {
+        method: "POST",
+        url: "/api/watchlists/wl-default/items",
+        body: { titleId: "tv-70523", status: "WATCHING" },
+      },
+      { method: "PUT", url: "/api/me/progress/titles/tv-70523/seasons/1", body: undefined },
+    ]);
   });
 });

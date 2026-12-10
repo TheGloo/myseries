@@ -129,7 +129,7 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
             }}
           >
             <MicIcon />
-            Gesehenes nachtragen
+            Per Sprache eintragen
           </button>
         )}
       </div>
