@@ -39,12 +39,19 @@ function openMenu(name: string): HTMLElement {
 }
 
 function entryNames(): string[] {
-  return within(screen.getByRole("list", { name: "Einträge" }))
-    .getAllByRole("listitem")
-    .map((row) => {
-      const href = within(row).getByRole("link").getAttribute("href");
-      return items.find((item) => `/titles/${item.title.id}` === href)?.title.name ?? "";
-    });
+  return posterRows().map((row) => {
+    const href = within(row).getByRole("link").getAttribute("href");
+    return items.find((item) => `/titles/${item.title.id}` === href)?.title.name ?? "";
+  });
+}
+
+const GROUP_LIST = /^(Geplant|Läuft|Gesehen)$/;
+
+/** Poster aller sichtbaren Statusgruppen, in Anzeigereihenfolge. */
+function posterRows(): HTMLElement[] {
+  return screen
+    .queryAllByRole("list", { name: GROUP_LIST })
+    .flatMap((list) => within(list).getAllByRole("listitem"));
 }
 
 describe("WatchlistDetail", () => {
@@ -57,7 +64,7 @@ describe("WatchlistDetail", () => {
 
     expect(screen.getByText("3 Einträge")).toBeInTheDocument();
     expect(entryNames()).toEqual(["The Matrix", "Game of Thrones", "Dune"]);
-    const rows = within(screen.getByRole("list", { name: "Einträge" })).getAllByRole("listitem");
+    const rows = posterRows();
     const matrix = within(rows[0]!).getByRole("link");
     expect(matrix).toHaveAttribute("href", "/titles/movie-603");
     expect(matrix).toHaveTextContent("The Matrix");
@@ -71,6 +78,64 @@ describe("WatchlistDetail", () => {
     expect(within(got).getByTestId("poster-placeholder")).toHaveTextContent("GO");
     expect(within(got).getByText("Läuft")).toBeInTheDocument();
     expect(within(rows[2]!).getByRole("link")).toHaveTextContent("Gesehen");
+  });
+
+  it("gruppiert die Einträge nach Status mit Überschriften, die auf den Filter verlinken", () => {
+    renderDetail();
+
+    const headings = screen.getAllByRole("heading", { level: 2 });
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      "Geplant1›",
+      "Läuft1›",
+      "Gesehen1›",
+    ]);
+    expect(
+      headings.map((heading) => within(heading).getByRole("link").getAttribute("href")),
+    ).toEqual([
+      "/watchlists/wl-default?status=planned",
+      "/watchlists/wl-default?status=watching",
+      "/watchlists/wl-default?status=watched",
+    ]);
+    const watching = screen.getByRole("region", { name: /Läuft/ });
+    expect(within(watching).getByRole("link", { name: /Game of Thrones/ })).toBeInTheDocument();
+    expect(within(watching).queryByRole("link", { name: /Dune/ })).not.toBeInTheDocument();
+  });
+
+  it("lässt leere Gruppen weg", () => {
+    render(
+      <WatchlistDetail
+        watchlist={defaultList}
+        items={[items[0]!, items[2]!]}
+        lists={[defaultList]}
+        filter="all"
+      />,
+    );
+
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Geplant1›",
+      "Gesehen1›",
+    ]);
+  });
+
+  it("zeigt mit Filter nur die Gruppe; ihre Überschrift führt zurück zu allen", () => {
+    renderDetail("WATCHING");
+
+    const heading = screen.getByRole("heading", { level: 2 });
+    expect(heading).toHaveTextContent("Läuft");
+    expect(within(heading).getByRole("link")).toHaveAttribute("href", "/watchlists/wl-default");
+    expect(within(heading).getByRole("link")).toHaveTextContent("Alle anzeigen");
+  });
+
+  it("verschiebt einen Eintrag nach Statuswechsel in die neue Gruppe", async () => {
+    mockWatchlistApi(() => ({ body: { item: { ...items[0], status: "WATCHED" } } }));
+    renderDetail();
+
+    fireEvent.click(within(openMenu("The Matrix")).getByRole("menuitemradio", { name: "Gesehen" }));
+
+    await screen.findByRole("status");
+    const watched = screen.getByRole("region", { name: /Gesehen/ });
+    expect(within(watched).getByRole("link", { name: /The Matrix/ })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Geplant/ })).not.toBeInTheDocument();
   });
 
   it("verlinkt die Filter-Chips über ?status= mit Anzahl und markiert den aktiven", () => {
@@ -94,7 +159,7 @@ describe("WatchlistDetail", () => {
   it("zeigt pro Eintrag ein Drei-Punkte-Menü ausserhalb des Titel-Links", () => {
     renderDetail();
 
-    const rows = within(screen.getByRole("list", { name: "Einträge" })).getAllByRole("listitem");
+    const rows = posterRows();
     const button = within(rows[0]!).getByRole("button", { name: "Aktionen für The Matrix" });
     expect(within(rows[0]!).getByRole("link")).not.toContainElement(button);
     expect(button).toHaveAttribute("aria-haspopup", "menu");
@@ -235,7 +300,7 @@ describe("WatchlistDetail", () => {
     render(<WatchlistDetail watchlist={otherList} items={[]} lists={[otherList]} filter="all" />);
     expect(screen.getByText(/Diese Liste ist noch leer/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Titel suchen" })).toHaveAttribute("href", "/");
-    expect(screen.queryByRole("list", { name: "Einträge" })).not.toBeInTheDocument();
+    expect(posterRows()).toHaveLength(0);
   });
 
   it("zeigt bei Serien mit bekannten Episodenzahlen einen Fortschrittsbalken", () => {

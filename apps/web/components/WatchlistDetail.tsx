@@ -13,10 +13,10 @@ import {
   type WatchlistItem,
 } from "@/lib/watchlists";
 
-import { PosterGrid } from "./PosterGrid";
 import { watchlistGridItem } from "./watchlist-grid-item";
 import styles from "./WatchlistDetail.module.css";
 import { WatchlistEmptyState } from "./WatchlistEmptyState";
+import { WatchlistGroups } from "./WatchlistGroups";
 import { WatchlistItemMenu } from "./WatchlistItemMenu";
 import { WatchlistStatusFilter } from "./WatchlistStatusFilter";
 
@@ -33,7 +33,8 @@ function countLabel(count: number): string {
 }
 
 /**
- * Einträge einer Liste im Poster-Raster mit Statusfilter. Status ändern, verschieben und entfernen
+ * Einträge einer Liste nach Status gruppiert (Geplant, Läuft, Gesehen) mit Statusfilter; ein Klick
+ * auf die Überschrift einer Gruppe filtert auf sie. Status ändern, verschieben und entfernen
  * über das Drei-Punkte-Menü oben rechts auf jedem Poster.
  */
 export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDetailProps) {
@@ -153,9 +154,11 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
           />
         )
       ) : (
-        <PosterGrid
-          ariaLabel="Einträge"
-          items={visible.map((item) => watchlistGridItem(item, menuFor(item)))}
+        <WatchlistGroups
+          items={visible}
+          filter={filter}
+          hrefFor={(value) => watchlistHref(watchlist.id, value)}
+          toGridItem={(item) => watchlistGridItem(item, menuFor(item))}
         />
       )}
     </div>

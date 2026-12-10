@@ -209,6 +209,18 @@ import { tmdbImageUrl } from "@/lib/format";
   in `accent`, leichte Anhebung, Bild zoomt minimal, Glanz-Verlauf; bei
   `prefers-reduced-motion: reduce` ohne Bewegung.
 
+### Watchlist-Gruppen
+
+`components/WatchlistGroups.tsx` (Stile in `WatchlistGroups.module.css`): Einträge der eigenen und
+freigegebenen Listen nach Status gruppiert, in der Reihenfolge Geplant, Läuft, Gesehen. Jede Gruppe
+ist eine `section` mit `h2` (`--font-size-xl`, Trennlinie `border-strong`) und eigenem `PosterGrid`
+(`aria-label` = Gruppenname); leere Gruppen fallen weg.
+
+- Die ganze Überschrift ist ein Link (mind. 44px hoch, Hover `surface-2`): Punkt in der Farbe des
+  Status-Badges, Name, Anzahl als Pill, rechts «›». Klick filtert über `?status=` auf die Gruppe.
+- Mit aktivem Filter steht nur diese Gruppe da; rechts «Alle anzeigen», der Link führt zurück zu
+  allen Gruppen. Die Filter-Chips darüber bleiben.
+
 ### Watchlist-Eintragsmenü
 
 `components/WatchlistItemMenu.tsx` (Stile in `WatchlistItemMenu.module.css`): Drei-Punkte-Button
