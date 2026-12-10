@@ -91,12 +91,19 @@ export function confirmPasswordReset(token: string, password: string) {
 }
 
 export function updateProfile(input: ProfileInput) {
-  const avatarUrl = input.avatarUrl.trim();
   return requestApi<{ user: PublicUser }>("PATCH", "/api/me/profile", {
     displayName: input.displayName.trim(),
     username: input.username.trim().toLowerCase(),
-    avatarUrl: avatarUrl.length > 0 ? avatarUrl : null,
   });
+}
+
+/** Lädt ein (bereits verkleinertes) Profilbild hoch; `image` ist Base64 ohne data:-Präfix. */
+export function uploadAvatar(image: string) {
+  return requestApi<{ user: PublicUser }>("PUT", "/api/me/avatar", { image });
+}
+
+export function deleteAvatar() {
+  return requestApi<{ user: PublicUser }>("DELETE", "/api/me/avatar");
 }
 
 export function updatePrivacy(settings: PrivacySettings) {

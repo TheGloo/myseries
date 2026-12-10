@@ -159,8 +159,6 @@ export function validateLogin(input: LoginInput): FieldErrors<LoginInput> {
   return errors;
 }
 
-export const AVATAR_URL_MAX_LENGTH = 2048;
-
 function validateNewPasswordValue(password: string): string | undefined {
   if (password.length < PASSWORD_MIN_LENGTH) {
     return `Das Passwort muss mindestens ${PASSWORD_MIN_LENGTH} Zeichen lang sein.`;
@@ -227,7 +225,7 @@ export function validateChangePassword(
   return errors;
 }
 
-/** true, wenn `value` eine gültige https-URL ist (Voraussetzung für Avatar-URL und Vorschau). */
+/** true, wenn `value` eine gültige https-URL ist. */
 export function isHttpsUrl(value: string): boolean {
   try {
     return new URL(value.trim()).protocol === "https:";
@@ -236,10 +234,18 @@ export function isHttpsUrl(value: string): boolean {
   }
 }
 
+/** Pfad eines hochgeladenen Profilbilds (über den Proxy /api/* von der API ausgeliefert). */
+const UPLOADED_AVATAR_PATH = /^\/api\/avatars\/[A-Za-z0-9_-]+(\?v=[a-z0-9]+)?$/;
+
+/** true für Bildquellen, die ein Avatar laden darf: hochgeladenes Bild oder (Altbestand) https-URL. */
+export function isAvatarSrc(value: string): boolean {
+  const trimmed = value.trim();
+  return UPLOADED_AVATAR_PATH.test(trimmed) || isHttpsUrl(trimmed);
+}
+
 export interface ProfileInput {
   displayName: string;
   username: string;
-  avatarUrl: string;
 }
 
 export function validateProfile(input: ProfileInput): FieldErrors<ProfileInput> {
@@ -252,12 +258,6 @@ export function validateProfile(input: ProfileInput): FieldErrors<ProfileInput> 
   }
   if (!USERNAME_PATTERN.test(input.username.trim().toLowerCase())) {
     errors.username = "Benutzername: 3–30 Zeichen, nur Buchstaben, Ziffern und Unterstrich.";
-  }
-  const avatarUrl = input.avatarUrl.trim();
-  if (avatarUrl.length > AVATAR_URL_MAX_LENGTH) {
-    errors.avatarUrl = `Die Avatar-URL darf höchstens ${AVATAR_URL_MAX_LENGTH} Zeichen lang sein.`;
-  } else if (avatarUrl.length > 0 && !isHttpsUrl(avatarUrl)) {
-    errors.avatarUrl = "Die Avatar-URL muss eine gültige https-URL sein (oder leer bleiben).";
   }
   return errors;
 }

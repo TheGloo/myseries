@@ -24,7 +24,7 @@ describe("ProfileForm", () => {
     render(<ProfileForm user={userFixture} />);
     expect(screen.getByLabelText("Anzeigename")).toHaveValue("Anna Muster");
     expect(screen.getByLabelText("Benutzername")).toHaveValue("anna");
-    expect(screen.getByLabelText("Avatar-URL")).toHaveValue("");
+    expect(screen.queryByLabelText("Avatar-URL")).not.toBeInTheDocument();
   });
 
   it("speichert via PATCH /api/me/profile und lädt die Seite neu", async () => {
@@ -42,7 +42,6 @@ describe("ProfileForm", () => {
     expect(JSON.parse(String(init.body))).toEqual({
       displayName: "Anna Muster",
       username: "anna_m",
-      avatarUrl: null,
     });
   });
 
@@ -67,31 +66,5 @@ describe("ProfileForm", () => {
     save();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Deine Sitzung ist abgelaufen.");
-  });
-
-  it("zeigt die Avatar-Vorschau nur für https-URLs, ohne Referrer", () => {
-    render(<ProfileForm user={userFixture} />);
-    const input = screen.getByLabelText("Avatar-URL");
-
-    fireEvent.change(input, { target: { value: "http://example.com/a.png" } });
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
-
-    fireEvent.change(input, { target: { value: "https://example.com/a.png" } });
-    const img = screen.getByRole("img", { name: "Vorschau des Avatars" });
-    expect(img).toHaveAttribute("src", "https://example.com/a.png");
-    expect(img).toHaveAttribute("referrerpolicy", "no-referrer");
-  });
-
-  it("lehnt eine Avatar-URL ohne https ab, bevor die API aufgerufen wird", async () => {
-    const fetchMock = mockFetchResponse(200, { user: userFixture });
-    render(<ProfileForm user={userFixture} />);
-
-    fireEvent.change(screen.getByLabelText("Avatar-URL"), {
-      target: { value: "http://example.com/a.png" },
-    });
-    save();
-
-    expect(await screen.findByText(/muss eine gültige https-URL sein/)).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
