@@ -4,8 +4,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
-import { MAX_QUERY_LENGTH, type SearchItem, type SearchPage } from "@/lib/api";
-import { releaseYear, tmdbImageUrl, typeLabel } from "@/lib/format";
+import {
+  isRateLimited,
+  MAX_QUERY_LENGTH,
+  parseRetryAfter,
+  readErrorCode,
+  type SearchItem,
+  type SearchPage,
+} from "@/lib/api";
+import {
+  rateLimitRetryText,
+  releaseYear,
+  SEARCH_RATE_LIMIT_TITLE,
+  tmdbImageUrl,
+  typeLabel,
+} from "@/lib/format";
 
 import styles from "./SearchSuggestions.module.css";
 
@@ -17,7 +30,9 @@ export const SUGGEST_MIN_LENGTH = 2;
 export const SUGGEST_MAX_RESULTS = 6;
 
 type SuggestState =
-  { status: "idle" | "loading" | "error" } | { status: "ready"; results: SearchItem[] };
+  | { status: "idle" | "loading" | "error" }
+  | { status: "rate_limited"; retryAfterSeconds: number | null }
+  | { status: "ready"; results: SearchItem[] };
 
 interface SearchSuggestionsProps {
   /** ID des Eingabefelds (für das Label im Formular). */
@@ -65,6 +80,16 @@ export function SearchSuggestions({ inputId, query = "", inputClassName }: Searc
       })
         .then(async (response) => {
           if (!response.ok) {
+            const code = await readErrorCode(response);
+            if (controller.signal.aborted) return;
+            if (isRateLimited(response.status, code)) {
+              setState({
+                status: "rate_limited",
+                retryAfterSeconds: parseRetryAfter(response.headers.get("retry-after")),
+              });
+              setActiveIndex(-1);
+              return;
+            }
             throw new Error(`Status ${response.status}`);
           }
           const page = (await response.json()) as SearchPage;
@@ -203,6 +228,11 @@ export function SearchSuggestions({ inputId, query = "", inputClassName }: Searc
         {state.status === "error" && (
           <p className={`${styles.status} ${styles.error}`} role="status">
             Vorschau gerade nicht verfügbar. Mit Enter suchen.
+          </p>
+        )}
+        {state.status === "rate_limited" && (
+          <p className={`${styles.status} ${styles.error}`} role="status">
+            {SEARCH_RATE_LIMIT_TITLE} {rateLimitRetryText(state.retryAfterSeconds)}
           </p>
         )}
         {state.status === "ready" && results.length === 0 && (

@@ -4,7 +4,14 @@ import type { ReactNode } from "react";
 import { Pagination } from "@/components/Pagination";
 import { SearchForm } from "@/components/SearchForm";
 import { SearchResults } from "@/components/SearchResults";
-import { MAX_QUERY_LENGTH, MAX_SEARCH_PAGE, searchTitles, type SearchPage } from "@/lib/api";
+import {
+  isRateLimitError,
+  MAX_QUERY_LENGTH,
+  MAX_SEARCH_PAGE,
+  searchTitles,
+  type SearchPage,
+} from "@/lib/api";
+import { rateLimitRetryText, SEARCH_RATE_LIMIT_TITLE } from "@/lib/format";
 
 import styles from "./page.module.css";
 
@@ -35,13 +42,24 @@ export default async function SearchRoute({
   let content: ReactNode = null;
   if (query) {
     let data: SearchPage | null = null;
+    let rateLimited: { retryAfterSeconds: number | null } | null = null;
     try {
       data = await searchTitles(query, page);
-    } catch {
+    } catch (error) {
       data = null;
+      if (isRateLimitError(error)) {
+        rateLimited = { retryAfterSeconds: error.retryAfterSeconds };
+      }
     }
 
-    if (!data) {
+    if (rateLimited) {
+      content = (
+        <div role="alert" className={`card ${styles.state} ${styles.error}`}>
+          <p className={styles.stateTitle}>{SEARCH_RATE_LIMIT_TITLE}</p>
+          <p className={styles.stateText}>{rateLimitRetryText(rateLimited.retryAfterSeconds)}</p>
+        </div>
+      );
+    } else if (!data) {
       content = (
         <div role="alert" className={`card ${styles.state} ${styles.error}`}>
           <p className={styles.stateTitle}>Die Suche ist gerade nicht verfügbar.</p>
