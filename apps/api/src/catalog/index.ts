@@ -13,4 +13,5 @@ export {
   type CatalogServiceOptions,
   type CatalogSyncResult,
   type CatalogTitle,
+  type CatalogWatchProviders,
 } from "./service.js";

@@ -6,6 +6,9 @@ export function createTmdbMock() {
   return {
     searchMulti: vi.fn<TmdbClient["searchMulti"]>(() => Promise.reject(new Error("nicht gemockt"))),
     getTrending: vi.fn<TmdbClient["getTrending"]>(() => Promise.reject(new Error("nicht gemockt"))),
+    getWatchProviders: vi.fn<TmdbClient["getWatchProviders"]>(() =>
+      Promise.reject(new Error("nicht gemockt")),
+    ),
     getMovie: vi.fn<TmdbClient["getMovie"]>(() => Promise.reject(new Error("nicht gemockt"))),
     getTv: vi.fn<TmdbClient["getTv"]>(() => Promise.reject(new Error("nicht gemockt"))),
   } satisfies TmdbClient;

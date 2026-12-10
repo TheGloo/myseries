@@ -1,5 +1,6 @@
 import { ApiError, parseRetryAfter, readErrorCode } from "@/lib/api-errors";
 import { serverClientIpHeaders } from "@/lib/client-ip-headers";
+import { readWatchProviders, type WatchProviders } from "@/lib/watch-providers";
 
 /**
  * Zugriff auf die MySeries-API (apps/api) aus Server Components.
@@ -160,6 +161,31 @@ export async function getTrending(): Promise<SearchItem[]> {
     signal: AbortSignal.timeout(TRENDING_FETCH_TIMEOUT_MS),
   });
   return data.results;
+}
+
+/** Timeout für «Wo schauen?»: Die Titelseite wartet nicht länger darauf, sondern lässt es weg. */
+export const PROVIDERS_FETCH_TIMEOUT_MS = 5_000;
+
+/**
+ * Angebote eines Titels über GET /titles/:id/providers. `null` bei ungültiger ID, unbekanntem
+ * Titel oder unerwarteter Antwort; andere Fehler werden geworfen.
+ */
+export async function getWatchProviders(id: string): Promise<WatchProviders | null> {
+  if (!TITLE_ID_PATTERN.test(id)) {
+    return null;
+  }
+  try {
+    const data = await getJson<unknown>(`/titles/${encodeURIComponent(id)}/providers`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(PROVIDERS_FETCH_TIMEOUT_MS),
+    });
+    return readWatchProviders(data);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 /**

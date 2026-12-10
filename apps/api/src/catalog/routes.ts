@@ -43,6 +43,8 @@ const titleSchema = {
 /** Rate-Limit für GET /titles/search: höchstens so viele Anfragen pro IP und Zeitfenster. */
 export const SEARCH_RATE_LIMIT_MAX = 60;
 export const SEARCH_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+/** Rate-Limit für GET /titles/:id/providers (gleiches Zeitfenster wie die Suche). */
+export const PROVIDERS_RATE_LIMIT_MAX = 120;
 
 const ERROR_CODES = { 400: "BAD_REQUEST", 404: "NOT_FOUND", 502: "TMDB_UNAVAILABLE" } as const;
 
@@ -55,7 +57,10 @@ function sendError(
   return reply.code(statusCode).send(errorBody(ERROR_CODES[statusCode], message));
 }
 
-/** Registriert GET /titles/search, GET /titles/trending und GET /titles/:id. */
+/**
+ * Registriert GET /titles/search, GET /titles/trending, GET /titles/:id/providers und
+ * GET /titles/:id.
+ */
 export function registerCatalogRoutes(app: FastifyInstance, catalog: CatalogService): void {
   app.get<{ Querystring: SearchQuery }>(
     "/titles/search",
@@ -94,6 +99,38 @@ export function registerCatalogRoutes(app: FastifyInstance, catalog: CatalogServ
       throw error;
     }
   });
+
+  app.get<{ Params: TitleParams }>(
+    "/titles/:id/providers",
+    {
+      schema: titleSchema,
+      // Ein Cache-Fehlschlag kostet einen TMDB-Aufruf; deshalb wie die Suche begrenzt, pro IP.
+      config: {
+        rateLimit: {
+          max: PROVIDERS_RATE_LIMIT_MAX,
+          timeWindow: SEARCH_RATE_LIMIT_WINDOW_MS,
+          errorResponseBuilder: () => rateLimitedError(),
+        },
+      },
+    },
+    async (request, reply) => {
+      if (!parseTitleId(request.params.id)) {
+        return sendError(reply, 400, "params/id ist ausserhalb des gültigen Bereichs");
+      }
+      try {
+        return await catalog.watchProviders(request.params.id);
+      } catch (error) {
+        if (error instanceof TitleNotFoundError) {
+          return sendError(reply, 404, "Titel nicht gefunden");
+        }
+        if (error instanceof CatalogUpstreamError) {
+          request.log.warn({ err: error }, "TMDB-Angebote nicht verfügbar");
+          return sendError(reply, 502, "TMDB ist nicht erreichbar");
+        }
+        throw error;
+      }
+    },
+  );
 
   app.get<{ Params: TitleParams }>(
     "/titles/:id",

@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 
 import { TitleAlertSettings } from "@/components/TitleAlertSettings";
 import { TitleDetail } from "@/components/TitleDetail";
+import { loadWatchProviders, WatchProviders } from "@/components/WatchProviders";
 import { WatchlistButton } from "@/components/WatchlistButton";
 import { getTitle, type Title } from "@/lib/api";
+import type { WatchProviders as WatchProvidersData } from "@/lib/watch-providers";
 import { getCurrentUser } from "@/lib/session";
 
 import styles from "./page.module.css";
@@ -12,8 +14,10 @@ export default async function TitleRoute({ params }: { params: Promise<{ id: str
   const { id } = await params;
 
   let title: Title | null;
+  let providers: WatchProvidersData | null;
   try {
-    title = await getTitle(id);
+    // Parallel: Die Angebote verzögern die Seite nicht; ihr Fehler ergibt nur `null`.
+    [title, providers] = await Promise.all([getTitle(id), loadWatchProviders(id)]);
   } catch {
     return (
       <main className={styles.page}>
@@ -36,6 +40,7 @@ export default async function TitleRoute({ params }: { params: Promise<{ id: str
       <TitleDetail
         title={title}
         loggedIn={user !== null}
+        providers={providers ? <WatchProviders providers={providers} /> : null}
         actions={
           <>
             <WatchlistButton titlePublicId={title.publicId} loggedIn={user !== null} />

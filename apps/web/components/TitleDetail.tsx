@@ -20,6 +20,8 @@ interface TitleDetailProps {
   loggedIn?: boolean;
   /** Aktionen (Watchlist, Benachrichtigungen) in der Info-Spalte unter der Beschreibung. */
   actions?: ReactNode;
+  /** «Wo schauen?» zwischen Beschreibung und Aktionen. */
+  providers?: ReactNode;
 }
 
 /**
@@ -27,7 +29,7 @@ interface TitleDetailProps {
  * Beschreibung) mit den Aktionen; bei Serien zusätzlich die Staffeln mit Episoden und
  * (eingeloggt) dem Episodenfortschritt.
  */
-export function TitleDetail({ title, loggedIn = false, actions }: TitleDetailProps) {
+export function TitleDetail({ title, loggedIn = false, actions, providers }: TitleDetailProps) {
   const backdrop = tmdbImageUrl(title.backdropPath, "w1280");
   const year = releaseYear(title.releaseDate);
   const facts: { label: string; value: string | null }[] = [
@@ -96,6 +98,7 @@ export function TitleDetail({ title, loggedIn = false, actions }: TitleDetailPro
               <h2 id="overview-heading">Handlung</h2>
               <p>{title.overview || "Keine Beschreibung vorhanden."}</p>
             </section>
+            {providers}
             {actions ? <div className={styles.actions}>{actions}</div> : null}
           </div>
         </div>
