@@ -37,6 +37,7 @@ describe("SiteHeader", () => {
     );
     expect(screen.queryByRole("button", { name: "Abmelden" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Watchlists" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Demnächst" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Benachrichtigungen/ })).not.toBeInTheDocument();
   });
 
@@ -52,6 +53,7 @@ describe("SiteHeader", () => {
     expect(screen.queryByText(/^anna$/i)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Watchlists" })).toHaveAttribute("href", "/watchlists");
     expect(screen.getByRole("link", { name: "Freunde" })).toHaveAttribute("href", "/freunde");
+    expect(screen.getByRole("link", { name: "Demnächst" })).toHaveAttribute("href", "/demnaechst");
     expect(screen.getByRole("link", { name: "Mein Profil" })).toHaveAttribute("href", "/u/anna");
     expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
       "href",

@@ -38,8 +38,11 @@ export async function generateMetadata({
 }
 
 /** Linien-Symbole (24×24, dekorativ) für Schnellzugriff und Funktionen. */
-const ICONS: Record<"list" | "bell" | "people", ReactNode> = {
+const ICONS: Record<"list" | "bell" | "people" | "calendar", ReactNode> = {
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
+  calendar: (
+    <path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />
+  ),
   bell: <path d="M12 3a6 6 0 0 0-6 6v3.5L4 16h16l-2-3.5V9a6 6 0 0 0-6-6Zm-2 15a2 2 0 0 0 4 0" />,
   people: (
     <path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm11.5 9v-1a4 4 0 0 0-3-3.87M15 4.13a3 3 0 0 1 0 5.74" />
@@ -134,6 +137,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <span className={styles.quickBody}>
                 <span className={styles.quickTitle}>Meine Watchlists</span>
                 <span className={styles.quickText}>Listen verwalten und Fortschritt verfolgen</span>
+              </span>
+              <span className={styles.arrow} aria-hidden="true">
+                →
+              </span>
+            </Link>
+            <Link href="/demnaechst" className={styles.quickLink}>
+              <Icon name="calendar" />
+              <span className={styles.quickBody}>
+                <span className={styles.quickTitle}>Demnächst</span>
+                <span className={styles.quickText}>
+                  Kommende Episoden und Kinostarts deiner Titel
+                </span>
               </span>
               <span className={styles.arrow} aria-hidden="true">
                 →

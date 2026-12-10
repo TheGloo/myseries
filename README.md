@@ -357,6 +357,19 @@ heute (UTC) ausgestrahlt. Sonst steht sie mit Termin in `upcomingEpisode`; ohne 
 Serie weg. Zuerst Serien mit `nextEpisode` nach letzter Aktivität, dann die übrigen nach Termin,
 höchstens 20.
 
+### Demnächst (`apps/api/src/upcoming`)
+
+`GET /me/upcoming` (Session nötig, sonst `401`) → `{ from, until, entries }`: künftige Termine aller
+Titel in den eigenen Watchlists (Status egal, ein Titel in mehreren Listen zählt einmal) von heute
+(`from`, Zeitzone Europe/Zurich wie bei den Erinnerungen) bis 364 Tage danach (`until`), höchstens
+150 Einträge nach Datum. Eintrag: `{ date, kind, title: { id, type, name, posterPath },
+seasonNumber, episodes }`.
+
+- `episodes`: Episoden einer Staffel (ohne Specials) am selben Tag, zusammengefasst
+  (`episodes: [{ episodeNumber, name }]`).
+- `theatrical` (Kinostart), `digital` (digitaler Termin) und `release` (Erscheinungsdatum von
+  Filmen ohne Kinostart).
+
 ### Tracker (`apps/api/src/tracker`)
 
 Der Worker gleicht periodisch alle Titel in Watchlists mit TMDB ab und erkennt dabei neue Inhalte
@@ -447,6 +460,9 @@ Watchlist-Oberfläche (geschützt wie `/profil`, Fehler wie 409 auf Deutsch):
 - `/` (eingeloggt, ohne Suche): «Weiterschauen» mit der nächsten Episode je Serie, Fortschritt und
   Button «Gesehen» (PUT `/api/me/progress/episodes/:id`, danach GET `/api/me/progress/up-next`).
   Ohne offene Serien oder bei einem API-Fehler wird der Bereich ausgeblendet.
+- `/demnaechst` (geschützt, in der Navigation als «Demnächst»): Termine aus `GET /api/me/upcoming`
+  nach Monat gruppiert, je Eintrag Datum (mit «Heute»/«Morgen»), Poster, Typ und Beschreibung, z. B.
+  «Staffel 5, Episoden 1–4 (4 Episoden)» oder «Kinostart»; Leer- und Fehlerzustand als Karte.
 - `/titles/{id}`: Bereich «Watchlist» mit Auswahl der Liste (Standard vorausgewählt) und Status,
   Button «Zur Watchlist» (POST `/api/watchlists/:id/items`) und den bestehenden Mitgliedschaften
   (GET `/api/titles/:id/watchlist-membership`). Nicht eingeloggt: Link zum Login.

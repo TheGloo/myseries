@@ -235,6 +235,10 @@ anderen eigenen Listen) und «Entfernen» in `danger`.
   Lead und grosser Suche, dahinter ein Lichtkegel in `primary`. Eingeloggt: Schnellzugriff-Karten
   mit Symbol und Pfeil (`nav` «Schnellzugriff»); Gäste sehen drei Funktions-Kacheln (Watchlists,
   Alerts, Freunde) als Liste «Funktionen».
+- `components/ContinueWatching.tsx`: «Weiterschauen» zwischen Hero und Schnellzugriff (nur eingeloggt,
+  ohne Suche): Karten mit Poster (2:3), Name, Episoden-Badge `badge-primary` («S2 · E5»),
+  `EpisodeProgress` und `btn-primary` «Gesehen». Während einer Suche ist der Hero kompakt
+  (ohne Kicker und Lead, Titel `--font-size-3xl`).
 
 ### Einstellungs-Layout
 
@@ -368,3 +372,11 @@ die Aktionen über die Prop `actions` entgegen (die Seite übergibt `WatchlistBu
   und Kreis-Indikator (ohne Animation bei `prefers-reduced-motion`), Fehler mit `role="alert"`,
   aktive Zustände als Badge («In deiner Watchlist», «Alerts aktiv»/«Alerts pausiert»), laufende
   Aktionen mit `aria-busy`.
+
+### Demnächst
+
+`app/demnaechst/page.tsx` (Stile in `page.module.css`): Monatsüberschriften in `text-muted`
+(Grossbuchstaben, `--letter-spacing-wide`), darunter Einträge als Zeilen in `surface` (ab 1024px
+zweispaltig). Links ein Datums-Kästchen in `surface-2` (Wochentag, Tag, Monat; `<time>` mit
+ausgeschriebenem Datum als `aria-label`), dann Poster (`w92`), Typ-Badge (Film `badge-accent`, Serie
+`badge-primary`), «Heute»/«Morgen» in `accent`, Name und Beschreibung in `text-muted`.

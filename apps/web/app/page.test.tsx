@@ -116,6 +116,7 @@ describe("HomePage", () => {
       "/watchlists",
     );
     expect(nav.getByRole("link", { name: /^Freunde/ })).toHaveAttribute("href", "/freunde");
+    expect(nav.getByRole("link", { name: /^Demnächst/ })).toHaveAttribute("href", "/demnaechst");
   });
 });
 

@@ -70,6 +70,7 @@ export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
   if (user) {
     mainLinks.push(
       { href: "/watchlists", label: "Watchlists" },
+      { href: "/demnaechst", label: "Demnächst" },
       { href: "/freunde", label: "Freunde" },
     );
     accountLinks.push(
