@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { MicIcon } from "./MicIcon";
+
 import { removeWatchlistItem, updateWatchlistItem } from "@/lib/watchlist-client";
 import {
   type StatusFilter,
@@ -18,6 +20,7 @@ import styles from "./WatchlistDetail.module.css";
 import { WatchlistEmptyState } from "./WatchlistEmptyState";
 import { WatchlistGroups } from "./WatchlistGroups";
 import { WatchlistItemMenu } from "./WatchlistItemMenu";
+import { VoiceImport } from "./VoiceImport";
 import { WatchlistStatusFilter } from "./WatchlistStatusFilter";
 
 interface WatchlistDetailProps {
@@ -42,6 +45,7 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const targets = lists.filter((list) => list.id !== watchlist.id);
 
   const visible = filter === "all" ? entries : entries.filter((item) => item.status === filter);
@@ -112,7 +116,42 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
 
   return (
     <div className={styles.detail}>
-      <p className={styles.count}>{countLabel(entries.length)}</p>
+      <div className={styles.toolbar}>
+        <p className={styles.count}>{countLabel(entries.length)}</p>
+        {voiceOpen ? null : (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setNotice(null);
+              setError(null);
+              setVoiceOpen(true);
+            }}
+          >
+            <MicIcon />
+            Gesehenes nachtragen
+          </button>
+        )}
+      </div>
+
+      {voiceOpen ? (
+        <VoiceImport
+          watchlist={watchlist}
+          items={entries}
+          onClose={() => setVoiceOpen(false)}
+          onSaved={(changed, summary) => {
+            setEntries((current) => {
+              const mine = changed.filter((item) => item.watchlistId === watchlist.id);
+              const known = new Set(current.map((entry) => entry.id));
+              const updated = current.map(
+                (entry) => mine.find((item) => item.id === entry.id) ?? entry,
+              );
+              return [...mine.filter((item) => !known.has(item.id)), ...updated];
+            });
+            setNotice(summary);
+          }}
+        />
+      ) : null}
 
       <WatchlistStatusFilter
         active={filter}
