@@ -304,6 +304,78 @@ describe("HttpTmdbClient", () => {
     });
   });
 
+  describe("getWatchProviders", () => {
+    it("liefert die Angebote der Region sortiert und ohne Duplikate", async () => {
+      const { client, urls } = setup(() =>
+        json({
+          id: 1399,
+          results: {
+            DE: {
+              link: "https://example.org/de",
+              flatrate: [{ provider_id: 9, provider_name: "X" }],
+            },
+            CH: {
+              link: "https://www.themoviedb.org/tv/1399/watch?locale=CH",
+              flatrate: [
+                {
+                  provider_id: 2,
+                  provider_name: "Sky",
+                  logo_path: "/sky.jpg",
+                  display_priority: 5,
+                },
+                {
+                  provider_id: 8,
+                  provider_name: "Netflix",
+                  logo_path: "/n.jpg",
+                  display_priority: 1,
+                },
+                {
+                  provider_id: 8,
+                  provider_name: "Netflix",
+                  logo_path: "/n.jpg",
+                  display_priority: 3,
+                },
+                { provider_id: 7, provider_name: "" },
+              ],
+              buy: [{ provider_id: 3, provider_name: "Apple TV", logo_path: null }],
+            },
+          },
+        }),
+      );
+
+      const providers = await client.getWatchProviders("tv", 1399);
+
+      expect(urls()[0]?.pathname).toBe("/3/tv/1399/watch/providers");
+      expect(providers).toEqual({
+        region: "CH",
+        link: "https://www.themoviedb.org/tv/1399/watch?locale=CH",
+        flatrate: [
+          { id: 8, name: "Netflix", logoPath: "/n.jpg" },
+          { id: 2, name: "Sky", logoPath: "/sky.jpg" },
+        ],
+        free: [],
+        ads: [],
+        rent: [],
+        buy: [{ id: 3, name: "Apple TV", logoPath: null }],
+      });
+    });
+
+    it("liefert leere Listen, wenn die Region fehlt", async () => {
+      const { client, urls } = setup(() => json({ id: 603, results: {} }));
+
+      await expect(client.getWatchProviders("movie", 603)).resolves.toEqual({
+        region: "CH",
+        link: null,
+        flatrate: [],
+        free: [],
+        ads: [],
+        rent: [],
+        buy: [],
+      });
+      expect(urls()[0]?.pathname).toBe("/3/movie/603/watch/providers");
+    });
+  });
+
   describe("getTv", () => {
     it("lädt Staffeln und Episoden in einem Block bei <= 20 Staffeln", async () => {
       const { client, urls } = setup(tvHandler(3));

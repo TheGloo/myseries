@@ -13,6 +13,8 @@ import {
   seasonFromSummary,
   tvFromRaw,
   tvSchema,
+  watchProviderRegionSchema,
+  watchProvidersSchema,
 } from "./schemas.js";
 import type {
   TmdbClient,
@@ -21,8 +23,10 @@ import type {
   TmdbSearchPage,
   TmdbSearchResult,
   TmdbSeason,
+  TmdbMediaType,
   TmdbTrendingWindow,
   TmdbTvShow,
+  TmdbWatchProviders,
 } from "./types.js";
 
 export const TMDB_DEFAULT_BASE_URL = "https://api.themoviedb.org/3";
@@ -146,6 +150,22 @@ export class HttpTmdbClient implements TmdbClient {
     const path = `/trending/all/${window}`;
     const raw = parse(searchPageSchema, await this.request(path), path);
     return mediaResults(raw.results, path);
+  }
+
+  async getWatchProviders(type: TmdbMediaType, id: number): Promise<TmdbWatchProviders> {
+    assertId(id);
+    const path = `/${type}/${id}/watch/providers`;
+    const raw = parse(watchProvidersSchema, await this.request(path), path);
+    const region = parse(watchProviderRegionSchema, raw.results?.[this.region] ?? {}, path);
+    return {
+      region: this.region,
+      link: region.link,
+      flatrate: region.flatrate,
+      free: region.free,
+      ads: region.ads,
+      rent: region.rent,
+      buy: region.buy,
+    };
   }
 
   async getMovie(id: number): Promise<TmdbMovie> {

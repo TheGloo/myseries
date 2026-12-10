@@ -7,6 +7,7 @@ import type {
   TmdbSearchTvResult,
   TmdbSeason,
   TmdbTvShow,
+  TmdbWatchProvider,
 } from "./types.js";
 
 /**
@@ -326,3 +327,51 @@ export function tvFromRaw(raw: RawTv, seasons: TmdbSeason[]): TmdbTvShow {
     seasons,
   };
 }
+
+/** Ein Anbieter aus `watch/providers`; unbrauchbare Einträge (ohne Namen) werden verworfen. */
+const watchProviderSchema = z.looseObject({
+  provider_id: id,
+  provider_name: z.string().min(1),
+  logo_path: optionalText,
+  display_priority: z.number().nullish(),
+});
+
+/** Anbieter-Liste einer Angebotsart, nach `display_priority` sortiert und ohne Duplikate. */
+const watchProviderList = z
+  .array(z.unknown())
+  .nullish()
+  .transform((items): TmdbWatchProvider[] => {
+    const parsed = (items ?? [])
+      .map((item) => watchProviderSchema.safeParse(item))
+      .filter((result) => result.success)
+      .map((result) => result.data)
+      .sort(
+        (a, b) =>
+          (a.display_priority ?? Number.MAX_SAFE_INTEGER) -
+          (b.display_priority ?? Number.MAX_SAFE_INTEGER),
+      );
+    const seen = new Set<number>();
+    const providers: TmdbWatchProvider[] = [];
+    for (const raw of parsed) {
+      if (!seen.has(raw.provider_id)) {
+        seen.add(raw.provider_id);
+        providers.push({ id: raw.provider_id, name: raw.provider_name, logoPath: raw.logo_path });
+      }
+    }
+    return providers;
+  });
+
+/** Angebote einer Region in `watch/providers`. */
+export const watchProviderRegionSchema = z.looseObject({
+  link: optionalText,
+  flatrate: watchProviderList,
+  free: watchProviderList,
+  ads: watchProviderList,
+  rent: watchProviderList,
+  buy: watchProviderList,
+});
+
+/** Antwort von `/movie/{id}/watch/providers` bzw. `/tv/{id}/watch/providers`. */
+export const watchProvidersSchema = z.looseObject({
+  results: z.record(z.string(), z.unknown()).nullish(),
+});

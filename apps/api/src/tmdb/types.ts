@@ -38,6 +38,28 @@ export interface TmdbSearchTvResult {
 
 export type TmdbSearchResult = TmdbSearchMovieResult | TmdbSearchTvResult;
 
+/** Anbieter (Streamingdienst, Shop) aus den Watch-Providern, z. B. Netflix. */
+export interface TmdbWatchProvider {
+  id: number;
+  name: string;
+  logoPath: string | null;
+}
+
+/** Angebote eines Titels in einer Region, je Art nach Priorität von TMDB sortiert. */
+export interface TmdbWatchProviders {
+  region: string;
+  /** Übersichtsseite bei TMDB (verlinkt weiter zu den Anbietern); `null` ohne Angebote. */
+  link: string | null;
+  /** Im Abo enthalten. */
+  flatrate: TmdbWatchProvider[];
+  /** Kostenlos. */
+  free: TmdbWatchProvider[];
+  /** Kostenlos mit Werbung. */
+  ads: TmdbWatchProvider[];
+  rent: TmdbWatchProvider[];
+  buy: TmdbWatchProvider[];
+}
+
 /** Zeitraum für {@link TmdbClient.getTrending}. */
 export type TmdbTrendingWindow = "day" | "week";
 
@@ -144,6 +166,11 @@ export interface TmdbClient {
    * herausgefiltert), in der Reihenfolge von TMDB.
    */
   getTrending(window?: TmdbTrendingWindow): Promise<TmdbSearchResult[]>;
+  /**
+   * Streaming-, Leih- und Kaufangebote (Daten von JustWatch) in der konfigurierten Region. Leere
+   * Listen, wenn TMDB für die Region nichts kennt.
+   */
+  getWatchProviders(type: TmdbMediaType, id: number): Promise<TmdbWatchProviders>;
   /** Lädt einen Film inklusive Kinostart und digitalem Termin (`release_dates`). */
   getMovie(id: number): Promise<TmdbMovie>;
   /** Lädt eine Serie inklusive Staffeln und Episoden (siehe {@link TmdbGetTvOptions}). */

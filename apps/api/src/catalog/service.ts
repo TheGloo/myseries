@@ -7,9 +7,11 @@ import {
   type TmdbMovie,
   type TmdbSearchResult,
   type TmdbTvShow,
+  type TmdbWatchProviders,
 } from "../tmdb/index.js";
 import { detectContentEvents, type TrackedState } from "../tracker/detect.js";
 import { formatTitleId, parseTitleId, type PublicTitleId } from "./ids.js";
+import { TtlCache } from "./ttl-cache.js";
 
 export const DEFAULT_TITLE_CACHE_TTL_HOURS = 24;
 
@@ -107,6 +109,13 @@ export const TRENDING_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
 /** Nach einem TMDB-Fehler frühestens nach dieser Zeit erneut anfragen. */
 export const TRENDING_RETRY_MS = 5 * 60 * 1000;
 
+/** «Wo schauen?»: Angebote je Titel so lange im Speicher, höchstens so viele Titel. */
+export const WATCH_PROVIDERS_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+export const WATCH_PROVIDERS_CACHE_MAX = 1000;
+
+/** Streaming-, Leih- und Kaufangebote eines Titels (Region der TMDB-Konfiguration). */
+export type CatalogWatchProviders = TmdbWatchProviders;
+
 const TITLE_INCLUDE = {
   seasons: {
     orderBy: { seasonNumber: "asc" },
@@ -181,6 +190,8 @@ export class CatalogService {
   private trendingFailedUntil = 0;
   /** Laufende Anfrage, damit gleichzeitige Aufrufe TMDB nur einmal fragen. */
   private trendingInflight: Promise<CatalogSearchItem[]> | null = null;
+  private readonly providersCache: TtlCache<CatalogWatchProviders>;
+  private readonly providersInflight = new Map<string, Promise<CatalogWatchProviders>>();
 
   constructor(options: CatalogServiceOptions) {
     this.tmdb = options.tmdb;
@@ -188,6 +199,11 @@ export class CatalogService {
     this.ttlMs = (options.cacheTtlHours ?? DEFAULT_TITLE_CACHE_TTL_HOURS) * 60 * 60 * 1000;
     this.now = options.now ?? (() => new Date());
     this.onStale = options.onStale;
+    this.providersCache = new TtlCache({
+      ttlMs: WATCH_PROVIDERS_CACHE_TTL_MS,
+      maxEntries: WATCH_PROVIDERS_CACHE_MAX,
+      now: () => this.now().getTime(),
+    });
   }
 
   async search(query: string, page = 1): Promise<CatalogSearchPage> {
@@ -246,6 +262,51 @@ export class CatalogService {
       this.trendingFailedUntil = retryAt;
       throw new CatalogUpstreamError("TMDB-Trends fehlgeschlagen", { cause: error });
     }
+  }
+
+  /**
+   * «Wo schauen?»: Angebote eines Titels laut TMDB (Daten von JustWatch), je Titel
+   * {@link WATCH_PROVIDERS_CACHE_TTL_MS} im Speicher. Unbekannte Titel: {@link TitleNotFoundError},
+   * TMDB nicht erreichbar: {@link CatalogUpstreamError}.
+   */
+  async watchProviders(id: string): Promise<CatalogWatchProviders> {
+    const parsed = parseTitleId(id);
+    if (!parsed) {
+      throw new TitleNotFoundError(`Ungültige Titel-ID: ${id}`);
+    }
+    const cached = this.providersCache.get(id);
+    if (cached) {
+      return cached;
+    }
+    let pending = this.providersInflight.get(id);
+    if (!pending) {
+      pending = this.loadWatchProviders(id, parsed.type, parsed.tmdbId).finally(() => {
+        this.providersInflight.delete(id);
+      });
+      this.providersInflight.set(id, pending);
+    }
+    return pending;
+  }
+
+  private async loadWatchProviders(
+    id: string,
+    type: TmdbMediaType,
+    tmdbId: number,
+  ): Promise<CatalogWatchProviders> {
+    let providers: CatalogWatchProviders;
+    try {
+      providers = await this.tmdb.getWatchProviders(type, tmdbId);
+    } catch (error) {
+      if (error instanceof TmdbNotFoundError) {
+        throw new TitleNotFoundError(`Titel ${id} bei TMDB nicht gefunden`, { cause: error });
+      }
+      if (error instanceof TmdbError) {
+        throw new CatalogUpstreamError("TMDB-Angebote fehlgeschlagen", { cause: error });
+      }
+      throw error;
+    }
+    this.providersCache.set(id, providers);
+    return providers;
   }
 
   async getTitle(id: string): Promise<CatalogTitle> {
