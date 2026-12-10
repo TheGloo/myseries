@@ -285,6 +285,10 @@ Format `movie-<tmdbId>` bzw. `tv-<tmdbId>`.
   direkt von TMDB und werden nicht gespeichert: `page`, `totalPages` und `results` mit `id`,
   `type`, `tmdbId`, `name`, `posterPath`, `releaseDate`, `overview`. Rate-Limit 60/min pro IP
   (`429 RATE_LIMITED`).
+- `GET /titles/trending`: angesagte Filme und Serien der Woche (TMDB `trending/all/week`, ohne
+  Personen) als `{ results }` im Format der Suche, höchstens 20. Die Liste bleibt 3 Stunden im
+  Speicher der API. Ist TMDB danach nicht erreichbar, gilt der alte Stand weiter, ohne Stand `502`;
+  nach einem Fehler wird TMDB frühestens nach 5 Minuten erneut gefragt.
 - `GET /titles/:id`: liefert den Titel aus der DB, solange `fetchedAt` jünger als
   `TITLE_CACHE_TTL_HOURS` (Default 24) ist. Sonst wird TMDB abgefragt und Title/Season/Episode in
   einer Transaktion aktualisiert (entfallene Staffeln/Episoden werden gelöscht). Ist TMDB dann nicht
@@ -489,6 +493,8 @@ Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMD
 - `/?q=…&page=…`: Die Suche ist Teil der Startseite: Ergebnisliste mit Pagination sowie Leer- und
   Fehlerzuständen unter dem Suchfeld. «Suche» im Header führt wie der Schriftzug auf `/`; alte
   Links auf `/search` werden samt Query dorthin weitergeleitet (`redirects` in `next.config.ts`).
+- `/` ohne Suche: «Im Trend» ganz unten für alle (GET `/titles/trending`, 5 s Timeout) als
+  waagrecht scrollende Poster-Reihe; bei einem Fehler oder ohne Daten fällt der Abschnitt weg.
 - `/titles/{id}` (z. B. `movie-603`, `tv-1399`): Film- bzw. Serien-Detail, bei Serien Staffeln mit
   Episoden; unbekannte IDs liefern die 404-Seite.
 - Episodenfortschritt (nur Serien, nur eingeloggt; die Seite bleibt öffentlich): Checkbox pro

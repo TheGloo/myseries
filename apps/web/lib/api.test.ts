@@ -5,6 +5,7 @@ import { mockApi, searchPageFixture } from "@/test/api-mock";
 import {
   ApiError,
   getTitle,
+  getTrending,
   isRateLimited,
   isRateLimitError,
   parseRetryAfter,
@@ -221,6 +222,29 @@ describe("searchTitles", () => {
     const error = await searchTitles("matrix").catch((e: unknown) => e);
     expect((error as ApiError).status).toBe(0);
     expect(isRateLimitError(error)).toBe(false);
+  });
+});
+
+describe("getTrending", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("liefert die Titel aus GET /titles/trending", async () => {
+    const fetchMock = mockApi(() => ({ body: { results: searchPageFixture.results } }));
+
+    await expect(getTrending()).resolves.toEqual(searchPageFixture.results);
+    expect(new URL(String(fetchMock.mock.calls[0]?.[0])).pathname).toBe("/titles/trending");
+  });
+
+  it("wirft bei 502 einen ApiError", async () => {
+    mockApi(() => ({
+      status: 502,
+      body: { error: { code: "TMDB_UNAVAILABLE", message: "x" } },
+    }));
+
+    const error = await getTrending().catch((e: unknown) => e);
+    expect((error as ApiError).status).toBe(502);
   });
 });
 

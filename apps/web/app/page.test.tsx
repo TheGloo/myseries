@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as Api from "@/lib/api";
 import { mockApi, searchPageFixture } from "@/test/api-mock";
 import { userFixture } from "@/test/auth-mock";
 
@@ -13,6 +14,34 @@ vi.mock("@/lib/session", () => ({ getCurrentUser: () => getCurrentUser() }));
 const getUpNext = vi.fn();
 
 vi.mock("@/lib/up-next-server", () => ({ getUpNext: () => getUpNext() }));
+
+const getTrending = vi.fn();
+
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof Api>()),
+  getTrending: () => getTrending(),
+}));
+
+const trendingItems = [
+  {
+    id: "tv-1399",
+    type: "tv" as const,
+    tmdbId: 1399,
+    name: "Game of Thrones",
+    posterPath: "/got.jpg",
+    releaseDate: "2011-04-17",
+    overview: null,
+  },
+  {
+    id: "movie-603",
+    type: "movie" as const,
+    tmdbId: 603,
+    name: "Matrix",
+    posterPath: null,
+    releaseDate: "1999-03-30",
+    overview: null,
+  },
+];
 
 const upNextItem = {
   title: { id: "tv-1399", name: "Game of Thrones", posterPath: null, backdropPath: null },
@@ -39,6 +68,7 @@ describe("HomePage", () => {
     vi.clearAllMocks();
     getCurrentUser.mockResolvedValue(null);
     getUpNext.mockResolvedValue(null);
+    getTrending.mockResolvedValue([]);
   });
 
   it("zeigt den Titel MySeries", async () => {
@@ -120,11 +150,71 @@ describe("HomePage", () => {
   });
 });
 
+describe("HomePage «Im Trend»", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getCurrentUser.mockResolvedValue(null);
+    getUpNext.mockResolvedValue(null);
+    getTrending.mockResolvedValue(trendingItems);
+  });
+
+  it("zeigt Gästen die angesagten Titel unter den Funktionen", async () => {
+    await renderHome();
+
+    const section = screen.getByRole("region", { name: "Im Trend" });
+    const list = within(section).getByRole("list", { name: "Angesagte Filme und Serien" });
+    const links = within(list).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/titles/tv-1399",
+      "/titles/movie-603",
+    ]);
+    expect(within(links[0]!).getByText("Serie")).toBeInTheDocument();
+    expect(within(links[1]!).getByText("1999")).toBeInTheDocument();
+    const features = screen.getByRole("list", { name: "Funktionen" });
+    expect(
+      features.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("zeigt Eingeloggten die angesagten Titel unter dem Schnellzugriff", async () => {
+    getCurrentUser.mockResolvedValue(userFixture);
+
+    await renderHome();
+
+    const quick = screen.getByRole("navigation", { name: "Schnellzugriff" });
+    const section = screen.getByRole("region", { name: "Im Trend" });
+    expect(quick.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    ["nicht erreichbar", () => getTrending.mockRejectedValue(new Error("weg"))],
+    ["leer", () => getTrending.mockResolvedValue([])],
+  ])("lässt den Abschnitt weg, wenn die Trends %s sind", async (_label, arrange) => {
+    arrange();
+
+    await renderHome();
+
+    expect(screen.queryByRole("region", { name: "Im Trend" })).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Funktionen" })).toBeInTheDocument();
+  });
+
+  it("lädt während der Suche keine Trends", async () => {
+    mockApi(() => ({ body: searchPageFixture }));
+
+    await renderHome({ q: "matrix" });
+
+    expect(getTrending).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region", { name: "Im Trend" })).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("HomePage mit Suche", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getCurrentUser.mockResolvedValue(null);
     getUpNext.mockResolvedValue(null);
+    getTrending.mockResolvedValue([]);
   });
 
   afterEach(() => {

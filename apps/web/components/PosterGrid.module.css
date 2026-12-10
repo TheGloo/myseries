@@ -45,6 +45,34 @@
   }
 }
 
+/* Einzeilige Reihe, die waagrecht scrollt (z. B. «Im Trend» auf der Startseite). Das Padding
+ * lässt Platz für die Hover-Anhebung und den Fokusring, die overflow sonst abschneiden würde; der
+ * negative Rand gleicht es seitlich aus, damit die Poster bündig mit der Überschrift stehen. */
+.row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 8.5rem;
+  gap: var(--space-4);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: var(--space-3) var(--space-2) var(--space-4);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--space-2);
+}
+
+.row > .item {
+  scroll-snap-align: start;
+}
+
+@media (min-width: 768px) {
+  .row {
+    grid-auto-columns: 10rem;
+    gap: var(--space-5);
+  }
+}
+
 .item {
   position: relative;
   display: flex;
