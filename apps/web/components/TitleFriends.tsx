@@ -9,7 +9,7 @@ import { profileHref } from "@/lib/users";
 import { WATCH_STATUS_LABELS } from "@/lib/watchlists";
 
 import { Avatar } from "./Avatar";
-import { Stars } from "./StarRating";
+import { ScoreBadge } from "./Rating";
 import styles from "./TitleFriends.module.css";
 
 /** Status eines Freundes in Worten, z. B. «schaut gerade · 12 Episoden». */
@@ -46,7 +46,7 @@ export function TitleFriends({ titleId }: { titleId: string }) {
     return null;
   }
 
-  const rated = friends.flatMap((friend) => (friend.stars ? [friend.stars] : []));
+  const rated = friends.flatMap((friend) => (friend.score ? [friend.score] : []));
   const average = rated.length > 0 ? rated.reduce((sum, n) => sum + n, 0) / rated.length : null;
 
   return (
@@ -58,9 +58,8 @@ export function TitleFriends({ titleId }: { titleId: string }) {
       </h2>
       {average !== null ? (
         <p className={styles.average}>
-          <Stars stars={Math.round(average)} />{" "}
           <span>
-            Im Schnitt {formatAverage(average)} Sterne (
+            Im Schnitt {formatAverage(average)} von 10 (
             {rated.length === 1 ? "1 Bewertung" : `${rated.length} Bewertungen`})
           </span>
         </p>
@@ -83,10 +82,10 @@ export function TitleFriends({ titleId }: { titleId: string }) {
                 <span className={styles.name}>{friend.user.displayName}</span>
                 <span className={styles.status}>
                   {describe(friend)}
-                  {friend.stars ? (
+                  {friend.score ? (
                     <>
                       {" · "}
-                      <Stars stars={friend.stars} />
+                      <ScoreBadge score={friend.score} />
                     </>
                   ) : null}
                 </span>

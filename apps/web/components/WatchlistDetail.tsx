@@ -82,17 +82,17 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
     onSuccess(result.data);
   }
 
-  async function rate(item: WatchlistItem, stars: number | null) {
-    const previous = item.stars ?? null;
+  async function rate(item: WatchlistItem, score: number | null) {
+    const previous = item.score ?? null;
     const apply = (value: number | null) =>
       setEntries((current) =>
-        current.map((entry) => (entry.id === item.id ? { ...entry, stars: value } : entry)),
+        current.map((entry) => (entry.id === item.id ? { ...entry, score: value } : entry)),
       );
     setError(null);
     setNotice(null);
-    apply(stars);
+    apply(score);
     setPendingId(item.id);
-    const result = await saveRating(item.titleId, stars);
+    const result = await saveRating(item.titleId, score);
     setPendingId(null);
     if (!result.ok) {
       apply(previous);
@@ -270,7 +270,7 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
           toGridItem={(item) =>
             watchlistGridItem(item, menuFor(item), {
               busy: pendingId === item.id,
-              onChange: (stars) => void rate(item, stars),
+              onChange: (score) => void rate(item, score),
             })
           }
           actionFor={(status, group) =>

@@ -57,22 +57,22 @@ describe("TitleFriends", () => {
     expect(screen.getByText("Geplant")).toBeInTheDocument();
   });
 
-  it("zeigt die Sterne der Freunde und ihren Durchschnitt", async () => {
+  it("zeigt die Bewertungen der Freunde und ihren Durchschnitt", async () => {
     mockFetch(200, {
       friends: [
-        friend("anna", { status: "WATCHED", stars: 5 }),
-        friend("bruno", { status: "WATCHED", stars: 2 }),
-        friend("carla", { status: "PLANNED", stars: 9 }),
+        friend("anna", { status: "WATCHED", score: 9 }),
+        friend("bruno", { status: "WATCHED", score: 6 }),
+        friend("carla", { status: "PLANNED", score: 11 }),
       ],
     });
     await renderIt();
 
     expect(screen.getByRole("link", { name: /ANNA/ })).toContainElement(
-      screen.getByRole("img", { name: "5 von 5 Sternen" }),
+      screen.getByRole("img", { name: "9 von 10 Punkten" }),
     );
-    expect(screen.getByRole("img", { name: "2 von 5 Sternen" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "6 von 10 Punkten" })).toBeInTheDocument();
     // Ungültige Werte werden verworfen: carla zählt nicht zum Durchschnitt.
-    expect(screen.getByText("Im Schnitt 3.5 Sterne (2 Bewertungen)")).toBeInTheDocument();
+    expect(screen.getByText("Im Schnitt 7.5 von 10 (2 Bewertungen)")).toBeInTheDocument();
   });
 
   it("zeigt nichts ohne Freunde oder bei einem Fehler", async () => {

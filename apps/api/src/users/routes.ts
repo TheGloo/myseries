@@ -9,7 +9,7 @@ import { rateLimitedError } from "../http/errors.js";
 import { listQuerySchema } from "../watchlists/routes.js";
 import {
   previewPostersOf,
-  toItemDtosWithStars,
+  toItemDtosWithScore,
   toWatchlistSummaryDto,
   watchlistItemOrder,
   watchlistItemSelect,
@@ -160,7 +160,7 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
     });
     return {
       watchlist: toWatchlistSummaryDto(list),
-      items: await toItemDtosWithStars(prisma, user.id, items),
+      items: await toItemDtosWithScore(prisma, user.id, items),
     };
   });
 };

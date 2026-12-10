@@ -144,7 +144,7 @@ export async function buildAccountExport(
     prisma.titleRating.findMany({
       where: { userId },
       orderBy: { createdAt: "asc" },
-      select: { stars: true, createdAt: true, updatedAt: true, title: { select: titleSelect } },
+      select: { score: true, createdAt: true, updatedAt: true, title: { select: titleSelect } },
     }),
   ]);
 

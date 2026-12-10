@@ -1,5 +1,5 @@
 /**
- * Bewertungen: 1 bis 5 ganze Sterne pro Titel (GET/PUT/DELETE /titles/:id/rating). Andere sehen
+ * Bewertungen: 1 bis 10 Punkte pro Titel (GET/PUT/DELETE /titles/:id/rating). Andere sehen
  * sie wie die Watchlists (Titelseite, Profil, freigegebene Listen).
  */
 
@@ -7,10 +7,10 @@ import type { AuthRequestError } from "@/lib/auth";
 import { requestApi } from "@/lib/auth-client";
 import type { TitleType } from "@/lib/api";
 
-export const MAX_STARS = 5;
+export const MAX_SCORE = 10;
 
 export interface Rating {
-  stars: number;
+  score: number;
   ratedAt: string;
 }
 
@@ -36,17 +36,31 @@ export interface UserRatings {
   ratings: RatedTitle[];
 }
 
-/** Gültige Sternzahl (ganze Zahl 1–5), sonst `null`. */
-export function readStars(value: unknown): number | null {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_STARS
+/** Gültige Punktzahl (ganze Zahl 1–10), sonst `null`. */
+export function readScore(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_SCORE
     ? value
     : null;
 }
 
-/** «4 von 5 Sternen» bzw. «1 von 5 Sternen». */
-export function starsLabel(stars: number): string {
-  return `${stars} von ${MAX_STARS} Sternen`;
+/** «8 von 10 Punkten» bzw. «1 von 10 Punkten». */
+export function scoreLabel(score: number): string {
+  return `${score} von ${MAX_SCORE} Punkten`;
 }
+
+/** Kurzes Urteil zu einer Punktzahl, z. B. «Sehr gut» für 8. */
+export const SCORE_HINTS: Record<number, string> = {
+  1: "Furchtbar",
+  2: "Schlecht",
+  3: "Schwach",
+  4: "Mässig",
+  5: "Geht so",
+  6: "Ganz okay",
+  7: "Gut",
+  8: "Sehr gut",
+  9: "Hervorragend",
+  10: "Meisterwerk",
+};
 
 /** Durchschnitt mit einer Nachkommastelle (de-CH), z. B. «3.5». */
 export function formatAverage(value: number): string {
@@ -59,8 +73,8 @@ function ratingUrl(titleId: string): string {
 
 function readRating(value: unknown): Rating | null {
   const data = value as Partial<Rating> | null | undefined;
-  const stars = readStars(data?.stars);
-  return stars === null ? null : { stars, ratedAt: String(data?.ratedAt ?? "") };
+  const score = readScore(data?.score);
+  return score === null ? null : { score, ratedAt: String(data?.ratedAt ?? "") };
 }
 
 export async function fetchRating(titleId: string) {
@@ -78,14 +92,14 @@ export async function fetchRating(titleId: string) {
   };
 }
 
-/** Speichert die Sterne oder entfernt die Bewertung (`null`). */
-export async function saveRating(titleId: string, stars: number | null) {
-  if (stars === null) {
+/** Speichert die Punkte oder entfernt die Bewertung (`null`). */
+export async function saveRating(titleId: string, score: number | null) {
+  if (score === null) {
     const result = await requestApi<undefined>("DELETE", ratingUrl(titleId));
     return result.ok ? { ok: true as const, data: null } : result;
   }
   const result = await requestApi<{ rating?: unknown } | null>("PUT", ratingUrl(titleId), {
-    stars,
+    score,
   });
   return result.ok ? { ok: true as const, data: readRating(result.data?.rating) } : result;
 }
@@ -100,9 +114,9 @@ export async function fetchUserRatings(username: string) {
   }
   const raw = Array.isArray(result.data?.ratings) ? result.data.ratings : [];
   const ratings = (raw as Partial<RatedTitle>[]).flatMap((entry) => {
-    const stars = readStars(entry?.stars);
-    return stars !== null && entry.title && typeof entry.title.id === "string"
-      ? [{ ...(entry as RatedTitle), stars }]
+    const score = readScore(entry?.score);
+    return score !== null && entry.title && typeof entry.title.id === "string"
+      ? [{ ...(entry as RatedTitle), score }]
       : [];
   });
   const average = result.data?.average;

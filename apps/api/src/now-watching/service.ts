@@ -191,8 +191,8 @@ export interface TitleFriend {
   isNowWatching: boolean;
   /** Nur Serien mit Stats-Freigabe: gesehene reguläre Episoden, sonst `null`. */
   watchedEpisodes: number | null;
-  /** Bewertung des Freundes (1–5 Sterne), sonst `null`; sichtbar wie die Watchlists. */
-  stars: number | null;
+  /** Bewertung des Freundes (1–10 Punkte), sonst `null`; sichtbar wie die Watchlists. */
+  score: number | null;
 }
 
 const STATUS_RANK: Record<WatchStatus, number> = {
@@ -286,7 +286,7 @@ export async function getTitleFriends(
       status: item.status,
       isNowWatching: stats && user.nowWatchingTitleId === titleId,
       watchedEpisodes: null,
-      stars: null,
+      score: null,
       stats,
     });
   }
@@ -313,12 +313,12 @@ export async function getTitleFriends(
   if (byUser.size > 0) {
     const ratings = await prisma.titleRating.findMany({
       where: { titleId, userId: { in: [...byUser.keys()] } },
-      select: { userId: true, stars: true },
+      select: { userId: true, score: true },
     });
     for (const rating of ratings) {
       const entry = byUser.get(rating.userId);
       if (entry) {
-        entry.stars = rating.stars;
+        entry.score = rating.score;
       }
     }
   }

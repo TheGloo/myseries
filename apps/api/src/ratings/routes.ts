@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getAuthUser } from "../auth/plugin.js";
 import { parseTitleId } from "../catalog/ids.js";
 import { ApiError } from "../http/errors.js";
-import { canRateTitle, RATING_MAX_STARS, RATING_MIN_STARS, toRatingDto } from "./service.js";
+import { canRateTitle, RATING_MAX_SCORE, RATING_MIN_SCORE, toRatingDto } from "./service.js";
 
 export interface RatingRoutesOptions {
   prisma: PrismaClient;
@@ -13,7 +13,7 @@ export interface RatingRoutesOptions {
 const titleParams = z.object({ id: z.string().max(32) });
 
 export const setRatingSchema = z.strictObject({
-  stars: z.number().int().min(RATING_MIN_STARS).max(RATING_MAX_STARS),
+  score: z.number().int().min(RATING_MIN_SCORE).max(RATING_MAX_SCORE),
 });
 
 /**
@@ -56,7 +56,7 @@ export const ratingRoutes: FastifyPluginAsync<RatingRoutesOptions> = async (app,
     const [rating, canRate] = await Promise.all([
       prisma.titleRating.findUnique({
         where: { userId_titleId: { userId: user.id, titleId: title.id } },
-        select: { stars: true, updatedAt: true },
+        select: { score: true, updatedAt: true },
       }),
       canRateTitle(prisma, user.id, title.id),
     ]);
@@ -66,13 +66,13 @@ export const ratingRoutes: FastifyPluginAsync<RatingRoutesOptions> = async (app,
 
   app.put("/titles/:id/rating", async (request) => {
     const user = getAuthUser(request);
-    const { stars } = setRatingSchema.parse(request.body ?? {});
+    const { score } = setRatingSchema.parse(request.body ?? {});
     const title = await findTitle(request.params);
     const key = title ? { userId: user.id, titleId: title.id } : null;
     const existing = key
       ? await prisma.titleRating.findUnique({
           where: { userId_titleId: key },
-          select: { stars: true },
+          select: { score: true },
         })
       : null;
     if (!title || !key || (!existing && !(await canRateTitle(prisma, user.id, title.id)))) {
@@ -84,9 +84,9 @@ export const ratingRoutes: FastifyPluginAsync<RatingRoutesOptions> = async (app,
     }
     const rating = await prisma.titleRating.upsert({
       where: { userId_titleId: key },
-      create: { ...key, stars },
-      update: { stars },
-      select: { stars: true, updatedAt: true },
+      create: { ...key, score },
+      update: { score },
+      select: { score: true, updatedAt: true },
     });
     return { rating: toRatingDto(rating) };
   });

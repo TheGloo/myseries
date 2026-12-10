@@ -439,7 +439,7 @@ describe("UserProfile", () => {
     ]);
   });
 
-  it("zeigt freigegebene Bewertungen mit Durchschnitt und Sternen", async () => {
+  it("zeigt freigegebene Bewertungen mit Durchschnitt und Punkten", async () => {
     mockRoutes({
       "/api/users/bruno/profile": {
         body: { ...brunoProfile, can: { stats: false, watchlists: true } },
@@ -448,10 +448,10 @@ describe("UserProfile", () => {
       "/api/users/bruno/ratings": {
         body: {
           total: 2,
-          average: 3.5,
+          average: 7.5,
           ratings: [
             {
-              stars: 5,
+              score: 10,
               ratedAt: "2026-12-01T10:00:00.000Z",
               title: {
                 id: "movie-603",
@@ -462,7 +462,7 @@ describe("UserProfile", () => {
               },
             },
             {
-              stars: 2,
+              score: 5,
               ratedAt: "2026-11-01T10:00:00.000Z",
               title: { id: "tv-1", type: "tv", name: "Serie", posterPath: null, releaseDate: null },
             },
@@ -475,14 +475,14 @@ describe("UserProfile", () => {
 
     expect(await screen.findByRole("heading", { name: "Bewertungen" })).toBeInTheDocument();
     expect(screen.getByText(/2 Bewertungen/)).toHaveTextContent("im Schnitt");
-    expect(screen.getByText("3.5")).toBeInTheDocument();
+    expect(screen.getByText("7.5")).toBeInTheDocument();
     const list = screen.getByRole("list", { name: "Bewertungen von Bruno Beispiel" });
     expect(within(list).getByRole("link", { name: /Matrix/ })).toHaveAttribute(
       "href",
       "/titles/movie-603",
     );
-    expect(within(list).getByRole("img", { name: "5 von 5 Sternen" })).toBeInTheDocument();
-    expect(within(list).getByRole("img", { name: "2 von 5 Sternen" })).toBeInTheDocument();
+    expect(within(list).getByRole("img", { name: "10 von 10 Punkten" })).toBeInTheDocument();
+    expect(within(list).getByRole("img", { name: "5 von 10 Punkten" })).toBeInTheDocument();
   });
 
   it("zeigt ohne Stats-Freigabe keinen Stats-Bereich und lädt keine Stats", async () => {

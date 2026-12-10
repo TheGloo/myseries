@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -59,21 +59,20 @@ describe("WatchlistDetail", () => {
     vi.unstubAllGlobals();
   });
 
-  it("lässt nur Gesehenes bewerten und speichert die Sterne", async () => {
+  it("lässt nur Gesehenes bewerten und speichert die Punkte", async () => {
     const fetchMock = mockWatchlistApi(() => ({
-      body: { rating: { stars: 4, ratedAt: "2026-12-10T10:00:00.000Z" } },
+      body: { rating: { score: 8, ratedAt: "2026-12-10T10:00:00.000Z" } },
     }));
     renderDetail();
 
-    expect(screen.getAllByRole("group", { name: /^Bewertung für/ })).toHaveLength(1);
-    const group = screen.getByRole("group", { name: "Bewertung für Dune" });
-    fireEvent.click(within(group).getByRole("button", { name: "4 von 5 Sternen" }));
+    expect(screen.getAllByRole("combobox", { name: /^Bewertung für/ })).toHaveLength(1);
+    const select = screen.getByRole("combobox", { name: "Bewertung für Dune" });
+    fireEvent.change(select, { target: { value: "8" } });
 
-    expect(
-      await within(group).findByRole("button", { name: "4 von 5 Sternen (entfernen)" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(select).not.toBeDisabled());
+    expect(select).toHaveValue("8");
     expect(requestsOf(fetchMock)).toEqual([
-      { method: "PUT", url: "/api/titles/movie-438631/rating", body: { stars: 4 } },
+      { method: "PUT", url: "/api/titles/movie-438631/rating", body: { score: 8 } },
     ]);
   });
 
@@ -192,8 +191,10 @@ describe("WatchlistDetail", () => {
     expect(within(rows[1]!).getByRole("link")).not.toContainElement(button);
     expect(button).toHaveAttribute("aria-haspopup", "menu");
     expect(button).toHaveAttribute("aria-expanded", "false");
-    // Keine Bedienelemente mehr unter dem Poster: die Optionen erscheinen erst im Menü.
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    // Unter dem Poster nur die Bewertung (bei Gesehenem); Status & Co. erscheinen erst im Menü.
+    expect(screen.getAllByRole("combobox").map((el) => el.getAttribute("aria-label"))).toEqual([
+      "Bewertung für Dune",
+    ]);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
     const menu = openMenu("The Matrix");

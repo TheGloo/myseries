@@ -281,15 +281,15 @@ model WatchlistItem {
   @@index([titleId])
 }
 
-/// Bewertung eines gesehenen Titels: 1–5 Sterne, eine pro User und Titel (unabhängig von der
+/// Bewertung eines gesehenen Titels: 1–10 Punkte, eine pro User und Titel (unabhängig von der
 /// Liste). Sichtbar für andere wie die Watchlists (siehe apps/api/src/ratings).
 model TitleRating {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   titleId   String
   title     Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
-  /// 1 bis 5 (ganze Sterne).
-  stars     Int
+  /// 1 bis 10 (ganze Punkte).
+  score     Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

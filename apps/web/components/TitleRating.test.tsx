@@ -41,21 +41,21 @@ describe("TitleRating", () => {
   it("speichert die gewählten Sterne", async () => {
     const fetchMock = mockFetch((method) =>
       method === "PUT"
-        ? { body: { rating: { stars: 4, ratedAt: "2026-12-10T10:00:00.000Z" } } }
+        ? { body: { rating: { score: 8, ratedAt: "2026-12-10T10:00:00.000Z" } } }
         : { body: { rating: null, canRate: true } },
     );
     await renderIt();
     expect(screen.getByText("Noch nicht bewertet")).toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "4 von 5 Sternen" }));
+      fireEvent.click(screen.getByRole("button", { name: "8 von 10 Punkten" }));
     });
     expect(fetchMock).toHaveBeenLastCalledWith(
       "/api/titles/movie-603/rating",
-      expect.objectContaining({ method: "PUT", body: JSON.stringify({ stars: 4 }) }),
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ score: 8 }) }),
     );
-    expect(screen.getByText("Sehr gut")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "4 von 5 Sternen (entfernen)" })).toHaveAttribute(
+    expect(screen.getByText("Sehr gut", { exact: false })).toHaveTextContent("8/10 Sehr gut");
+    expect(screen.getByRole("button", { name: "8 von 10 Punkten (entfernen)" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -65,13 +65,15 @@ describe("TitleRating", () => {
     mockFetch((method) =>
       method === "PUT"
         ? { status: 409, body: { error: { code: "NOT_WATCHED" } } }
-        : { body: { rating: { stars: 2, ratedAt: "" }, canRate: true } },
+        : { body: { rating: { score: 2, ratedAt: "" }, canRate: true } },
     );
     await renderIt();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "5 von 5 Sternen" }));
+      fireEvent.click(screen.getByRole("button", { name: "10 von 10 Punkten" }));
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Bewerten kannst du nur");
-    expect(screen.getByRole("button", { name: "2 von 5 Sternen (entfernen)" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "2 von 10 Punkten (entfernen)" }),
+    ).toBeInTheDocument();
   });
 });
