@@ -13,12 +13,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   const params = await searchParams;
   const next = safeNextPath(params.next);
   const passwordReset = params.passwort === "neu";
+  const accountDeleted = params.konto === "geloescht";
 
   return (
     <AuthCard title="Anmelden">
       {passwordReset ? (
         <p role="status" className={`notice ${authFormStyles.message}`}>
           Dein Passwort wurde geändert. Bitte melde dich mit dem neuen Passwort an.
+        </p>
+      ) : null}
+      {accountDeleted ? (
+        <p role="status" className={`notice ${authFormStyles.message}`}>
+          Dein Konto und alle zugehörigen Daten wurden gelöscht.
         </p>
       ) : null}
       <LoginForm next={next} />

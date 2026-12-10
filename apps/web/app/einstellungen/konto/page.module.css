@@ -1,0 +1,30 @@
+/* Konto-Einstellungen: nur Tokens. Zwei Abschnitte als Karten, das Löschen mit Warnrand. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.section h2 {
+  margin: 0;
+}
+
+.section p {
+  margin: 0;
+}
+
+.section form {
+  align-self: stretch;
+  margin-top: var(--space-2);
+}
+
+.danger {
+  border-color: var(--color-danger);
+}

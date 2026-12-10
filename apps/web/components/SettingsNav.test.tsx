@@ -18,7 +18,7 @@ describe("SettingsNav", () => {
     pathname.mockReset();
   });
 
-  it("verlinkt die Routen in der Reihenfolge Profil, Benachrichtigungen, Privatsphäre, Darstellung", () => {
+  it("verlinkt die Routen in der Reihenfolge Profil, Benachrichtigungen, Privatsphäre, Darstellung, Konto", () => {
     pathname.mockReturnValue("/profil");
     render(<SettingsNav />);
     const links = within(nav()).getAllByRole("link");
@@ -27,6 +27,7 @@ describe("SettingsNav", () => {
       ["Benachrichtigungen", "/einstellungen/benachrichtigungen"],
       ["Privatsphäre", "/einstellungen/privatsphaere"],
       ["Darstellung", "/einstellungen/darstellung"],
+      ["Konto", "/einstellungen/konto"],
     ]);
   });
 
@@ -35,6 +36,7 @@ describe("SettingsNav", () => {
     ["/einstellungen/benachrichtigungen", "Benachrichtigungen"],
     ["/einstellungen/privatsphaere", "Privatsphäre"],
     ["/einstellungen/darstellung", "Darstellung"],
+    ["/einstellungen/konto", "Konto"],
   ])("markiert auf %s nur «%s» mit aria-current=page", (path, label) => {
     pathname.mockReturnValue(path);
     render(<SettingsNav />);
