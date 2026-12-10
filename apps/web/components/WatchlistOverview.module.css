@@ -5,7 +5,7 @@
   min-width: 0;
 }
 
-/* Kartenraster: 1 Spalte auf dem Handy, 2 ab Tablet, 3 ab Desktop. */
+/* Kartenraster: 1 Spalte auf dem Handy, 2 ab Tablet, 3 ab Desktop, 4–5 auf breiten Screens. */
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -24,6 +24,19 @@
 @media (min-width: 1024px) {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Breite Screens: 4 Spalten ab 1600px, 5 ab 1920px. */
+@media (min-width: 1600px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1920px) {
+  .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -132,6 +145,11 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+}
+
+/* Formular bleibt schmal, auch wenn die Karte die volle Breite nutzt. */
+.createForm {
+  max-width: 40rem;
 }
 
 .renameLabel {

@@ -188,6 +188,19 @@ label.toggle {
   }
 }
 
+/* Ab 1024px: Episoden spaltenweise (fortlaufend von oben nach unten) auf bis zu 3 Spalten
+ * verteilen, damit die Liste die Breite nutzt. Jede Spalte ist mind. 28rem breit. */
+@media (min-width: 1024px) {
+  .episodes {
+    columns: 28rem 3;
+    column-gap: var(--space-6);
+  }
+
+  .episode {
+    break-inside: avoid;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .summary::before {
     transition: none;

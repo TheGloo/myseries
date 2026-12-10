@@ -1,6 +1,6 @@
-/* Freundesseite: schmale, gut lesbare Spalte. */
+/* Freundesseite: nutzt die volle Inhaltsbreite; die Listen sind in FriendsManager.module.css
+ * auf breiten Screens mehrspaltig, das Suchfeld bleibt schmal. */
 .page {
-  max-width: 44rem;
   min-width: 0;
 }
 
