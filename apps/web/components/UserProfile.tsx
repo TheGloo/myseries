@@ -24,7 +24,7 @@ import { NowWatchingCard } from "./NowWatchingCard";
 import { PosterGrid, type PosterGridItem } from "./PosterGrid";
 import { PosterPreview } from "./PosterPreview";
 import { ProfileNotFound } from "./ProfileNotFound";
-import { Stars } from "./StarRating";
+import { ScoreBadge } from "./Rating";
 import styles from "./UserProfile.module.css";
 
 interface UserProfileProps {
@@ -412,7 +412,7 @@ function RatingsSection({
     title: entry.title.name,
     posterUrl: tmdbImageUrl(entry.title.posterPath, "w342"),
     subtitle: releaseYear(entry.title.releaseDate) ?? undefined,
-    footer: <Stars stars={entry.stars} />,
+    footer: <ScoreBadge score={entry.score} size="md" />,
   }));
   return (
     <section aria-labelledby="profil-bewertungen" className={styles.section}>
@@ -424,8 +424,8 @@ function RatingsSection({
         {ratings.average !== null ? (
           <>
             {" · im Schnitt "}
-            <Stars stars={Math.round(ratings.average)} />{" "}
             <strong>{formatAverage(ratings.average)}</strong>
+            {" von 10"}
           </>
         ) : null}
       </p>

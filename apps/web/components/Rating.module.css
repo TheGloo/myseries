@@ -1,0 +1,144 @@
+/* Bewertungen 1–10: Anzeige, Zahlenleiste und kompakte Auswahl. Nur Tokens. */
+
+.icon {
+  display: block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  fill: var(--color-accent);
+}
+
+/* Anzeige «★ 8/10». */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  line-height: 1;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.sm {
+  font-size: var(--font-size-xs);
+}
+
+.md {
+  font-size: var(--font-size-sm);
+}
+
+.value {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.max {
+  /* «9/10» ohne Lücke vor dem Schrägstrich (der Abstand gilt nur nach dem Stern). */
+  margin-left: -0.25em;
+  color: var(--color-text-muted);
+}
+
+/* Zahlenleiste: zehn gleich breite Felder, die sich der Breite anpassen. */
+.picker {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: var(--space-1);
+  width: 100%;
+  max-width: 30rem;
+}
+
+.step {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.step:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.filled {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  color: var(--color-text);
+}
+
+.step[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.step:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.step:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Kompakte Auswahl: Select als Pill mit Stern links (Pfeil aus den globalen Select-Stilen). */
+.select {
+  position: relative;
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  font-size: var(--font-size-sm);
+}
+
+.select .icon {
+  position: absolute;
+  top: 50%;
+  left: 0.7rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+  fill: transparent;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.selectSet .icon {
+  fill: var(--color-accent);
+}
+
+.select select {
+  min-height: 2.25rem;
+  max-width: 100%;
+  padding: 0 var(--space-6) 0 2rem;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  font-size: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.select select option {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+@media (forced-colors: active) {
+  .icon,
+  .selectSet .icon {
+    fill: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step {
+    transition: none;
+  }
+}

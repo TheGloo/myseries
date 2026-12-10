@@ -49,8 +49,8 @@ export interface WatchlistItem {
   status: WatchStatus;
   addedAt: string;
   updatedAt: string;
-  /** Bewertung des Listeneigentümers (1–5 Sterne); fehlt in manchen Antworten. */
-  stars?: number | null;
+  /** Bewertung des Listeneigentümers (1–10 Punkte); fehlt in manchen Antworten. */
+  score?: number | null;
   /**
    * Platz in der selbst gewählten Schaureihenfolge von «Geplant» (0 = zuerst); `null` oder fehlend,
    * wenn nie sortiert. Wird bei Statuswechsel zurückgesetzt.

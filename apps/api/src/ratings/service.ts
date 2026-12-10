@@ -1,15 +1,15 @@
 import { type PrismaClient, TitleType, WatchStatus } from "@myseries/db";
 import { formatTitleId, type PublicTitleId } from "../catalog/ids.js";
 
-/** Bewertungsskala: ganze Sterne von 1 bis 5. */
-export const RATING_MIN_STARS = 1;
-export const RATING_MAX_STARS = 5;
+/** Bewertungsskala: ganze Punkte von 1 bis 10. */
+export const RATING_MIN_SCORE = 1;
+export const RATING_MAX_SCORE = 10;
 
 /** Höchstzahl Bewertungen in GET /users/:username/ratings (neueste zuerst). */
 export const USER_RATINGS_LIMIT = 60;
 
 export interface RatingDto {
-  stars: number;
+  score: number;
   /** Zeitpunkt der letzten Änderung. */
   ratedAt: string;
 }
@@ -58,12 +58,12 @@ export async function canRateTitle(
   return item !== null || progress !== null;
 }
 
-export function toRatingDto(row: { stars: number; updatedAt: Date }): RatingDto {
-  return { stars: row.stars, ratedAt: row.updatedAt.toISOString() };
+export function toRatingDto(row: { score: number; updatedAt: Date }): RatingDto {
+  return { score: row.score, ratedAt: row.updatedAt.toISOString() };
 }
 
-/** Sterne des Users pro interner Titel-ID (nur bewertete Titel). */
-export async function starsByTitle(
+/** Punkte des Users pro interner Titel-ID (nur bewertete Titel). */
+export async function scoresByTitle(
   prisma: PrismaClient,
   userId: string,
   titleIds: readonly string[],
@@ -73,9 +73,9 @@ export async function starsByTitle(
   }
   const rows = await prisma.titleRating.findMany({
     where: { userId, titleId: { in: [...new Set(titleIds)] } },
-    select: { titleId: true, stars: true },
+    select: { titleId: true, score: true },
   });
-  return new Map(rows.map((row) => [row.titleId, row.stars]));
+  return new Map(rows.map((row) => [row.titleId, row.score]));
 }
 
 /** Bewertungen eines Users, neueste zuerst, mit Anzahl und Durchschnitt. */
@@ -86,7 +86,7 @@ export async function getUserRatings(prisma: PrismaClient, userId: string): Prom
       orderBy: [{ updatedAt: "desc" }, { titleId: "asc" }],
       take: USER_RATINGS_LIMIT,
       select: {
-        stars: true,
+        score: true,
         updatedAt: true,
         title: {
           select: { type: true, tmdbId: true, name: true, posterPath: true, releaseDate: true },
@@ -96,10 +96,10 @@ export async function getUserRatings(prisma: PrismaClient, userId: string): Prom
     prisma.titleRating.aggregate({
       where: { userId },
       _count: { _all: true },
-      _avg: { stars: true },
+      _avg: { score: true },
     }),
   ]);
-  const average = aggregate._avg.stars;
+  const average = aggregate._avg.score;
   return {
     total: aggregate._count._all,
     average: average === null ? null : Math.round(average * 10) / 10,

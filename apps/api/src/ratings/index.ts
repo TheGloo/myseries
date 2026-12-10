@@ -2,9 +2,9 @@ export { ratingRoutes, setRatingSchema, type RatingRoutesOptions } from "./route
 export {
   canRateTitle,
   getUserRatings,
-  RATING_MAX_STARS,
-  RATING_MIN_STARS,
-  starsByTitle,
+  RATING_MAX_SCORE,
+  RATING_MIN_SCORE,
+  scoresByTitle,
   toRatingDto,
   USER_RATINGS_LIMIT,
   type RatedTitleDto,

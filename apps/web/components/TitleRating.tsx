@@ -3,10 +3,17 @@
 import { useEffect, useState } from "react";
 
 import { onProgressChanged } from "@/lib/progress-events";
-import { fetchRating, ratingErrorMessage, type RatingState, saveRating } from "@/lib/ratings";
+import {
+  fetchRating,
+  MAX_SCORE,
+  ratingErrorMessage,
+  type RatingState,
+  saveRating,
+  SCORE_HINTS,
+} from "@/lib/ratings";
 import { onWatchlistChanged } from "@/lib/watchlist-events";
 
-import { StarRating } from "./StarRating";
+import { ScorePicker } from "./Rating";
 import styles from "./TitleRating.module.css";
 
 interface TitleRatingProps {
@@ -15,10 +22,8 @@ interface TitleRatingProps {
   name: string;
 }
 
-const HINTS = ["", "Nicht meins", "Geht so", "Gut", "Sehr gut", "Grossartig"];
-
 /**
- * «Deine Bewertung» auf der Titelseite (nur eingeloggt): 1 bis 5 Sterne, sobald der Titel
+ * «Deine Bewertung» auf der Titelseite (nur eingeloggt): 1 bis 10 Punkte, sobald der Titel
  * gesehen ist oder läuft. Freunde sehen die Bewertung wie die Watchlists.
  */
 export function TitleRating({ titlePublicId, name }: TitleRatingProps) {
@@ -54,7 +59,7 @@ export function TitleRating({ titlePublicId, name }: TitleRatingProps) {
     return null;
   }
 
-  const stars = state.rating?.stars ?? null;
+  const score = state.rating?.score ?? null;
 
   async function change(next: number | null) {
     setError(null);
@@ -62,7 +67,7 @@ export function TitleRating({ titlePublicId, name }: TitleRatingProps) {
     const previous = state;
     setState((current) =>
       current
-        ? { ...current, rating: next === null ? null : { stars: next, ratedAt: "" } }
+        ? { ...current, rating: next === null ? null : { score: next, ratedAt: "" } }
         : current,
     );
     const result = await saveRating(titlePublicId, next);
@@ -79,15 +84,24 @@ export function TitleRating({ titlePublicId, name }: TitleRatingProps) {
         Deine Bewertung
       </h2>
       <div className={styles.row}>
-        <StarRating
-          value={stars}
+        <span className={styles.hint} aria-live="polite">
+          {score ? (
+            <>
+              <strong className={styles.score}>
+                {score}/{MAX_SCORE}
+              </strong>{" "}
+              {SCORE_HINTS[score]}
+            </>
+          ) : (
+            "Noch nicht bewertet"
+          )}
+        </span>
+        <ScorePicker
+          value={score}
           onChange={(next) => void change(next)}
           label={`Bewertung für ${name}`}
           busy={busy}
         />
-        <span className={styles.hint} aria-live="polite">
-          {stars ? HINTS[stars] : "Noch nicht bewertet"}
-        </span>
       </div>
       {error ? (
         <p role="alert" className={`error ${styles.text}`}>
@@ -95,9 +109,9 @@ export function TitleRating({ titlePublicId, name }: TitleRatingProps) {
         </p>
       ) : (
         <p className={styles.text}>
-          {stars
+          {score
             ? "Freunde, die deine Watchlists sehen dürfen, sehen auch deine Bewertung."
-            : "Tippe auf einen Stern. Ein zweiter Tipp auf denselben Stern entfernt die Bewertung."}
+            : "Tippe auf eine Zahl von 1 bis 10. Ein zweiter Tipp auf dieselbe Zahl entfernt die Bewertung."}
         </p>
       )}
     </section>

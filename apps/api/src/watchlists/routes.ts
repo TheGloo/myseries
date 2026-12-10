@@ -17,7 +17,7 @@ import {
   ensureDefaultWatchlist,
   lockUserWatchlists,
   toItemDto,
-  toItemDtosWithStars,
+  toItemDtosWithScore,
   toWatchlistDto,
   toWatchlistSummaryDto,
   watchedAtOnCreate,
@@ -217,7 +217,7 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
     });
     return {
       watchlist: toWatchlistSummaryDto(list),
-      items: await toItemDtosWithStars(prisma, user.id, items),
+      items: await toItemDtosWithScore(prisma, user.id, items),
     };
   });
 

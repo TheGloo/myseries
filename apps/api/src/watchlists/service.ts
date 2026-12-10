@@ -6,7 +6,7 @@ import {
   WatchStatus,
 } from "@myseries/db";
 import { formatTitleId, type PublicTitleId } from "../catalog/ids.js";
-import { starsByTitle } from "../ratings/service.js";
+import { scoresByTitle } from "../ratings/service.js";
 
 /** Name der Standardliste, die jeder User bei der Registrierung erhält. */
 export const DEFAULT_WATCHLIST_NAME = "Meine Watchlist";
@@ -128,8 +128,8 @@ export interface WatchlistItemDto {
   updatedAt: string;
   /** Zeitpunkt des Wechsels zu WATCHED, sonst `null`. */
   watchedAt: string | null;
-  /** Bewertung des Listeneigentümers (1–5 Sterne); nur in den Listen-Antworten, sonst fehlt sie. */
-  stars?: number | null;
+  /** Bewertung des Listeneigentümers (1–10 Punkte); nur in den Listen-Antworten, sonst fehlt sie. */
+  score?: number | null;
   /** Platz in der selbst gewählten Schaureihenfolge von «Geplant» (0 = zuerst), sonst `null`. */
   position: number | null;
   title: {
@@ -166,20 +166,20 @@ export function toItemDto(row: WatchlistItemRow): WatchlistItemDto {
 }
 
 /**
- * Einträge mit der Bewertung des Listeneigentümers `ownerId` (Feld `stars`, `null` ohne
+ * Einträge mit der Bewertung des Listeneigentümers `ownerId` (Feld `score`, `null` ohne
  * Bewertung), z. B. für GET /watchlists/:id.
  */
-export async function toItemDtosWithStars(
+export async function toItemDtosWithScore(
   prisma: PrismaClient,
   ownerId: string,
   rows: WatchlistItemRow[],
 ): Promise<WatchlistItemDto[]> {
-  const stars = await starsByTitle(
+  const score = await scoresByTitle(
     prisma,
     ownerId,
     rows.map((row) => row.titleId),
   );
-  return rows.map((row) => ({ ...toItemDto(row), stars: stars.get(row.titleId) ?? null }));
+  return rows.map((row) => ({ ...toItemDto(row), score: score.get(row.titleId) ?? null }));
 }
 
 /** Höchstzahl Posterpfade in `WatchlistDto.previewPosters`. */

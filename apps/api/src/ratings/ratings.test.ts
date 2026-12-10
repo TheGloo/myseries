@@ -97,7 +97,7 @@ describe("Bewertungen (ohne DB)", () => {
   it("verlangt eine Session", async () => {
     expect((await request("GET", "/titles/movie-1/rating")).statusCode).toBe(401);
     expect(
-      (await request("PUT", "/titles/movie-1/rating", undefined, { stars: 4 })).statusCode,
+      (await request("PUT", "/titles/movie-1/rating", undefined, { score: 4 })).statusCode,
     ).toBe(401);
     expect((await request("DELETE", "/titles/movie-1/rating")).statusCode).toBe(401);
   });
@@ -127,23 +127,23 @@ describe.skipIf(!dbReady)("Bewertungen (mit Test-DB)", () => {
 
     const before = await request("GET", "/titles/movie-603/rating", alice.token);
     expect(before.json()).toEqual({ rating: null, canRate: false });
-    const refused = await request("PUT", "/titles/movie-603/rating", alice.token, { stars: 4 });
+    const refused = await request("PUT", "/titles/movie-603/rating", alice.token, { score: 4 });
     expect(refused.statusCode).toBe(409);
     expect(refused.json().error.code).toBe("NOT_WATCHED");
 
     await prisma.watchlistItem.update({ where: { id: item.id }, data: { status: "WATCHED" } });
-    const saved = await request("PUT", "/titles/movie-603/rating", alice.token, { stars: 4 });
+    const saved = await request("PUT", "/titles/movie-603/rating", alice.token, { score: 4 });
     expect(saved.statusCode).toBe(200);
-    expect(saved.json().rating.stars).toBe(4);
+    expect(saved.json().rating.score).toBe(4);
 
-    const changed = await request("PUT", "/titles/movie-603/rating", alice.token, { stars: 5 });
-    expect(changed.json().rating.stars).toBe(5);
+    const changed = await request("PUT", "/titles/movie-603/rating", alice.token, { score: 9 });
+    expect(changed.json().rating.score).toBe(9);
     const got = await request("GET", "/titles/movie-603/rating", alice.token);
-    expect(got.json()).toMatchObject({ rating: { stars: 5 }, canRate: true });
+    expect(got.json()).toMatchObject({ rating: { score: 9 }, canRate: true });
 
     // Die Bewertung bleibt änderbar, auch wenn der Titel wieder auf «Geplant» steht.
     await prisma.watchlistItem.update({ where: { id: item.id }, data: { status: "PLANNED" } });
-    const again = await request("PUT", "/titles/movie-603/rating", alice.token, { stars: 3 });
+    const again = await request("PUT", "/titles/movie-603/rating", alice.token, { score: 3 });
     expect(again.statusCode).toBe(200);
 
     expect((await request("DELETE", "/titles/movie-603/rating", alice.token)).statusCode).toBe(204);
@@ -174,15 +174,15 @@ describe.skipIf(!dbReady)("Bewertungen (mit Test-DB)", () => {
     await prisma.episodeProgress.create({
       data: { userId: alice.id, episodeId: show.seasons[0]!.episodes[0]!.id },
     });
-    const saved = await request("PUT", "/titles/tv-1399/rating", alice.token, { stars: 2 });
+    const saved = await request("PUT", "/titles/tv-1399/rating", alice.token, { score: 2 });
     expect(saved.statusCode).toBe(200);
 
-    for (const stars of [0, 6, 3.5, "4"]) {
-      const invalid = await request("PUT", "/titles/tv-1399/rating", alice.token, { stars });
+    for (const score of [0, 11, 3.5, "4"]) {
+      const invalid = await request("PUT", "/titles/tv-1399/rating", alice.token, { score });
       expect(invalid.statusCode).toBe(400);
     }
     expect((await request("GET", "/titles/x/rating", alice.token)).statusCode).toBe(400);
-    const unknown = await request("PUT", "/titles/movie-9/rating", alice.token, { stars: 3 });
+    const unknown = await request("PUT", "/titles/movie-9/rating", alice.token, { score: 3 });
     expect(unknown.statusCode).toBe(409);
   });
 
@@ -195,17 +195,17 @@ describe.skipIf(!dbReady)("Bewertungen (mit Test-DB)", () => {
     await befriend(alice, carla);
     for (const user of [bob, carla]) {
       await addToList(user.id, movie.id, WatchStatus.WATCHED);
-      await request("PUT", "/titles/movie-603/rating", user.token, { stars: 4 });
+      await request("PUT", "/titles/movie-603/rating", user.token, { score: 4 });
     }
     await addToList(bob.id, other.id, WatchStatus.WATCHED);
-    await request("PUT", "/titles/movie-604/rating", bob.token, { stars: 1 });
+    await request("PUT", "/titles/movie-604/rating", bob.token, { score: 1 });
     await prisma.user.update({ where: { id: carla.id }, data: { watchlistVisibility: "NOBODY" } });
 
     const friends = await request("GET", "/titles/movie-603/friends", alice.token);
     expect(
       friends
-        .json<{ friends: { user: { username: string }; stars: number | null }[] }>()
-        .friends.map((entry) => [entry.user.username, entry.stars]),
+        .json<{ friends: { user: { username: string }; score: number | null }[] }>()
+        .friends.map((entry) => [entry.user.username, entry.score]),
     ).toEqual([["bob", 4]]);
 
     const bobRatings = await request("GET", "/users/bob/ratings", alice.token);
@@ -214,8 +214,8 @@ describe.skipIf(!dbReady)("Bewertungen (mit Test-DB)", () => {
       total: 2,
       average: 2.5,
       ratings: [
-        { stars: 1, title: { id: "movie-604", name: "Titel 604" } },
-        { stars: 4, title: { id: "movie-603" } },
+        { score: 1, title: { id: "movie-604", name: "Titel 604" } },
+        { score: 4, title: { id: "movie-603" } },
       ],
     });
     expect((await request("GET", "/users/carla/ratings", alice.token)).statusCode).toBe(404);
@@ -227,15 +227,15 @@ describe.skipIf(!dbReady)("Bewertungen (mit Test-DB)", () => {
     const shared = await request("GET", `/users/bob/watchlists/${listId}`, alice.token);
     expect(
       shared
-        .json<{ items: { titleId: string; stars: number | null }[] }>()
-        .items.map((entry) => [entry.titleId, entry.stars]),
+        .json<{ items: { titleId: string; score: number | null }[] }>()
+        .items.map((entry) => [entry.titleId, entry.score]),
     ).toEqual([
       ["movie-604", 1],
       ["movie-603", 4],
     ]);
 
     const own = await request("GET", `/watchlists/${listId}`, bob.token);
-    expect(own.json().items[1].stars).toBe(4);
+    expect(own.json().items[1].score).toBe(4);
 
     const exported = await request("GET", "/me/export", bob.token);
     expect(exported.json().ratings).toHaveLength(2);

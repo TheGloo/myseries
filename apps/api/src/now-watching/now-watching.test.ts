@@ -296,13 +296,13 @@ describe.skipIf(!dbReady)("Schaue ich gerade (mit Test-DB)", () => {
         .json<{ friends: { user: { username: string } }[] }>()
         .friends.map(({ user, ...rest }) => ({ username: user.username, ...rest })),
     ).toEqual([
-      { username: "bob", status: "WATCHING", isNowWatching: true, watchedEpisodes: 1, stars: null },
+      { username: "bob", status: "WATCHING", isNowWatching: true, watchedEpisodes: 1, score: null },
       {
         username: "carla",
         status: "PLANNED",
         isNowWatching: false,
         watchedEpisodes: null,
-        stars: null,
+        score: null,
       },
     ]);
 

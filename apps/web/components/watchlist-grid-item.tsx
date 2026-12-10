@@ -4,7 +4,7 @@ import { releaseYear, tmdbImageUrl } from "@/lib/format";
 import { titleHref, type WatchlistItem } from "@/lib/watchlists";
 
 import { EpisodeProgress } from "./EpisodeProgress";
-import { StarRating, Stars } from "./StarRating";
+import { ScoreBadge, ScoreSelect } from "./Rating";
 import type { PosterGridItem } from "./PosterGrid";
 import { WatchlistStatusBadge } from "./WatchlistStatusBadge";
 
@@ -30,30 +30,29 @@ function progressOf(item: WatchlistItem): { watched: number; total: number } | n
   return { watched, total };
 }
 
-/** Bewerten in der eigenen Liste: Sterne ändern (`null` entfernt die Bewertung). */
+/** Bewerten in der eigenen Liste: Punkte ändern (`null` entfernt die Bewertung). */
 export interface GridItemRating {
-  onChange: (stars: number | null) => void;
+  onChange: (score: number | null) => void;
   busy: boolean;
 }
 
 /**
- * Sterne unter dem Poster: in der eigenen Liste (mit `rating`) zum Bewerten bei «Gesehen» oder
- * bestehender Bewertung, in fremden Listen nur die vergebene Bewertung.
+ * Bewertung unter dem Poster: in der eigenen Liste (mit `rating`) eine Auswahl 1–10 bei «Gesehen»
+ * oder bestehender Bewertung, in fremden Listen nur die vergebene Bewertung.
  */
-function starsOf(item: WatchlistItem, rating?: GridItemRating): ReactNode {
-  const stars = item.stars ?? null;
-  if (rating && (item.status === "WATCHED" || stars !== null)) {
+function scoreOf(item: WatchlistItem, rating?: GridItemRating): ReactNode {
+  const score = item.score ?? null;
+  if (rating && (item.status === "WATCHED" || score !== null)) {
     return (
-      <StarRating
-        value={stars}
+      <ScoreSelect
+        value={score}
         onChange={rating.onChange}
         busy={rating.busy}
         label={`Bewertung für ${item.title.name}`}
-        size="sm"
       />
     );
   }
-  return !rating && stars !== null ? <Stars stars={stars} /> : null;
+  return !rating && score !== null ? <ScoreBadge score={score} size="md" /> : null;
 }
 
 /**
@@ -66,9 +65,9 @@ export function watchlistGridItem(
   rating?: GridItemRating,
 ): PosterGridItem {
   const progress = progressOf(item);
-  const stars = starsOf(item, rating);
+  const score = scoreOf(item, rating);
   const footer =
-    progress || stars ? (
+    progress || score ? (
       <>
         {progress ? (
           <EpisodeProgress
@@ -77,7 +76,7 @@ export function watchlistGridItem(
             name={item.title.name}
           />
         ) : null}
-        {stars}
+        {score}
       </>
     ) : undefined;
 
