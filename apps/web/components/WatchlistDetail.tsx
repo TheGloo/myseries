@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { MicIcon } from "./MicIcon";
 
-import { removeWatchlistItem, updateWatchlistItem } from "@/lib/watchlist-client";
+import { removeWatchlistItem, savePlannedOrder, updateWatchlistItem } from "@/lib/watchlist-client";
 import {
+  sortWatchlistItems,
   type StatusFilter,
   WATCH_STATUS_OPTIONS,
   type Watchlist,
@@ -15,6 +16,7 @@ import {
   type WatchlistItem,
 } from "@/lib/watchlists";
 
+import { PlannedOrderEditor } from "./PlannedOrderEditor";
 import { watchlistGridItem } from "./watchlist-grid-item";
 import styles from "./WatchlistDetail.module.css";
 import { WatchlistEmptyState } from "./WatchlistEmptyState";
@@ -46,9 +48,17 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [sorting, setSorting] = useState(false);
+  const [orderState, setOrderState] = useState<"idle" | "saving" | "saved">("idle");
   const targets = lists.filter((list) => list.id !== watchlist.id);
 
-  const visible = filter === "all" ? entries : entries.filter((item) => item.status === filter);
+  // Reihenfolge «Geplant»: zuletzt gespeicherte und noch zu speichernde Reihenfolge.
+  const savedOrder = useRef<string[] | null>(null);
+  const queuedOrder = useRef<string[] | null>(null);
+  const savingOrder = useRef(false);
+
+  const sorted = sortWatchlistItems(entries);
+  const visible = filter === "all" ? sorted : sorted.filter((item) => item.status === filter);
   const counts: Partial<Record<StatusFilter, number>> = { all: entries.length };
   for (const option of WATCH_STATUS_OPTIONS) {
     counts[option.value] = entries.filter((item) => item.status === option.value).length;
@@ -69,6 +79,47 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
       return;
     }
     onSuccess(result.data);
+  }
+
+  function applyOrder(ids: string[]) {
+    setEntries((current) =>
+      current.map((entry) => {
+        const index = ids.indexOf(entry.id);
+        return index === -1 ? entry : { ...entry, position: index };
+      }),
+    );
+  }
+
+  /** Neue Reihenfolge sofort anzeigen und speichern; schnelle Folgeänderungen werden gebündelt. */
+  async function reorderPlanned(ids: string[]) {
+    savedOrder.current ??= sorted
+      .filter((item) => item.status === "PLANNED")
+      .map((item) => item.id);
+    applyOrder(ids);
+    setError(null);
+    setNotice(null);
+    queuedOrder.current = ids;
+    if (savingOrder.current) {
+      return;
+    }
+    savingOrder.current = true;
+    setOrderState("saving");
+    while (queuedOrder.current) {
+      const next = queuedOrder.current;
+      queuedOrder.current = null;
+      const result = await savePlannedOrder(watchlist.id, next);
+      if (!result.ok) {
+        queuedOrder.current = null;
+        applyOrder(savedOrder.current);
+        setError(watchlistErrorMessage(result.error));
+        setOrderState("idle");
+        savingOrder.current = false;
+        return;
+      }
+      savedOrder.current = next;
+    }
+    savingOrder.current = false;
+    setOrderState("saved");
   }
 
   function menuFor(item: WatchlistItem) {
@@ -198,8 +249,63 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
           filter={filter}
           hrefFor={(value) => watchlistHref(watchlist.id, value)}
           toGridItem={(item) => watchlistGridItem(item, menuFor(item))}
+          actionFor={(status, group) =>
+            status === "PLANNED" && (group.length > 1 || sorting) ? (
+              <button
+                type="button"
+                className={sorting ? "btn btn-primary" : "btn btn-secondary"}
+                aria-pressed={sorting}
+                onClick={() => {
+                  setSorting((value) => !value);
+                  setOrderState("idle");
+                }}
+              >
+                {sorting ? (
+                  "Fertig"
+                ) : (
+                  <>
+                    <SortIcon /> Reihenfolge
+                  </>
+                )}
+              </button>
+            ) : null
+          }
+          renderGroup={(status, group) =>
+            status === "PLANNED" && sorting ? (
+              <>
+                <p className={styles.sortHint}>
+                  Zieh am Griff oder tippe auf die Pfeile. Ganz oben steht, was du als Nächstes
+                  schaust.{" "}
+                  <span className={styles.sortState} aria-live="polite">
+                    {orderState === "saving"
+                      ? "Speichert …"
+                      : orderState === "saved"
+                        ? "Gespeichert."
+                        : ""}
+                  </span>
+                </p>
+                <PlannedOrderEditor items={group} onReorder={(ids) => void reorderPlanned(ids)} />
+              </>
+            ) : undefined
+          }
         />
       )}
     </div>
+  );
+}
+
+/** Symbol «Reihenfolge» (dekorativ). */
+function SortIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"
+      />
+    </svg>
   );
 }

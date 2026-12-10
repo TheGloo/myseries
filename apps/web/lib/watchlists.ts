@@ -49,6 +49,11 @@ export interface WatchlistItem {
   status: WatchStatus;
   addedAt: string;
   updatedAt: string;
+  /**
+   * Platz in der selbst gewählten Schaureihenfolge von «Geplant» (0 = zuerst); `null` oder fehlend,
+   * wenn nie sortiert. Wird bei Statuswechsel zurückgesetzt.
+   */
+  position?: number | null;
   title: {
     /** Öffentliche Titel-ID, z. B. `movie-603` (identisch mit `titleId`). */
     id: string;
@@ -58,6 +63,39 @@ export interface WatchlistItem {
     posterPath: string | null;
     releaseDate: string | null;
   };
+}
+
+/**
+ * Einträge in Anzeigereihenfolge wie die API: zuerst nach Position (nur in «Geplant» gesetzt),
+ * dann die übrigen, neueste zuerst. Gibt ein neues Array zurück.
+ */
+export function sortWatchlistItems<T extends Pick<WatchlistItem, "id" | "addedAt" | "position">>(
+  items: readonly T[],
+): T[] {
+  return [...items].sort((a, b) => {
+    const pa = typeof a.position === "number" ? a.position : null;
+    const pb = typeof b.position === "number" ? b.position : null;
+    if (pa !== null || pb !== null) {
+      if (pa === null) return 1;
+      if (pb === null) return -1;
+      if (pa !== pb) return pa - pb;
+    }
+    if (a.addedAt !== b.addedAt) {
+      return a.addedAt < b.addedAt ? 1 : -1;
+    }
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+}
+
+/** Verschiebt den Eintrag an `from` nach `to` (beide Indizes in `items`); neues Array. */
+export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
+  const next = [...items];
+  if (from < 0 || from >= next.length || to < 0 || to >= next.length || from === to) {
+    return next;
+  }
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved as T);
+  return next;
 }
 
 export interface WatchlistMembership {
@@ -140,6 +178,8 @@ export function watchlistErrorMessage(error: AuthRequestError): string {
       return "Du hast die maximale Anzahl Listen erreicht. Lösche zuerst eine Liste.";
     case "DEFAULT_WATCHLIST":
       return "Die Standardliste kann nicht gelöscht werden.";
+    case "PLANNED_ORDER_OUTDATED":
+      return "Die Liste hat sich inzwischen geändert. Bitte lade die Seite neu und sortiere erneut.";
     case "TMDB_UNAVAILABLE":
       return "Die Titeldaten können gerade nicht geladen werden. Bitte versuche es später erneut.";
     default:

@@ -14,3 +14,15 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
+
+.sortHint {
+  max-width: 42rem;
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.sortState {
+  color: var(--color-success);
+  font-weight: 600;
+}

@@ -44,6 +44,13 @@ export function updateWatchlistItem(
   return requestApi<{ item: WatchlistItem }>("PATCH", itemUrl(listId, itemId), change);
 }
 
+/** Schaureihenfolge von «Geplant» speichern: alle geplanten Einträge der Liste, erster zuerst. */
+export function savePlannedOrder(listId: string, itemIds: string[]) {
+  return requestApi<{ items: WatchlistItem[] }>("PUT", `${listUrl(listId)}/planned-order`, {
+    itemIds,
+  });
+}
+
 export function removeWatchlistItem(listId: string, itemId: string) {
   return requestApi<undefined>("DELETE", itemUrl(listId, itemId));
 }
