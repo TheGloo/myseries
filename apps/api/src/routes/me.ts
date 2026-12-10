@@ -98,7 +98,7 @@ export const meRoutes: FastifyPluginAsync<MeRoutesOptions> = async (app, options
     }
 
     try {
-      const user = await prisma.user.update({
+      const update = prisma.user.update({
         where: { id: current.id },
         data: {
           displayName: input.displayName,
@@ -107,6 +107,14 @@ export const meRoutes: FastifyPluginAsync<MeRoutesOptions> = async (app, options
         },
         select: publicUserSelect,
       });
+      // Eine neue Avatar-URL (oder null) ersetzt ein hochgeladenes Profilbild.
+      const [user] =
+        input.avatarUrl === undefined
+          ? [await update]
+          : await prisma.$transaction([
+              update,
+              prisma.userAvatar.deleteMany({ where: { userId: current.id } }),
+            ]);
       return { user };
     } catch (error) {
       // Gleichzeitige Änderung: Unique-Constraint greift erst beim Update.
