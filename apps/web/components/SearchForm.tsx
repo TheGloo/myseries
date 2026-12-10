@@ -1,6 +1,5 @@
-import { MAX_QUERY_LENGTH } from "@/lib/api";
-
 import styles from "./SearchForm.module.css";
+import { SearchSuggestions } from "./SearchSuggestions";
 
 interface SearchFormProps {
   query?: string;
@@ -8,7 +7,10 @@ interface SearchFormProps {
   size?: "default" | "large";
 }
 
-/** Suchformular (GET auf /search), funktioniert ohne JavaScript. */
+/**
+ * Suchformular (GET auf /search), funktioniert ohne JavaScript. Mit JavaScript zeigt das Feld
+ * während der Eingabe eine Live-Vorschau (siehe SearchSuggestions).
+ */
 export function SearchForm({ query = "", size = "default" }: SearchFormProps) {
   const className = size === "large" ? `${styles.form} ${styles.large}` : styles.form;
   return (
@@ -16,15 +18,12 @@ export function SearchForm({ query = "", size = "default" }: SearchFormProps) {
       <label htmlFor="search-q" className={styles.label}>
         Film oder Serie suchen
       </label>
-      <input
-        id="search-q"
-        type="search"
-        name="q"
-        defaultValue={query}
-        maxLength={MAX_QUERY_LENGTH}
-        required
-        placeholder="z. B. The Matrix"
-        className={styles.input}
+      {/* key: Bei Navigation zu einem anderen ?q= (z. B. Zurück) wird das Feld neu vorbelegt. */}
+      <SearchSuggestions
+        key={query}
+        inputId="search-q"
+        query={query}
+        inputClassName={styles.input}
       />
       <button type="submit" className={`btn btn-primary ${styles.button}`}>
         Suchen
