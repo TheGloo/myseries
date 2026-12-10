@@ -1,4 +1,4 @@
-/* Live-Vorschau im Suchfeld: Dropdown unter dem Feld, überdeckt den Inhalt. Nur Tokens. */
+/* Live-Vorschau im Suchfeld: schwebendes Panel unter dem Feld, überdeckt den Inhalt. Nur Tokens. */
 
 .field {
   position: relative;
@@ -12,18 +12,27 @@
 
 .panel {
   position: absolute;
-  top: calc(100% + var(--space-1));
+  top: calc(100% + var(--space-2));
   left: 0;
   right: 0;
   z-index: 30;
   max-height: min(32rem, 70vh);
   overflow-y: auto;
+  padding: var(--space-2);
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   font-size: var(--font-size-md);
+  animation: pop var(--duration-base) var(--ease-out);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-2)));
+  }
 }
 
 .panel[hidden],
@@ -32,13 +41,12 @@
 }
 
 .list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.option + .option {
-  border-top: 1px solid var(--color-border);
 }
 
 .link {
@@ -46,7 +54,8 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 44px;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
   color: var(--color-text);
   text-decoration: none;
 }
@@ -71,11 +80,11 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
   object-fit: cover;
+  box-shadow: 0 0 0 1px var(--color-border);
 }
 
 .placeholder {
   display: block;
-  border: 1px solid var(--color-border);
 }
 
 .text {
@@ -95,8 +104,12 @@
 }
 
 .all {
+  margin-top: var(--space-1);
   font-weight: 600;
   justify-content: center;
+  color: var(--color-accent);
+  border-top: 1px solid var(--color-border);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 }
 
 .status {
@@ -109,4 +122,10 @@
 
 .error {
   color: var(--color-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
 }

@@ -13,6 +13,10 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }
 
 .field {
@@ -26,13 +30,17 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .select {
   width: 100%;
   min-width: 0;
   max-width: 100%;
+  min-height: 2.25rem;
   font-size: var(--font-size-sm);
+  background-color: var(--color-surface-2);
 }
 
 .moveRow {
@@ -49,6 +57,7 @@
 
 .controls .button {
   flex: 1 1 auto;
+  min-height: 2.25rem;
   font-size: var(--font-size-sm);
 }
 

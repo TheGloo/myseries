@@ -1,15 +1,31 @@
 /* Staffeln und Episoden der Detailseite. Nur Tokens aus DESIGN.md, beide Themen. */
 .seasons {
-  margin-top: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-7);
   min-width: 0;
+}
+
+.seasons > h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-xl);
 }
 
 .season {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  margin-bottom: var(--space-3);
+  border-radius: var(--radius-lg);
   min-width: 0;
+  overflow: hidden;
+  transition:
+    border-color var(--duration-fast) ease,
+    box-shadow var(--duration-base) ease;
+}
+
+.season[open] {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-md);
 }
 
 /* Kopfzeile: eigener Pfeil statt Browser-Marker, damit Flex-Layout überall gleich aussieht. */
@@ -19,10 +35,10 @@
   align-items: center;
   gap: var(--space-2) var(--space-4);
   min-height: 44px;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
   cursor: pointer;
   list-style: none;
+  transition: background-color var(--duration-fast) ease;
 }
 
 .summary::-webkit-details-marker {
@@ -34,10 +50,11 @@
   flex: none;
   width: var(--space-2);
   height: var(--space-2);
+  margin: 0 var(--space-1);
   border-right: 2px solid var(--color-text-muted);
   border-bottom: 2px solid var(--color-text-muted);
   transform: rotate(-45deg);
-  transition: transform 0.15s ease;
+  transition: transform var(--duration-base) var(--ease-out);
 }
 
 .season[open] > .summary::before {
@@ -55,13 +72,17 @@
 }
 
 .name {
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .count,
 .progressText {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Fortschrittsbalken in Akzentfarbe; Spur in surface-2 mit Rand für Kontrast. */
@@ -84,14 +105,16 @@
 
 .progress::-webkit-progress-value {
   background: var(--color-accent);
+  border-radius: var(--radius-full);
 }
 
 .progress::-moz-progress-bar {
   background: var(--color-accent);
+  border-radius: var(--radius-full);
 }
 
 .body {
-  padding: 0 var(--space-4) var(--space-3);
+  padding: var(--space-2) var(--space-5) var(--space-4);
   border-top: 1px solid var(--color-border);
 }
 
@@ -115,13 +138,18 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-4);
-  padding: var(--space-1) 0;
+  padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--color-border);
   min-width: 0;
+  transition: background-color var(--duration-fast) ease;
 }
 
 .episode:last-child {
   border-bottom: none;
+}
+
+.episode:hover {
+  background: color-mix(in srgb, var(--color-surface-2) 70%, transparent);
 }
 
 /* Ganze Zeile (Checkbox, Nummer, Titel) ist das klickbare Label. */
@@ -161,6 +189,11 @@ label.toggle {
   overflow-wrap: anywhere;
 }
 
+/* Gesehene Episoden: Titel leicht zurückgenommen. */
+.checkbox:checked ~ .title {
+  color: var(--color-text-muted);
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -186,6 +219,14 @@ label.toggle {
     padding-left: var(--space-7);
     padding-bottom: var(--space-2);
   }
+
+  .summary {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .body {
+    padding-inline: var(--space-3);
+  }
 }
 
 /* Ab 1024px: Episoden spaltenweise (fortlaufend von oben nach unten) auf bis zu 3 Spalten
@@ -202,7 +243,10 @@ label.toggle {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .summary::before {
+  .season,
+  .summary,
+  .summary::before,
+  .episode {
     transition: none;
   }
 }

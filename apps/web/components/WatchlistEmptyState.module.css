@@ -4,21 +4,30 @@
   align-items: center;
   gap: var(--space-2);
   margin: var(--space-5) 0;
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-7) var(--space-5);
   border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(
+      40rem 16rem at 50% 0%,
+      color-mix(in srgb, var(--color-primary) 14%, transparent),
+      transparent 70%
+    ),
+    var(--color-surface);
   text-align: center;
   overflow-wrap: anywhere;
 }
 
 .title {
   margin: 0;
-  font-size: var(--font-size-lg);
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
   font-weight: 700;
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .text {
+  max-width: 36rem;
   margin: 0;
   color: var(--color-text-muted);
 }
@@ -28,5 +37,5 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
-  margin-top: var(--space-2);
+  margin-top: var(--space-3);
 }

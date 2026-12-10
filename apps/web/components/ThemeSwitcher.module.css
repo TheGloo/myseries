@@ -1,23 +1,37 @@
+/* Themen-Umschalter: Segment mit runden Farbvorschauen. */
 .switcher {
   display: inline-flex;
-  gap: var(--space-2);
+  gap: var(--space-1);
   align-items: center;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
 }
 
 .swatch {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
   padding: 0;
-  border: 2px solid var(--color-border-strong);
+  border: 2px solid transparent;
   border-radius: var(--radius-full);
   cursor: pointer;
+  opacity: 0.6;
+  transition:
+    opacity var(--duration-fast) ease,
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) ease;
+}
+
+.swatch:hover {
+  opacity: 1;
+  transform: scale(1.08);
 }
 
 .swatch[aria-checked="true"] {
-  border-color: var(--color-text);
-  box-shadow:
-    0 0 0 2px var(--color-surface),
-    0 0 0 4px var(--color-text);
+  opacity: 1;
+  border-color: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--color-text);
 }
 
 /* Feste Vorschaufarben je Thema (zeigen das Zielthema, unabhängig vom aktiven Thema). */
@@ -27,4 +41,14 @@
 
 .toxic {
   background: var(--theme-preview-toxic);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swatch {
+    transition: none;
+  }
+
+  .swatch:hover {
+    transform: none;
+  }
 }

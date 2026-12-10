@@ -2,7 +2,7 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-5) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -17,7 +17,7 @@
 @media (min-width: 768px) {
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-5);
+    gap: var(--space-6) var(--space-5);
   }
 }
 
@@ -48,7 +48,7 @@
 .item {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -68,26 +68,51 @@
   border-radius: var(--radius-md);
 }
 
+/* Poster: abgerundet, feiner Ring statt Rahmen; beim Hover leicht angehoben mit Akzent-Ring. */
 .poster {
   position: relative;
   display: block;
   aspect-ratio: 2 / 3;
+  margin-bottom: var(--space-2);
   overflow: hidden;
-  border: 2px solid transparent;
   border-radius: var(--radius-md);
   background: var(--color-surface-2);
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    var(--shadow-md);
   transition:
-    transform 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease;
+    transform var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) ease;
+}
+
+/* Glanz von oben und Abdunkelung unten, erst beim Hover sichtbar. */
+.poster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-text) 10%, transparent) 0%,
+    transparent 35%,
+    transparent 65%,
+    color-mix(in srgb, var(--color-bg) 55%, transparent) 100%
+  );
+  opacity: 0;
+  transition: opacity var(--duration-base) ease;
+  pointer-events: none;
 }
 
 .link:hover .poster,
 .link:focus-visible .poster {
-  border-color: var(--color-accent);
-  box-shadow: var(--shadow-md);
-  transform: translateY(calc(-1 * var(--space-1)));
+  box-shadow:
+    0 0 0 2px var(--color-accent),
+    var(--shadow-lg);
+  transform: translateY(calc(-1 * var(--space-1))) scale(1.02);
+}
+
+.link:hover .poster::after,
+.link:focus-visible .poster::after {
+  opacity: 1;
 }
 
 .link:focus-visible {
@@ -100,19 +125,27 @@
   color: var(--color-accent);
 }
 
+.image {
+  object-fit: cover;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.link:hover .image {
+  transform: scale(1.04);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .poster {
+  .poster,
+  .poster::after,
+  .image {
     transition: none;
   }
 
   .link:hover .poster,
-  .link:focus-visible .poster {
+  .link:focus-visible .poster,
+  .link:hover .image {
     transform: none;
   }
-}
-
-.image {
-  object-fit: cover;
 }
 
 .placeholder {
@@ -122,15 +155,25 @@
   width: 100%;
   height: 100%;
   padding: var(--space-2);
+  background:
+    radial-gradient(
+      circle at 30% 20%,
+      color-mix(in srgb, var(--color-primary) 35%, transparent),
+      transparent 60%
+    ),
+    var(--color-surface-2);
   color: var(--color-text-muted);
+  font-family: var(--font-display);
   font-size: var(--font-size-2xl);
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: var(--letter-spacing-tight);
   text-align: center;
   overflow-wrap: anywhere;
 }
 
 .badge {
   position: absolute;
+  z-index: 1;
   top: var(--space-2);
   right: var(--space-2);
 }
@@ -138,7 +181,9 @@
 .title {
   font-size: var(--font-size-sm);
   font-weight: 600;
+  line-height: 1.3;
   overflow-wrap: anywhere;
+  transition: color var(--duration-fast) ease;
 }
 
 .subtitle {

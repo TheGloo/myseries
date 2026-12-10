@@ -1,45 +1,62 @@
 /* Titel-Detailseite, Kopfbereich: nur Tokens aus app/globals.css. Mobile zuerst (einspaltig),
  * ab 768px zweispaltig (Poster | Infos), ab 1440px mit grösserer Poster-Spalte. Die Infos nutzen
- * die volle Restbreite; nur die Inhaltsangabe ist auf eine lesbare Zeilenlänge (75ch) begrenzt. */
+ * die volle Restbreite; nur die Inhaltsangabe ist auf eine lesbare Zeilenlänge (75ch) begrenzt.
+ *
+ * Mit Backdrop: randloser Banner (bis an die Kanten von main). Oben ein Band, in dem das Bild
+ * kaum abgedunkelt ist; dort steht kein Text (nur das Poster ragt hinein). Ab dem Ende des Bandes
+ * ist der Hintergrund zu mind. 82 % deckend, damit Text in beiden Themen AA erreicht. */
 
 .detail {
   min-width: 0;
 }
 
 .hero {
+  /* Höhe des Bild-Bandes über dem Inhalt (nur mit Backdrop). */
+  --band: clamp(7rem, 18vw, 16rem);
+
   position: relative;
   isolation: isolate;
   min-width: 0;
 }
 
 .withBackdrop {
-  padding: var(--space-5) var(--space-4);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--page-gutter)) 0;
+  padding: var(--band) var(--page-gutter) var(--space-6);
 }
 
 .backdrop {
   position: absolute;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
 }
 
-/* Abdunkelung mit dem Seitenhintergrund (Token), unten deckend in den Hintergrund auslaufend,
- * damit Text und Bedienelemente in beiden Themen genug Kontrast haben. */
+/* Abdunkelung mit dem Seitenhintergrund (Token): oben im Band leicht, ab Bandende deckend genug
+ * für Text, unten vollständig in den Hintergrund auslaufend; seitlich weich ausgeblendet. */
 .backdrop::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--color-bg) 85%, transparent) 0%,
-    color-mix(in srgb, var(--color-bg) 92%, transparent) 50%,
-    var(--color-bg) 100%
-  );
+  background:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--color-bg) 50%, transparent) 0%,
+      transparent 20%,
+      transparent 80%,
+      color-mix(in srgb, var(--color-bg) 50%, transparent) 100%
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-bg) 25%, transparent) 0%,
+      color-mix(in srgb, var(--color-bg) 82%, transparent) var(--band),
+      color-mix(in srgb, var(--color-bg) 92%, transparent) 65%,
+      var(--color-bg) 100%
+    );
 }
 
 .backdropImage {
   object-fit: cover;
+  object-position: center 20%;
 }
 
 .head {
@@ -54,14 +71,21 @@
   margin-inline: auto;
 }
 
+/* Mit Backdrop ragt das Poster ins Bild-Band hinein. */
+.withBackdrop .posterCol {
+  margin-top: calc(-1 * var(--space-7));
+}
+
 /* Poster.tsx setzt eine feste Breite; hier auf die Spalte begrenzen. */
 .posterCol > * {
   display: block;
   width: 100%;
   max-width: 100%;
   height: auto;
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-text) 12%, transparent),
+    var(--shadow-lg);
 }
 
 /* Platzhalter ohne Poster: Inline-Höhe aus Poster.tsx durch das Seitenverhältnis ersetzen. */
@@ -74,20 +98,22 @@
 .info {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
   min-width: 0;
 }
 
 .titleBlock {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .title {
   margin: 0;
-  font-size: var(--font-size-xl);
-  line-height: 1.2;
+  font-size: var(--font-size-3xl);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
 
@@ -115,20 +141,33 @@
   list-style: none;
 }
 
+/* Fakten als Kacheln mit dezenter Fläche. */
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
+  max-width: 48rem;
 }
 
+.fact {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 75%, transparent);
+}
+
+/* Label in normaler Schreibweise; Grossschrift mit Sperrung erst ab 768px (sonst bricht z. B.
+ * «Erscheinungsdatum» auf dem Handy mitten im Wort um). */
 .fact dt {
   color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  overflow-wrap: normal;
 }
 
 .fact dd {
-  margin: 0;
+  margin: var(--space-1) 0 0;
   font-weight: 600;
 }
 
@@ -140,18 +179,23 @@
 .overview p {
   max-width: 75ch;
   margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  line-height: 1.7;
 }
 
+/* Aktionen (Watchlist, Alerts) als Panels; auf breiten Screens nebeneinander. */
 .actions {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: var(--space-4);
   min-width: 0;
+  align-items: start;
 }
 
 @media (min-width: 768px) {
   .withBackdrop {
-    padding: var(--space-6);
+    padding-bottom: var(--space-7);
   }
 
   .head {
@@ -164,8 +208,13 @@
     margin-inline: 0;
   }
 
-  .title {
-    font-size: var(--font-size-2xl);
+  .fact dt {
+    letter-spacing: var(--letter-spacing-wide);
+    text-transform: uppercase;
+  }
+
+  .withBackdrop .posterCol {
+    margin-top: calc(-1 * var(--space-8));
   }
 }
 
