@@ -137,6 +137,46 @@ describe("Suchseite", () => {
 
     await renderSearch({ q: "matrix" });
 
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Die Suche ist gerade nicht verfügbar");
+  });
+
+  it("zeigt bei 500 weiterhin die allgemeine Fehlermeldung", async () => {
+    mockApi(() => ({
+      status: 500,
+      body: { error: { code: "INTERNAL_ERROR", message: "Interner Fehler" } },
+    }));
+
+    await renderSearch({ q: "matrix" });
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Die Suche ist gerade nicht verfügbar");
+    expect(alert).not.toHaveTextContent("Zu viele Suchanfragen");
+  });
+
+  it("zeigt bei 429 eine eigene Rate-Limit-Meldung mit Wartezeit aus Retry-After", async () => {
+    mockApi(() => ({
+      status: 429,
+      body: { error: { code: "RATE_LIMITED", message: "Zu viele Anfragen." } },
+      headers: { "retry-after": "42" },
+    }));
+
+    await renderSearch({ q: "matrix" });
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Zu viele Suchanfragen.");
+    expect(alert).toHaveTextContent("Bitte versuche es in etwa 42 Sekunden erneut.");
+    expect(alert).not.toHaveTextContent("nicht verfügbar");
+    expect(alert).toHaveClass("card");
+    expect(screen.queryByText(/Keine Treffer/)).not.toBeInTheDocument();
+  });
+
+  it("zeigt bei 429 ohne Retry-After eine feste Formulierung", async () => {
+    mockApi(() => ({ status: 429, body: { error: { code: "RATE_LIMITED", message: "x" } } }));
+
+    await renderSearch({ q: "matrix" });
+
+    const alert = within(screen.getByRole("alert"));
+    expect(alert.getByText("Zu viele Suchanfragen.")).toBeInTheDocument();
+    expect(alert.getByText("Bitte warte einen Moment und versuche es erneut.")).toBeInTheDocument();
   });
 });

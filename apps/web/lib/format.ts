@@ -70,3 +70,16 @@ export function formatStatus(status: string | null): string | null {
 export function typeLabel(type: TitleType): string {
   return type === "movie" ? "Film" : "Serie";
 }
+
+/** Titel der Meldung, wenn die Suche das Rate-Limit der API erreicht hat. */
+export const SEARCH_RATE_LIMIT_TITLE = "Zu viele Suchanfragen.";
+
+/** Hinweis zur Rate-Limit-Meldung; mit Wartezeit, wenn die API sie über `Retry-After` liefert. */
+export function rateLimitRetryText(retryAfterSeconds: number | null): string {
+  if (retryAfterSeconds !== null && retryAfterSeconds > 0) {
+    return retryAfterSeconds === 1
+      ? "Bitte versuche es in etwa einer Sekunde erneut."
+      : `Bitte versuche es in etwa ${retryAfterSeconds} Sekunden erneut.`;
+  }
+  return "Bitte warte einen Moment und versuche es erneut.";
+}
