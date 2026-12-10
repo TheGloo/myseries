@@ -667,4 +667,51 @@ describe("UserProfile", () => {
       "/profil#schaue-ich-gerade",
     );
   });
+
+  it("zeigt die Lieblingsserie mit Jahr, Genres und Bewertung", async () => {
+    mockRoutes({
+      "/api/users/bruno/profile": {
+        body: {
+          ...brunoProfile,
+          favoriteSeries: {
+            id: "tv-1396",
+            name: "Breaking Bad",
+            posterPath: "/bb.jpg",
+            backdropPath: null,
+            genres: ["Drama", "Krimi"],
+            year: 2008,
+            score: 10,
+          },
+        },
+      },
+      "/api/users/bruno/stats": { body: brunoStats },
+      "/api/users/bruno/watchlists": { body: [] },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername={null} />);
+
+    const card = (
+      await screen.findByRole("heading", { name: "Lieblingsserie von Bruno Beispiel" })
+    ).closest("section") as HTMLElement;
+    expect(within(card).getByRole("link", { name: "Breaking Bad" })).toHaveAttribute(
+      "href",
+      "/titles/tv-1396",
+    );
+    expect(within(card).getByText("2008 · Drama · Krimi")).toBeInTheDocument();
+    expect(card).toHaveTextContent("10/10 Punkte");
+  });
+
+  it("lädt im eigenen Profil ohne Lieblingsserie zum Wählen ein", async () => {
+    mockRoutes({
+      "/api/users/anna/profile": { body: { ...annaProfile, favoriteSeries: null } },
+      "/api/users/anna/stats": { body: annaStats },
+    });
+
+    render(<UserProfile username="anna" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("link", { name: "Lieblingsserie wählen" })).toHaveAttribute(
+      "href",
+      "/profil#lieblingsserie",
+    );
+  });
 });

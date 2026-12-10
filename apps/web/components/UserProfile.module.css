@@ -450,3 +450,16 @@
 .ratingSummary strong {
   color: var(--color-text);
 }
+
+/* «Schaue ich gerade» und Lieblingsserie: untereinander, auf breiten Screens nebeneinander. */
+.highlights {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 1024px) {
+  .highlights {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  }
+}

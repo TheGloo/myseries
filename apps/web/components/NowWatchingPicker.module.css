@@ -123,3 +123,19 @@
     transition: none;
   }
 }
+
+/* Nur Lieblingsserie: Bewertung unter dem Namen und Filterfeld. */
+.score {
+  color: var(--color-accent);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 24rem;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}

@@ -1,6 +1,7 @@
 import type { AuthResult } from "@/lib/auth-client";
 import { requestApi } from "@/lib/auth-client";
 import type { Relation } from "@/lib/friends";
+import { type FavoriteSeries, readFavorite } from "@/lib/favorite";
 import { type NowWatching, readNowWatching } from "@/lib/now-watching";
 import { previewPostersOf, type StatusFilter, type WatchlistItem } from "@/lib/watchlists";
 
@@ -16,6 +17,8 @@ export interface UserProfile {
   can: { stats: boolean; watchlists: boolean };
   /** «Schaue ich gerade» (nur mit Stats-Freigabe, sonst `null`; fehlt bei älteren API-Ständen). */
   nowWatching?: NowWatching | null;
+  /** Lieblingsserie (fehlt bei älteren API-Ständen). */
+  favoriteSeries?: FavoriteSeries | null;
 }
 
 export interface GenreCount {
@@ -61,7 +64,14 @@ function profilePath(username: string, area: "profile" | "stats"): string {
 export async function fetchUserProfile(username: string): Promise<AuthResult<UserProfile>> {
   const result = await requestApi<UserProfile>("GET", profilePath(username, "profile"));
   return result.ok
-    ? { ok: true, data: { ...result.data, nowWatching: readNowWatching(result.data?.nowWatching) } }
+    ? {
+        ok: true,
+        data: {
+          ...result.data,
+          nowWatching: readNowWatching(result.data?.nowWatching),
+          favoriteSeries: readFavorite(result.data?.favoriteSeries),
+        },
+      }
     : result;
 }
 

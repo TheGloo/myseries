@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { AvatarUpload } from "@/components/AvatarUpload";
+import { FavoriteSeriesPicker } from "@/components/FavoriteSeriesPicker";
 import { NowWatchingPicker } from "@/components/NowWatchingPicker";
 import { ProfileForm } from "@/components/ProfileForm";
 import { loginUrlFor } from "@/lib/auth";
@@ -46,6 +47,11 @@ export default async function ProfilePage() {
       <section aria-labelledby="schaue-ich-gerade" className={styles.section}>
         <h2 id="schaue-ich-gerade">Schaue ich gerade</h2>
         <NowWatchingPicker />
+      </section>
+
+      <section aria-labelledby="lieblingsserie" className={styles.section}>
+        <h2 id="lieblingsserie">Lieblingsserie</h2>
+        <FavoriteSeriesPicker />
       </section>
 
       <section aria-labelledby="profil-bearbeiten" className={styles.section}>

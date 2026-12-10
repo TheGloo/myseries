@@ -21,6 +21,7 @@ import {
 } from "@/lib/users";
 
 import { Avatar } from "./Avatar";
+import { FavoriteSeriesCard } from "./FavoriteSeriesCard";
 import { NowWatchingCard } from "./NowWatchingCard";
 import { UserActivity } from "./UserActivity";
 import { PosterGrid, type PosterGridItem } from "./PosterGrid";
@@ -340,16 +341,38 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
   return (
     <div className={styles.profile}>
       <ProfileHeader profile={profile} loggedIn={viewerUsername !== null} />
-      {profile.nowWatching ? (
-        <NowWatchingCard
-          nowWatching={profile.nowWatching}
-          isSelf={profile.isSelf}
-          displayName={profile.displayName}
-        />
-      ) : profile.isSelf ? (
+      {profile.nowWatching || profile.favoriteSeries ? (
+        <div className={styles.highlights}>
+          {profile.nowWatching ? (
+            <NowWatchingCard
+              nowWatching={profile.nowWatching}
+              isSelf={profile.isSelf}
+              displayName={profile.displayName}
+            />
+          ) : null}
+          {profile.favoriteSeries ? (
+            <FavoriteSeriesCard
+              favorite={profile.favoriteSeries}
+              isSelf={profile.isSelf}
+              displayName={profile.displayName}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {profile.isSelf && (!profile.nowWatching || !profile.favoriteSeries) ? (
         <p className={styles.empty}>
-          Zeig deinen Freunden, was du gerade schaust:{" "}
-          <Link href="/profil#schaue-ich-gerade">Serie festlegen</Link>
+          {!profile.nowWatching && !profile.favoriteSeries
+            ? "Zeig deinen Freunden, was du gerade schaust und welche Serie du am meisten liebst: "
+            : !profile.nowWatching
+              ? "Zeig deinen Freunden, was du gerade schaust: "
+              : "Zeig deinen Freunden deine Lieblingsserie: "}
+          {!profile.nowWatching ? (
+            <Link href="/profil#schaue-ich-gerade">Serie festlegen</Link>
+          ) : null}
+          {!profile.nowWatching && !profile.favoriteSeries ? " · " : null}
+          {!profile.favoriteSeries ? (
+            <Link href="/profil#lieblingsserie">Lieblingsserie wählen</Link>
+          ) : null}
         </p>
       ) : null}
       {activity ? (
