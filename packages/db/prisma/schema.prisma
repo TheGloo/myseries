@@ -28,6 +28,13 @@ model User {
   /// Wer die Statistiken sehen darf (nur wirksam, wenn auch das Profil sichtbar ist).
   statsVisibility     Visibility @default(FRIENDS)
 
+  /// «Schaue ich gerade»: selbst gewählte Serie, die im Profil und bei «Weiterschauen» vorne
+  /// steht (sichtbar wie die Statistiken). Wird der Titel gelöscht, entfällt die Auswahl.
+  nowWatchingTitleId String?
+  nowWatchingTitle   Title?    @relation("NowWatching", fields: [nowWatchingTitleId], references: [id], onDelete: SetNull)
+  /// Zeitpunkt der Auswahl (null ohne Auswahl).
+  nowWatchingSince   DateTime?
+
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
   watchlists          Watchlist[]
@@ -149,6 +156,7 @@ model Title {
   watchlistItems        WatchlistItem[]
   alertSettings         TitleAlertSetting[]
   notifications         Notification[]
+  nowWatchingUsers      User[]              @relation("NowWatching")
 
   @@unique([type, tmdbId])
 }

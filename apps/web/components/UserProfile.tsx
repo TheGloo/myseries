@@ -19,6 +19,7 @@ import {
 } from "@/lib/users";
 
 import { Avatar } from "./Avatar";
+import { NowWatchingCard } from "./NowWatchingCard";
 import { PosterPreview } from "./PosterPreview";
 import { ProfileNotFound } from "./ProfileNotFound";
 import styles from "./UserProfile.module.css";
@@ -325,6 +326,18 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
   return (
     <div className={styles.profile}>
       <ProfileHeader profile={profile} loggedIn={viewerUsername !== null} />
+      {profile.nowWatching ? (
+        <NowWatchingCard
+          nowWatching={profile.nowWatching}
+          isSelf={profile.isSelf}
+          displayName={profile.displayName}
+        />
+      ) : profile.isSelf ? (
+        <p className={styles.empty}>
+          Zeig deinen Freunden, was du gerade schaust:{" "}
+          <Link href="/profil#schaue-ich-gerade">Serie festlegen</Link>
+        </p>
+      ) : null}
       {stats === "error" ? (
         <p role="alert" className={`error ${styles.alert}`}>
           Die Statistiken konnten nicht geladen werden.

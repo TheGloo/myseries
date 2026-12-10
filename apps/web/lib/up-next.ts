@@ -21,6 +21,8 @@ export interface UpNextItem {
   watchedCount: number;
   airedCount: number;
   lastActivityAt: string;
+  /** Als «Schaue ich gerade» gewählt (steht zuoberst). Fehlt bei älteren API-Ständen. */
+  isNowWatching?: boolean;
 }
 
 /** Kurzform einer Episode, z. B. «S2 · E5». */

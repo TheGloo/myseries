@@ -88,7 +88,7 @@ describe("ContinueWatching", () => {
 
     const card = within(cards()[0]!);
     expect(card.getByText("Neue Episode S3 · E1 am 24. Dezember 2026")).toBeInTheDocument();
-    expect(card.queryByRole("button")).not.toBeInTheDocument();
+    expect(card.queryByRole("button", { name: /Gesehen/ })).not.toBeInTheDocument();
   });
 
   it("markiert die Episode als gesehen und lädt die Liste neu", async () => {
@@ -156,5 +156,57 @@ describe("ContinueWatching", () => {
       screen.getByText("Du bist bei allen Serien auf dem aktuellen Stand."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it("hebt «Schaue ich gerade» hervor und legt eine andere Serie per Stern fest", async () => {
+    const fetchMock = mockFetch((method) =>
+      method === "PUT"
+        ? { status: 200, body: { nowWatching: null } }
+        : {
+            status: 200,
+            body: { items: [item(2, { isNowWatching: true }), item(1)] },
+          },
+    );
+    render(<ContinueWatching initialItems={[item(1, { isNowWatching: true }), item(2)]} />);
+
+    expect(within(cards()[0]!).getByText("Schaue ich gerade")).toBeInTheDocument();
+    const star = screen.getByRole("button", {
+      name: "Serie 2 als «Schaue ich gerade» festlegen",
+    });
+    expect(star).toHaveAttribute("aria-pressed", "false");
+
+    await act(async () => {
+      fireEvent.click(star);
+    });
+
+    expect(
+      fetchMock.mock.calls.map(([url, init]) => [init?.method, String(url), init?.body]),
+    ).toEqual([
+      ["PUT", "/api/me/now-watching", JSON.stringify({ titleId: "tv-2" })],
+      ["GET", "/api/me/progress/up-next", undefined],
+    ]);
+    const first = within(cards()[0]!);
+    expect(first.getByRole("link", { name: "Serie 2" })).toBeInTheDocument();
+    expect(first.getByText("Schaue ich gerade")).toBeInTheDocument();
+    expect(
+      first.getByRole("button", { name: "Serie 2 als «Schaue ich gerade» festlegen" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("hebt die Auswahl per Stern wieder auf", async () => {
+    const fetchMock = mockFetch((method) =>
+      method === "DELETE" ? { status: 204 } : { status: 200, body: { items: [item(1)] } },
+    );
+    render(<ContinueWatching initialItems={[item(1, { isNowWatching: true })]} />);
+
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Serie 1 als «Schaue ich gerade» festlegen" }),
+      );
+    });
+
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("DELETE");
+    expect(screen.queryByText("Schaue ich gerade")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Auswahl «Schaue ich gerade» entfernt.");
   });
 });

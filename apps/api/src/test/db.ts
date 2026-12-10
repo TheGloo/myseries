@@ -62,6 +62,7 @@ async function isDatabaseReady(prisma: PrismaClient): Promise<boolean> {
     prisma.notification.count({ where: { id: "" } }),
     prisma.titleAlertSetting.count({ where: { id: "" } }),
     prisma.userAvatar.count({ where: { userId: "" } }),
+    prisma.user.count({ where: { nowWatchingTitleId: "" } }),
   ])
     .then(() => true)
     .catch(() => false);
