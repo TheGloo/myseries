@@ -37,7 +37,7 @@ describe("HomePage", () => {
     const form = screen.getByRole("search");
     expect(form).toHaveAttribute("action", "/search");
     expect(form).toHaveAttribute("method", "get");
-    expect(within(form).getByRole("searchbox", { name: "Film oder Serie suchen" })).toHaveAttribute(
+    expect(within(form).getByRole("combobox", { name: "Film oder Serie suchen" })).toHaveAttribute(
       "name",
       "q",
     );

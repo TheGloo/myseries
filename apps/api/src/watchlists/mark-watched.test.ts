@@ -339,7 +339,9 @@ describe.skipIf(!dbReady)("Serie als gesehen markieren (mit Test-DB)", () => {
   });
 
   it("Serie mit über 1000 Episoden: alle ausgestrahlten markiert, Statuswechsel unter 2 s", async () => {
-    tmdb.getTv.mockResolvedValue(animeSeries(ONE_PIECE_ID));
+    // 24 Staffeln: Mit dem Standard (20) haben wegen fehlender air_date nur ~920 Episoden ein
+    // Ausstrahlungsdatum, 24 ergeben ~1100.
+    tmdb.getTv.mockResolvedValue(animeSeries(ONE_PIECE_ID, { seasons: 24 }));
     const listId = await defaultListId();
     // Hinzufügen lädt die Serie über den Katalog (nicht Teil der Zeitmessung).
     const itemId = await addItem(listId, `tv-${ONE_PIECE_ID}`, "PLANNED");
