@@ -71,6 +71,7 @@ describe("Pfadlisten", () => {
     expect(isProtectedPath("/profilbild")).toBe(false);
     expect(isProtectedPath("/search")).toBe(false);
     expect(isProtectedPath("/demnaechst")).toBe(true);
+    expect(isProtectedPath("/rueckblick")).toBe(true);
     // Profilseiten sind öffentlich; die API entscheidet über die Sichtbarkeit.
     expect(isProtectedPath("/u/anna")).toBe(false);
   });

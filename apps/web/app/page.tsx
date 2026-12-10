@@ -40,7 +40,8 @@ export async function generateMetadata({
 }
 
 /** Linien-Symbole (24×24, dekorativ) für Schnellzugriff und Funktionen. */
-const ICONS: Record<"list" | "bell" | "people" | "calendar", ReactNode> = {
+const ICONS: Record<"list" | "bell" | "people" | "calendar" | "chart", ReactNode> = {
+  chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
   calendar: (
     <path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />
@@ -156,6 +157,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 <span className={styles.quickText}>
                   Kommende Episoden und Kinostarts deiner Titel
                 </span>
+              </span>
+              <span className={styles.arrow} aria-hidden="true">
+                →
+              </span>
+            </Link>
+            <Link href="/rueckblick" className={styles.quickLink}>
+              <Icon name="chart" />
+              <span className={styles.quickBody}>
+                <span className={styles.quickTitle}>Wochenrückblick</span>
+                <span className={styles.quickText}>Was du diese Woche geschaut hast</span>
               </span>
               <span className={styles.arrow} aria-hidden="true">
                 →

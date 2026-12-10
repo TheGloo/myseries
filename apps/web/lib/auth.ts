@@ -13,6 +13,7 @@ export const PROTECTED_PATHS: readonly string[] = [
   "/freunde",
   "/watchlists",
   "/demnaechst",
+  "/rueckblick",
 ];
 
 /** Seiten nur für Gäste; eingeloggte Benutzer werden weitergeleitet. */
