@@ -83,10 +83,19 @@ async function createTitle(data: {
   });
 }
 
-/** Legt eine Staffel 1 mit Episoden (Laufzeiten) an und liefert die Episoden-IDs. */
-async function createEpisodes(titleId: string, runtimes: (number | null)[]): Promise<string[]> {
+/** Legt eine Staffel (Standard: 1) mit Episoden (Laufzeiten) an und liefert die Episoden-IDs. */
+async function createEpisodes(
+  titleId: string,
+  runtimes: (number | null)[],
+  seasonNumber = 1,
+): Promise<string[]> {
   const season = await prisma.season.create({
-    data: { titleId, seasonNumber: 1, name: "Staffel 1", episodeCount: runtimes.length },
+    data: {
+      titleId,
+      seasonNumber,
+      name: seasonNumber === 0 ? "Specials" : `Staffel ${seasonNumber}`,
+      episodeCount: runtimes.length,
+    },
   });
   const ids: string[] = [];
   for (const [index, runtime] of runtimes.entries()) {
@@ -321,6 +330,32 @@ describe.skipIf(!dbReady)("Stats (mit Test-DB)", () => {
           },
         ],
       });
+    });
+
+    it("currentlyWatching zählt Specials (Staffel 0) weder gesehen noch gesamt", async () => {
+      const show = await createTitle({ type: TitleType.TV, name: "Mit Specials", runtime: 30 });
+      const [s1, s2] = await createEpisodes(show.id, [30, 30, 30], 0);
+      const [e1] = await createEpisodes(show.id, [30, 30], 1);
+      await addItem(await defaultList(owner.id), show.id, "WATCHING");
+      await watchEpisode(owner.id, e1 ?? "", at("2026-12-01T20:00:00.000Z"));
+      await watchEpisode(owner.id, s1 ?? "", at("2026-12-02T20:00:00.000Z"));
+      await watchEpisode(owner.id, s2 ?? "", at("2026-12-03T20:00:00.000Z"));
+
+      const stats = await computeUserStats(prisma, owner.id, NOW);
+
+      expect(stats.currentlyWatching).toEqual([
+        {
+          titleId: `tv-${show.tmdbId}`,
+          name: "Mit Specials",
+          posterPath: null,
+          watchedEpisodes: 1,
+          totalEpisodes: 2,
+          // Gesehene Specials zählen für «zuletzt gesehen» trotzdem.
+          lastWatchedAt: "2026-12-03T20:00:00.000Z",
+        },
+      ]);
+      // Gesehene Specials bleiben in der Gesamtstatistik.
+      expect(stats.episodesWatched).toBe(3);
     });
 
     it("leerer User: Nullwerte und 12 lückenlose Wochen", async () => {

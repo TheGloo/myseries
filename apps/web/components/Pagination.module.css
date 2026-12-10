@@ -1,11 +1,11 @@
-/* Seitennavigation der Suche: umbrechende Button-Reihe, aktuelle Seite als Primär-Button. */
+/* Seitennavigation der Suche: umbrechende Pill-Reihe, aktuelle Seite als Primär-Button. */
 
 .pagination {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-6);
+  gap: var(--space-3);
+  margin-top: var(--space-7);
 }
 
 .status {
@@ -21,12 +21,17 @@
   align-items: center;
   gap: var(--space-2);
   margin: 0;
-  padding: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface) 80%, transparent);
   list-style: none;
 }
 
 .number {
   min-width: 2.5rem;
+  padding-inline: var(--space-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .gap {

@@ -9,19 +9,29 @@
   aspect-ratio: 2 / 3;
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-surface-2) 40%, transparent);
 }
 
 .slotFilled {
   border-style: solid;
-  background: var(--color-surface-2);
+  background:
+    radial-gradient(
+      circle at 30% 20%,
+      color-mix(in srgb, var(--color-primary) 30%, transparent),
+      transparent 65%
+    ),
+    var(--color-surface-2);
 }
 
 /* Platz mit Poster: hält 2:3, das Bild (next/image mit fill) füllt ihn aus. */
 .slotImage {
   position: relative;
   overflow: hidden;
-  border-style: solid;
+  border: 0;
   background: var(--color-surface-2);
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    var(--shadow-sm);
 }
 
 .slotPoster {

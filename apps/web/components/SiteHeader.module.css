@@ -1,36 +1,79 @@
-/* Seitenkopf: nur Tokens aus app/globals.css. Mobile zuerst, ab 768px Desktop-Layout. */
+/* Seitenkopf: fixiert, halbtransparent mit Unschärfe (Glas). Nur Tokens aus app/globals.css.
+ * Mobile zuerst, ab 768px Desktop-Layout. */
 
 .header {
-  position: relative;
-  z-index: 10;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-  box-shadow: var(--shadow-sm);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+  backdrop-filter: saturate(160%) blur(18px);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
 }
 
 .bar {
   max-width: var(--content-max-width);
   margin: 0 auto;
   padding: var(--space-2) var(--page-gutter);
+  min-height: var(--header-height);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
 }
 
+/* Schriftzug: Logo-Marke mit Verlauf plus Wortmarke in Verlaufsschrift. */
 .brand {
   min-width: 0;
-  font-size: var(--font-size-xl);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--letter-spacing-tight);
   color: var(--color-text);
   text-decoration: none;
   white-space: nowrap;
+  border-radius: var(--radius-sm);
 }
 
-.brand:hover,
-.brand[aria-current="page"] {
-  color: var(--color-accent);
+.logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--gradient-primary);
+  color: var(--color-primary-contrast);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--color-primary) 80%, transparent);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.logo svg {
+  fill: currentColor;
+  margin-left: 2px;
+}
+
+.wordmark {
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand:hover .logo {
+  transform: rotate(-8deg) scale(1.06);
+}
+
+/* Hoher Kontrast (Windows): Verlaufsschrift wäre unsichtbar, daher Systemfarbe. */
+@media (forced-colors: active) {
+  .wordmark {
+    background: none;
+    color: CanvasText;
+  }
 }
 
 /* Glocke und Menü-Button bleiben auch auf dem Handy direkt sichtbar. */
@@ -48,11 +91,14 @@
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
-  background: transparent;
+  background: var(--color-surface-2);
   color: var(--color-text);
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease;
 }
 
 .toggle:hover,
@@ -68,7 +114,7 @@
   min-width: 0;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-2) 0 var(--space-3);
+  padding: var(--space-3) 0 var(--space-4);
   border-top: 1px solid var(--color-border);
 }
 
@@ -87,22 +133,39 @@
 
 .link {
   display: block;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  color: var(--color-text);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-weight: 500;
   text-decoration: none;
   overflow-wrap: anywhere;
+  transition:
+    background-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
 }
 
 .link:hover {
-  color: var(--color-accent);
+  color: var(--color-text);
   background: var(--color-surface-2);
 }
 
+/* Aktiv: gefüllte Pill, kräftiger Text und Akzent-Punkt (nicht nur über Farbe erkennbar). */
 .link[aria-current="page"] {
-  color: var(--color-accent);
+  color: var(--color-text);
   font-weight: 700;
-  box-shadow: inset var(--focus-ring-width) 0 0 var(--color-accent);
+  background: var(--color-surface-2);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.link[aria-current="page"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-right: var(--space-2);
+  vertical-align: middle;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
 }
 
 .account {
@@ -150,12 +213,8 @@
   }
 
   .link {
-    padding: var(--space-1) var(--space-2);
-  }
-
-  .link[aria-current="page"] {
-    box-shadow: inset 0 calc(-1 * var(--focus-ring-width)) 0 var(--color-accent);
-    border-radius: 0;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-sm);
   }
 
   .account {
@@ -165,5 +224,17 @@
     justify-content: flex-end;
     padding-top: 0;
     border-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo,
+  .link,
+  .toggle {
+    transition: none;
+  }
+
+  .brand:hover .logo {
+    transform: none;
   }
 }

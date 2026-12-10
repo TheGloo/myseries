@@ -11,8 +11,11 @@ export interface PosterGridItem {
   /** Vollständige Bild-URL (z. B. `tmdbImageUrl(path, "w342")`); ohne Bild wird ein Platzhalter gezeigt. */
   posterUrl?: string | null;
   subtitle?: string;
+  /** Oben rechts auf dem Poster; mit `actions` oben links. */
   badge?: ReactNode;
-  /** Zusatzinhalt unter dem Link, z. B. Fortschritt oder Bedienelemente (nicht Teil des Links). */
+  /** Bedienelement oben rechts auf dem Poster, z. B. ein Menü-Button (nicht Teil des Links). */
+  actions?: ReactNode;
+  /** Zusatzinhalt unter dem Link, z. B. der Fortschritt (nicht Teil des Links). */
   footer?: ReactNode;
 }
 
@@ -64,11 +67,18 @@ export function PosterGrid({ items, ariaLabel }: PosterGridProps) {
                   {titleInitials(item.title)}
                 </span>
               )}
-              {item.badge ? <span className={styles.badge}>{item.badge}</span> : null}
+              {item.badge ? (
+                <span
+                  className={item.actions ? `${styles.badge} ${styles.badgeStart}` : styles.badge}
+                >
+                  {item.badge}
+                </span>
+              ) : null}
             </span>
             <span className={styles.title}>{item.title}</span>
             {item.subtitle ? <span className={styles.subtitle}>{item.subtitle}</span> : null}
           </Link>
+          {item.actions ? <div className={styles.actions}>{item.actions}</div> : null}
           {item.footer ? <div className={styles.footer}>{item.footer}</div> : null}
         </li>
       ))}
