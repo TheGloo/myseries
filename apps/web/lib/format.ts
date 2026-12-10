@@ -2,7 +2,7 @@ import type { TitleType } from "./api";
 
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 
-export type TmdbImageSize = "w185" | "w342" | "w500" | "w780" | "w1280" | "original";
+export type TmdbImageSize = "w92" | "w185" | "w342" | "w500" | "w780" | "w1280" | "original";
 
 /** Baut die Bild-URL auf image.tmdb.org; `null`, wenn kein Bild vorhanden ist. */
 export function tmdbImageUrl(path: string | null, size: TmdbImageSize): string | null {
