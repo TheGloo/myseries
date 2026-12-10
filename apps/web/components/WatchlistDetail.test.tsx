@@ -63,16 +63,17 @@ describe("WatchlistDetail", () => {
     renderDetail();
 
     expect(screen.getByText("3 Einträge")).toBeInTheDocument();
-    expect(entryNames()).toEqual(["The Matrix", "Game of Thrones", "Dune"]);
+    // Gruppiert: «Läuft» vor «Geplant» vor «Gesehen».
+    expect(entryNames()).toEqual(["Game of Thrones", "The Matrix", "Dune"]);
     const rows = posterRows();
-    const matrix = within(rows[0]!).getByRole("link");
+    const matrix = within(rows[1]!).getByRole("link");
     expect(matrix).toHaveAttribute("href", "/titles/movie-603");
     expect(matrix).toHaveTextContent("The Matrix");
     expect(matrix).toHaveTextContent("1999");
     expect(within(matrix).getByRole("img", { name: "The Matrix" })).toBeInTheDocument();
     expect(within(matrix).getByText("Geplant")).toBeInTheDocument();
 
-    const got = within(rows[1]!).getByRole("link");
+    const got = within(rows[0]!).getByRole("link");
     expect(got).toHaveAttribute("href", "/titles/tv-1399");
     expect(within(got).queryByRole("img")).not.toBeInTheDocument();
     expect(within(got).getByTestId("poster-placeholder")).toHaveTextContent("GO");
@@ -85,15 +86,15 @@ describe("WatchlistDetail", () => {
 
     const headings = screen.getAllByRole("heading", { level: 2 });
     expect(headings.map((heading) => heading.textContent)).toEqual([
-      "Geplant1›",
       "Läuft1›",
+      "Geplant1›",
       "Gesehen1›",
     ]);
     expect(
       headings.map((heading) => within(heading).getByRole("link").getAttribute("href")),
     ).toEqual([
-      "/watchlists/wl-default?status=planned",
       "/watchlists/wl-default?status=watching",
+      "/watchlists/wl-default?status=planned",
       "/watchlists/wl-default?status=watched",
     ]);
     const watching = screen.getByRole("region", { name: /Läuft/ });
@@ -160,8 +161,8 @@ describe("WatchlistDetail", () => {
     renderDetail();
 
     const rows = posterRows();
-    const button = within(rows[0]!).getByRole("button", { name: "Aktionen für The Matrix" });
-    expect(within(rows[0]!).getByRole("link")).not.toContainElement(button);
+    const button = within(rows[1]!).getByRole("button", { name: "Aktionen für The Matrix" });
+    expect(within(rows[1]!).getByRole("link")).not.toContainElement(button);
     expect(button).toHaveAttribute("aria-haspopup", "menu");
     expect(button).toHaveAttribute("aria-expanded", "false");
     // Keine Bedienelemente mehr unter dem Poster: die Optionen erscheinen erst im Menü.

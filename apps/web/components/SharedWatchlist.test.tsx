@@ -87,13 +87,13 @@ describe("SharedWatchlist", () => {
 
     const rows = posterRows();
     expect(rows).toHaveLength(2);
-    // Gruppiert: «Geplant» vor «Läuft».
-    const dark = within(rows[1]!).getByRole("link");
+    // Gruppiert: «Läuft» vor «Geplant».
+    const dark = within(rows[0]!).getByRole("link");
     expect(dark).toHaveAttribute("href", "/titles/tv-1");
     expect(dark).toHaveTextContent("Dark");
     expect(within(dark).getByRole("img", { name: "Dark" })).toBeInTheDocument();
     expect(within(dark).getByText("Läuft")).toBeInTheDocument();
-    const fargo = within(rows[0]!).getByRole("link");
+    const fargo = within(rows[1]!).getByRole("link");
     expect(within(fargo).queryByRole("img")).not.toBeInTheDocument();
     expect(within(fargo).getByTestId("poster-placeholder")).toBeInTheDocument();
     expect(within(fargo).getByText("Geplant")).toBeInTheDocument();

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import {
   type StatusFilter,
-  WATCH_STATUS_OPTIONS,
+  WATCH_STATUS_LABELS,
   type WatchlistItem,
   type WatchStatus,
 } from "@/lib/watchlists";
@@ -20,18 +20,20 @@ interface WatchlistGroupsProps {
   toGridItem: (item: WatchlistItem) => PosterGridItem;
 }
 
+/** Reihenfolge der Gruppen: Laufendes zuerst, dann Geplantes, zuletzt Gesehenes. */
+const GROUP_ORDER: readonly WatchStatus[] = ["WATCHING", "PLANNED", "WATCHED"];
+
 /**
- * Einträge nach Status gruppiert (Geplant, Läuft, Gesehen), jede Gruppe mit eigener Überschrift und
+ * Einträge nach Status gruppiert (Läuft, Geplant, Gesehen), jede Gruppe mit eigener Überschrift und
  * eigenem Poster-Raster. Leere Gruppen fallen weg. Die Überschrift verlinkt auf den Filter der
  * Gruppe; ist der Filter schon aktiv, führt sie zurück zu allen Gruppen.
  */
 export function WatchlistGroups({ items, filter, hrefFor, toGridItem }: WatchlistGroupsProps) {
-  const groups = WATCH_STATUS_OPTIONS.filter(
-    (option) => filter === "all" || option.value === filter,
-  )
-    .map((option) => ({
-      ...option,
-      entries: items.filter((item) => item.status === option.value),
+  const groups = GROUP_ORDER.filter((status) => filter === "all" || status === filter)
+    .map((status) => ({
+      value: status,
+      label: WATCH_STATUS_LABELS[status],
+      entries: items.filter((item) => item.status === status),
     }))
     .filter((group) => group.entries.length > 0);
 

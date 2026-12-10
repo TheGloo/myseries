@@ -212,7 +212,7 @@ import { tmdbImageUrl } from "@/lib/format";
 ### Watchlist-Gruppen
 
 `components/WatchlistGroups.tsx` (Stile in `WatchlistGroups.module.css`): Einträge der eigenen und
-freigegebenen Listen nach Status gruppiert, in der Reihenfolge Geplant, Läuft, Gesehen. Jede Gruppe
+freigegebenen Listen nach Status gruppiert, in der Reihenfolge Läuft, Geplant, Gesehen. Jede Gruppe
 ist eine `section` mit `h2` (`--font-size-xl`, Trennlinie `border-strong`) und eigenem `PosterGrid`
 (`aria-label` = Gruppenname); leere Gruppen fallen weg.
 
