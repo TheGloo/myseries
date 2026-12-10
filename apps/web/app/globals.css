@@ -71,10 +71,20 @@
 
   /*
    * Vorschau der Themen im Umschalter (ThemeSwitcher): feste Farben des jeweiligen Zielthemas
-   * (primary | accent), unabhängig vom aktiven Thema.
+   * (bg | primary | accent), unabhängig vom aktiven Thema.
    */
-  --theme-preview-bordeaux: linear-gradient(135deg, #c8174f 50%, #f5c04e 50%);
-  --theme-preview-toxic: linear-gradient(135deg, #7434e6 50%, #a6ff3d 50%);
+  --theme-preview-bordeaux: linear-gradient(135deg, #0e0a0c 34%, #c8174f 34% 67%, #f5c04e 67%);
+  --theme-preview-toxic: linear-gradient(135deg, #09070f 34%, #7434e6 34% 67%, #a6ff3d 67%);
+  --theme-preview-ozean: linear-gradient(135deg, #061013 34%, #0f7a86 34% 67%, #ff8a6b 67%);
+  --theme-preview-wald: linear-gradient(135deg, #080e09 34%, #2e7d3e 34% 67%, #ffa04d 67%);
+  --theme-preview-mitternacht: linear-gradient(135deg, #070a14 34%, #3554d1 34% 67%, #7dd3fc 67%);
+  --theme-preview-synthwave: linear-gradient(135deg, #0d0614 34%, #c2187a 34% 67%, #2ee6ff 67%);
+  --theme-preview-graphit: linear-gradient(135deg, #0c0c0d 34%, #c2410c 34% 67%, #ffb066 67%);
+  --theme-preview-kino: linear-gradient(135deg, #0a0908 34%, #f5c518 34% 67%, #ff6b5e 67%);
+  --theme-preview-papier: linear-gradient(135deg, #f7f3ea 34%, #1f3a8a 34% 67%, #a8430a 67%);
+  --theme-preview-polar: linear-gradient(135deg, #f2f6f9 34%, #0f6e6a 34% 67%, #1d4ed8 67%);
+  --theme-preview-sakura: linear-gradient(135deg, #fbf1f4 34%, #b0185a 34% 67%, #7a2bb5 67%);
+  --theme-preview-salbei: linear-gradient(135deg, #eef3ec 34%, #2f6a3c 34% 67%, #b04418 67%);
 
   /*
    * Breakpoints (nur dokumentiert – Custom Properties funktionieren nicht in @media):
@@ -146,6 +156,314 @@
   --gradient-brand: linear-gradient(110deg, #c6ff6b 0%, #9be7c4 45%, #b79dff 100%);
   --glow-1: rgb(116 52 230 / 26%);
   --glow-2: rgb(166 255 61 / 8%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tokens: Thema «ozean» – Tiefsee-Petrol mit Koralle-Akzent
+ * ------------------------------------------------------------------------------------------- */
+[data-theme="ozean"] {
+  --color-bg: #061013;
+  --color-surface: #0c1a1f;
+  --color-surface-2: #13262c;
+  --color-border: #23393f;
+  --color-border-strong: #5b7f87;
+  --color-text: #eef8f9;
+  --color-text-muted: #9fbcc1;
+  --color-primary: #0f7a86;
+  --color-primary-hover: #0b6c77;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #ff8a6b;
+  --color-accent-contrast: #1a0a05;
+  --color-danger: #ff7a8c;
+  --color-danger-contrast: #14090d;
+  --color-success: #5fdcaf;
+  --color-focus: var(--color-accent);
+
+  --gradient-primary: linear-gradient(135deg, #0f7a86 0%, #0e6a8f 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #0b6c77 0%, #0b5f80 100%);
+  --gradient-brand: linear-gradient(110deg, #8ff0e6 0%, #7fd4ff 45%, #ffb39c 100%);
+  --glow-1: rgb(15 122 134 / 24%);
+  --glow-2: rgb(255 138 107 / 9%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tokens: Thema «wald» – Tannengrün mit Orange-Akzent
+ * ------------------------------------------------------------------------------------------- */
+[data-theme="wald"] {
+  --color-bg: #080e09;
+  --color-surface: #101a12;
+  --color-surface-2: #18261b;
+  --color-border: #2a3b2d;
+  --color-border-strong: #667f69;
+  --color-text: #f0f7ef;
+  --color-text-muted: #a8bda9;
+  --color-primary: #2e7d3e;
+  --color-primary-hover: #286f37;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #ffa04d;
+  --color-accent-contrast: #1a0d02;
+  --color-danger: #ff7d7d;
+  --color-danger-contrast: #140808;
+  --color-success: #8ee07a;
+  --color-focus: var(--color-accent);
+
+  --gradient-primary: linear-gradient(135deg, #2e7d3e 0%, #3a6e2a 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #286f37 0%, #336226 100%);
+  --gradient-brand: linear-gradient(110deg, #d4f28a 0%, #9ee6a0 45%, #ffc178 100%);
+  --glow-1: rgb(46 125 62 / 24%);
+  --glow-2: rgb(255 160 77 / 9%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tokens: Thema «mitternacht» – Nachtblau mit Eisblau-Akzent
+ * ------------------------------------------------------------------------------------------- */
+[data-theme="mitternacht"] {
+  --color-bg: #070a14;
+  --color-surface: #0e1324;
+  --color-surface-2: #161d33;
+  --color-border: #26304e;
+  --color-border-strong: #6170a0;
+  --color-text: #eef2ff;
+  --color-text-muted: #a5afcf;
+  --color-primary: #3554d1;
+  --color-primary-hover: #2c48bd;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #7dd3fc;
+  --color-accent-contrast: #04121c;
+  --color-danger: #ff7d93;
+  --color-danger-contrast: #14080c;
+  --color-success: #5fdc9a;
+  --color-focus: var(--color-accent);
+
+  --gradient-primary: linear-gradient(135deg, #3554d1 0%, #4a3fd0 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #2c48bd 0%, #4034bb 100%);
+  --gradient-brand: linear-gradient(110deg, #b9e6ff 0%, #9fb4ff 45%, #c3a8ff 100%);
+  --glow-1: rgb(53 84 209 / 24%);
+  --glow-2: rgb(125 211 252 / 9%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tokens: Thema «synthwave» – Retro-Magenta mit Cyan-Akzent
+ * ------------------------------------------------------------------------------------------- */
+[data-theme="synthwave"] {
+  --color-bg: #0d0614;
+  --color-surface: #170c22;
+  --color-surface-2: #221233;
+  --color-border: #3a2352;
+  --color-border-strong: #80619f;
+  --color-text: #fbf0ff;
+  --color-text-muted: #c3a9d4;
+  --color-primary: #c2187a;
+  --color-primary-hover: #ad146c;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #2ee6ff;
+  --color-accent-contrast: #04141a;
+  --color-danger: #ff8095;
+  --color-danger-contrast: #14080c;
+  --color-success: #5fe3a0;
+  --color-focus: var(--color-accent);
+
+  --gradient-primary: linear-gradient(135deg, #c2187a 0%, #9b1fae 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #ad146c 0%, #8a1b9c 100%);
+  --gradient-brand: linear-gradient(110deg, #ff9ee0 0%, #ff7ad1 45%, #7fefff 100%);
+  --glow-1: rgb(194 24 122 / 24%);
+  --glow-2: rgb(46 230 255 / 9%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tokens: Thema «graphit» – Neutrales Anthrazit mit Orange
+ * ------------------------------------------------------------------------------------------- */
+[data-theme="graphit"] {
+  --color-bg: #0c0c0d;
+  --color-surface: #161618;
+  --color-surface-2: #202023;
+  --color-border: #333337;
+  --color-border-strong: #76767e;
+  --color-text: #f4f4f5;
+  --color-text-muted: #b0b0b8;
+  --color-primary: #c2410c;
+  --color-primary-hover: #ad3a0b;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #ffb066;
+  --color-accent-contrast: #1a0c02;
+  --color-danger: #ff7b7b;
+  --color-danger-contrast: #140808;
+  --color-success: #6edc8c;
+  --color-focus: var(--color-accent);
+
+  --gradient-primary: linear-gradient(135deg, #c2410c 0%, #b4301c 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #ad3a0b 0%, #a02a19 100%);
+  --gradient-brand: linear-gradient(110deg, #ffd2a8 0%, #ffae73 45%, #ff8a5c 100%);
+  --glow-1: rgb(194 65 12 / 24%);
+  --glow-2: rgb(255 176 102 / 9%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tokens: Thema «kino» – Schwarz wie der Kinosaal, Popcorn-Gelb
+ * ------------------------------------------------------------------------------------------- */
+[data-theme="kino"] {
+  --color-bg: #0a0908;
+  --color-surface: #151311;
+  --color-surface-2: #1f1c19;
+  --color-border: #36312b;
+  --color-border-strong: #7d7468;
+  --color-text: #fbf7ef;
+  --color-text-muted: #bdb4a6;
+  --color-primary: #f5c518;
+  --color-primary-hover: #ffd23f;
+  --color-primary-contrast: #1a1400;
+  --color-accent: #ff6b5e;
+  --color-accent-contrast: #1a0503;
+  --color-danger: #ff8a9a;
+  --color-danger-contrast: #14080c;
+  --color-success: #6edc8c;
+  --color-focus: var(--color-accent);
+
+  --gradient-primary: linear-gradient(135deg, #f5c518 0%, #f0a81c 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #ffd23f 0%, #f7b733 100%);
+  --gradient-brand: linear-gradient(110deg, #fff1a8 0%, #ffd447 45%, #ffab5e 100%);
+  --glow-1: rgb(245 197 24 / 24%);
+  --glow-2: rgb(255 107 94 / 9%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tokens: Thema «papier» – Hell: warmes Papier mit Tintenblau
+ * ------------------------------------------------------------------------------------------- */
+[data-theme="papier"] {
+  color-scheme: light;
+
+  --color-bg: #f7f3ea;
+  --color-surface: #fffdf8;
+  --color-surface-2: #efe9dc;
+  --color-border: #dcd3c2;
+  --color-border-strong: #8c8270;
+  --color-text: #1c1a17;
+  --color-text-muted: #5a5348;
+  --color-primary: #1f3a8a;
+  --color-primary-hover: #2a48a3;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #a8430a;
+  --color-accent-contrast: #ffffff;
+  --color-danger: #b3261e;
+  --color-danger-contrast: #ffffff;
+  --color-success: #2e6b34;
+  --color-focus: var(--color-accent);
+
+  --gradient-primary: linear-gradient(135deg, #1f3a8a 0%, #2b2f8f 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #2a48a3 0%, #3639a3 100%);
+  --gradient-brand: linear-gradient(110deg, #1f3a8a 0%, #5b2a86 45%, #a8430a 100%);
+  --glow-1: rgb(31 58 138 / 14%);
+  --glow-2: rgb(168 67 10 / 8%);
+
+  /* Helles Thema: leichtere Schatten. */
+  --shadow-sm: 0 1px 2px rgb(20 20 30 / 12%), 0 1px 1px rgb(20 20 30 / 8%);
+  --shadow-md: 0 8px 24px -8px rgb(20 20 30 / 22%), 0 2px 6px rgb(20 20 30 / 10%);
+  --shadow-lg: 0 24px 60px -16px rgb(20 20 30 / 30%), 0 8px 20px -10px rgb(20 20 30 / 16%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tokens: Thema «polar» – Hell: kühles Eisweiss mit Petrol
+ * ------------------------------------------------------------------------------------------- */
+[data-theme="polar"] {
+  color-scheme: light;
+
+  --color-bg: #f2f6f9;
+  --color-surface: #ffffff;
+  --color-surface-2: #e6edf2;
+  --color-border: #d0dbe3;
+  --color-border-strong: #73879a;
+  --color-text: #0f1a24;
+  --color-text-muted: #4c5d6c;
+  --color-primary: #0f6e6a;
+  --color-primary-hover: #137f7a;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #1d4ed8;
+  --color-accent-contrast: #ffffff;
+  --color-danger: #b42335;
+  --color-danger-contrast: #ffffff;
+  --color-success: #22693a;
+  --color-focus: var(--color-accent);
+
+  --gradient-primary: linear-gradient(135deg, #0f6e6a 0%, #0f5f80 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #137f7a 0%, #136f94 100%);
+  --gradient-brand: linear-gradient(110deg, #0f6e6a 0%, #0f5f80 45%, #1d4ed8 100%);
+  --glow-1: rgb(15 110 106 / 14%);
+  --glow-2: rgb(29 78 216 / 8%);
+
+  /* Helles Thema: leichtere Schatten. */
+  --shadow-sm: 0 1px 2px rgb(20 20 30 / 12%), 0 1px 1px rgb(20 20 30 / 8%);
+  --shadow-md: 0 8px 24px -8px rgb(20 20 30 / 22%), 0 2px 6px rgb(20 20 30 / 10%);
+  --shadow-lg: 0 24px 60px -16px rgb(20 20 30 / 30%), 0 8px 20px -10px rgb(20 20 30 / 16%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tokens: Thema «sakura» – Hell: Kirschblüten-Rosa mit Pflaume
+ * ------------------------------------------------------------------------------------------- */
+[data-theme="sakura"] {
+  color-scheme: light;
+
+  --color-bg: #fbf1f4;
+  --color-surface: #fffafb;
+  --color-surface-2: #f5e3e9;
+  --color-border: #e8cfd8;
+  --color-border-strong: #9a7a87;
+  --color-text: #2a1520;
+  --color-text-muted: #674c58;
+  --color-primary: #b0185a;
+  --color-primary-hover: #c22066;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #7a2bb5;
+  --color-accent-contrast: #ffffff;
+  --color-danger: #b3261e;
+  --color-danger-contrast: #ffffff;
+  --color-success: #2a6b3c;
+  --color-focus: var(--color-accent);
+
+  --gradient-primary: linear-gradient(135deg, #b0185a 0%, #a3197e 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #c22066 0%, #b3228c 100%);
+  --gradient-brand: linear-gradient(110deg, #b0185a 0%, #a3197e 45%, #7a2bb5 100%);
+  --glow-1: rgb(176 24 90 / 14%);
+  --glow-2: rgb(122 43 181 / 8%);
+
+  /* Helles Thema: leichtere Schatten. */
+  --shadow-sm: 0 1px 2px rgb(20 20 30 / 12%), 0 1px 1px rgb(20 20 30 / 8%);
+  --shadow-md: 0 8px 24px -8px rgb(20 20 30 / 22%), 0 2px 6px rgb(20 20 30 / 10%);
+  --shadow-lg: 0 24px 60px -16px rgb(20 20 30 / 30%), 0 8px 20px -10px rgb(20 20 30 / 16%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tokens: Thema «salbei» – Hell: Salbeigrün mit Terrakotta
+ * ------------------------------------------------------------------------------------------- */
+[data-theme="salbei"] {
+  color-scheme: light;
+
+  --color-bg: #eef3ec;
+  --color-surface: #fbfdf9;
+  --color-surface-2: #e2eadf;
+  --color-border: #cbd8c6;
+  --color-border-strong: #74846f;
+  --color-text: #172116;
+  --color-text-muted: #4b5a48;
+  --color-primary: #2f6a3c;
+  --color-primary-hover: #377a46;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #b04418;
+  --color-accent-contrast: #ffffff;
+  --color-danger: #b3262e;
+  --color-danger-contrast: #ffffff;
+  --color-success: #1f6b4a;
+  --color-focus: var(--color-accent);
+
+  --gradient-primary: linear-gradient(135deg, #2f6a3c 0%, #3e6a2a 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #377a46 0%, #477a30 100%);
+  --gradient-brand: linear-gradient(110deg, #2f6a3c 0%, #5a6a1f 45%, #b04418 100%);
+  --glow-1: rgb(47 106 60 / 14%);
+  --glow-2: rgb(176 68 24 / 8%);
+
+  /* Helles Thema: leichtere Schatten. */
+  --shadow-sm: 0 1px 2px rgb(20 20 30 / 12%), 0 1px 1px rgb(20 20 30 / 8%);
+  --shadow-md: 0 8px 24px -8px rgb(20 20 30 / 22%), 0 2px 6px rgb(20 20 30 / 10%);
+  --shadow-lg: 0 24px 60px -16px rgb(20 20 30 / 30%), 0 8px 20px -10px rgb(20 20 30 / 16%);
 }
 
 /* ---------------------------------------------------------------------------------------------
