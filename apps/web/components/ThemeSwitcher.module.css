@@ -1,40 +1,59 @@
-/* Themen-Umschalter: Segment mit runden Farbvorschauen. */
+/* Themenauswahl (Einstellungen → Darstellung): Karten mit Farbvorschau, ab 480px zweispaltig. */
 .switcher {
-  display: inline-flex;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@media (min-width: 480px) {
+  .switcher {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "preview preview"
+    "text state";
   align-items: center;
-  padding: var(--space-1);
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
-}
-
-.swatch {
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: var(--radius-full);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  opacity: 0.6;
   transition:
-    opacity var(--duration-fast) ease,
-    transform var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) ease;
+    border-color var(--duration-fast) ease,
+    box-shadow var(--duration-base) ease,
+    transform var(--duration-fast) var(--ease-out);
 }
 
-.swatch:hover {
-  opacity: 1;
-  transform: scale(1.08);
+.option:hover {
+  border-color: var(--color-border-strong);
+  transform: translateY(calc(-1 * var(--space-1) / 2));
 }
 
-.swatch[aria-checked="true"] {
-  opacity: 1;
-  border-color: var(--color-surface);
-  box-shadow: 0 0 0 2px var(--color-text);
+.option[aria-checked="true"] {
+  border-color: var(--color-accent);
+  box-shadow:
+    0 0 0 1px var(--color-accent),
+    var(--shadow-md);
 }
 
-/* Feste Vorschaufarben je Thema (zeigen das Zielthema, unabhängig vom aktiven Thema). */
+/* Fester Verlauf des Zielthemas (unabhängig vom aktiven Thema). */
+.preview {
+  grid-area: preview;
+  height: 4.5rem;
+  border-radius: var(--radius-md);
+}
+
 .bordeaux {
   background: var(--theme-preview-bordeaux);
 }
@@ -43,12 +62,41 @@
   background: var(--theme-preview-toxic);
 }
 
+.text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0 var(--space-1);
+}
+
+.label {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+.description {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.state {
+  grid-area: state;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .swatch {
+  .option {
     transition: none;
   }
 
-  .swatch:hover {
+  .option:hover {
     transform: none;
   }
 }

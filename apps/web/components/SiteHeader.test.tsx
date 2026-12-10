@@ -83,12 +83,11 @@ describe("SiteHeader", () => {
     expect(routerMock.replace).not.toHaveBeenCalled();
   });
 
-  it("zeigt den Themen-Umschalter mit dem übergebenen Thema", async () => {
-    getCurrentUser.mockResolvedValue(null);
-    render(await SiteHeader({ theme: "toxic" }));
+  it("zeigt keinen Themen-Umschalter mehr (der liegt unter Einstellungen → Darstellung)", async () => {
+    getCurrentUser.mockResolvedValue(userFixture);
+    render(await SiteHeader());
 
-    expect(screen.getByRole("radiogroup", { name: "Farbthema" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Toxic" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("radiogroup", { name: "Farbthema" })).not.toBeInTheDocument();
   });
 
   it("verlinkt den Schriftzug auf die Startseite", async () => {
@@ -182,7 +181,6 @@ describe("SiteHeader", () => {
 
       expect(nav).not.toContainElement(screen.getByRole("button", { name: /Benachrichtigungen/ }));
       expect(nav).not.toContainElement(screen.getByRole("link", { name: "MySeries" }));
-      expect(nav).toContainElement(screen.getByRole("radiogroup", { name: "Farbthema" }));
     });
   });
 });

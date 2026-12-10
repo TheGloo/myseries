@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="de" data-theme={theme}>
       <body>
-        <SiteHeader theme={theme} />
+        <SiteHeader />
         {children}
         <SiteFooter />
       </body>

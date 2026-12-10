@@ -6,8 +6,6 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationBell } from "@/components/NotificationBell";
-import { ThemeSwitcher } from "@/components/ThemeSwitcher";
-import type { Theme } from "@/lib/theme";
 import { profileHref } from "@/lib/users";
 
 import styles from "./SiteHeader.module.css";
@@ -26,7 +24,6 @@ type NavLink = {
 
 type SiteHeaderNavProps = {
   user: HeaderUser | null;
-  theme: Theme;
 };
 
 /** Ein Link ist aktiv, wenn der aktuelle Pfad ihm entspricht oder darunter liegt. */
@@ -38,11 +35,12 @@ export function isActivePath(pathname: string | null, match: string): boolean {
 }
 
 /**
- * Interaktiver Teil des Headers: Schriftzug, Navigation, Glocke, Themen-Umschalter und Login/Logout.
+ * Interaktiver Teil des Headers: Schriftzug, Navigation, Glocke und Login/Logout. Das Farbthema
+ * wird unter Einstellungen → Darstellung gewählt.
  * Unter 768 px klappt ein Menü-Button die Navigation auf und zu (Escape schliesst und gibt den
  * Fokus an den Button zurück, ein Klick auf einen Link schliesst das Menü).
  */
-export function SiteHeaderNav({ user, theme }: SiteHeaderNavProps) {
+export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -157,7 +155,6 @@ export function SiteHeaderNav({ user, theme }: SiteHeaderNavProps) {
         <div className={styles.account}>
           <ul className={styles.list}>{accountLinks.map(renderLink)}</ul>
           {user ? <LogoutButton /> : null}
-          <ThemeSwitcher initialTheme={theme} />
         </div>
       </nav>
     </div>

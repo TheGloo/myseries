@@ -1,14 +1,14 @@
 "use client";
 
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useId, useRef, useState } from "react";
 
 import { applyThemeInDocument, type Theme, THEMES } from "@/lib/theme";
 
 import styles from "./ThemeSwitcher.module.css";
 
-const THEME_LABELS: Record<Theme, string> = {
-  bordeaux: "Bordeaux",
-  toxic: "Toxic",
+const THEME_INFO: Record<Theme, { label: string; description: string }> = {
+  bordeaux: { label: "Bordeaux", description: "Weinrot und Rosé mit Gold-Akzent" },
+  toxic: { label: "Toxic", description: "Violett mit Neongrün-Akzent" },
 };
 
 type ThemeSwitcherProps = {
@@ -17,13 +17,15 @@ type ThemeSwitcherProps = {
 };
 
 /**
- * Umschalter zwischen den Farbthemen als Radiogruppe (Pfeiltasten wechseln, Tab springt nur auf
- * die aktive Option). Setzt `data-theme` am `<html>`-Element sofort und speichert die Wahl im
- * Cookie, damit der Server beim nächsten Request das richtige Thema ausliefert.
+ * Auswahl des Farbthemas (Einstellungen → Darstellung) als Radiogruppe aus Karten mit Vorschau,
+ * Name und Beschreibung (Pfeiltasten wechseln, Tab springt nur auf die aktive Option). Setzt
+ * `data-theme` am `<html>`-Element sofort und speichert die Wahl im Cookie, damit der Server beim
+ * nächsten Request das richtige Thema ausliefert.
  */
 export function ThemeSwitcher({ initialTheme }: ThemeSwitcherProps) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const idPrefix = useId();
 
   function applyTheme(next: Theme) {
     setTheme(next);
@@ -63,6 +65,8 @@ export function ThemeSwitcher({ initialTheme }: ThemeSwitcherProps) {
     <div className={styles.switcher} role="radiogroup" aria-label="Farbthema">
       {THEMES.map((option, index) => {
         const checked = option === theme;
+        const { label, description } = THEME_INFO[option];
+        const descriptionId = `${idPrefix}-${option}`;
         return (
           <button
             key={option}
@@ -72,13 +76,25 @@ export function ThemeSwitcher({ initialTheme }: ThemeSwitcherProps) {
             type="button"
             role="radio"
             aria-checked={checked}
-            aria-label={THEME_LABELS[option]}
-            title={THEME_LABELS[option]}
+            aria-label={label}
+            aria-describedby={descriptionId}
             tabIndex={checked ? 0 : -1}
-            className={`${styles.swatch} ${styles[option]}`}
+            className={styles.option}
             onClick={() => applyTheme(option)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-          />
+          >
+            <span className={`${styles.preview} ${styles[option]}`} aria-hidden="true" />
+            <span className={styles.text}>
+              <span className={styles.label}>{label}</span>
+              <span id={descriptionId} className={styles.description}>
+                {description}
+              </span>
+            </span>
+            {/* Zustand nicht nur über Farbe: sichtbares «Aktiv» (für Screenreader aria-checked). */}
+            <span className={styles.state} aria-hidden="true">
+              {checked ? "Aktiv" : null}
+            </span>
+          </button>
         );
       })}
     </div>

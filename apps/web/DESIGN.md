@@ -15,7 +15,9 @@ Fundament für alle Seiten von `apps/web`. Tokens und Basis-Stile stehen in
   Das Root-Layout liest es serverseitig (`cookies()` aus `next/headers`) und rendert
   `<html data-theme="…">` – kein Inline-Script, kein Flackern.
 - Unbekannte oder leere Cookie-Werte ergeben `bordeaux` (`resolveTheme`, Whitelist `THEMES`).
-- Der Umschalter `components/ThemeSwitcher.tsx` (Radiogruppe, Pfeiltasten/Home/End) setzt
+- Die Auswahl `components/ThemeSwitcher.tsx` liegt unter Einstellungen → Darstellung
+  (`/einstellungen/darstellung`, nicht mehr in der Kopfzeile): Radiogruppe aus Karten mit
+  Farbvorschau, Name, Beschreibung und sichtbarem «Aktiv» (Pfeiltasten/Home/End). Sie setzt
   `document.documentElement.dataset.theme` sofort und schreibt das Cookie.
 
 ## Gestaltung
@@ -82,7 +84,7 @@ Enden des Verlaufs geprüft).
 | Breakpoints   | `--bp-sm` 480px, `--bp-md` 768px, `--bp-lg` 1024px, `--bp-xl` 1280px, `--bp-2xl` 1600px, `--bp-3xl` 1920px                                                       |
 
 Zusätzlich gibt es `--theme-preview-bordeaux` und `--theme-preview-toxic` (feste Verläufe
-primary | accent des Zielthemas) für die Vorschau-Kreise im `ThemeSwitcher`.
+primary | accent des Zielthemas) für die Farbvorschau im `ThemeSwitcher`.
 
 Das Grundlayout ist fluid: `main`, die Leiste der Kopfzeile (`SiteHeader .bar`) und der
 Innenbereich der Fusszeile (`SiteFooter .inner`) nutzen alle `max-width: var(--content-max-width)`
@@ -236,7 +238,7 @@ anderen eigenen Listen) und «Entfernen» in `danger`.
 Das Layout rendert `<main>`, die Seiten liefern nur Inhalt (ohne eigenes `<main>`).
 
 - `components/SettingsNav.tsx` (Client, `usePathname`): `<nav aria-label="Einstellungen">` mit
-  Profil (`/profil`), Benachrichtigungen, Privatsphäre. Der aktive Eintrag trägt
+  Profil (`/profil`), Benachrichtigungen, Privatsphäre, Darstellung. Der aktive Eintrag trägt
   `aria-current="page"` (Rand und Text in `accent`).
 - Aktiver Eintrag: gefüllte Fläche, fetter Text und Punkt in `accent` (nicht nur über Farbe).
 - Unter 768px: Segment-Leiste (Pill), die innerhalb der Leiste scrollt (`overflow-x: auto`),
