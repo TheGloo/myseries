@@ -146,8 +146,8 @@ describe("WatchlistDetail", () => {
     const links = within(filter).getAllByRole("link");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Alle3", "/watchlists/wl-default"],
-      ["Geplant1", "/watchlists/wl-default?status=planned"],
       ["Läuft1", "/watchlists/wl-default?status=watching"],
+      ["Geplant1", "/watchlists/wl-default?status=planned"],
       ["Gesehen1", "/watchlists/wl-default?status=watched"],
     ]);
     expect(within(filter).getByRole("link", { name: /Gesehen/ })).toHaveAttribute(
@@ -176,8 +176,8 @@ describe("WatchlistDetail", () => {
         .getAllByRole("menuitemradio")
         .map((option) => [option.textContent, option.getAttribute("aria-checked")]),
     ).toEqual([
-      ["Geplant", "true"],
       ["Läuft", "false"],
+      ["Geplant", "true"],
       ["Gesehen", "false"],
     ]);
     expect(within(menu).getByRole("group", { name: "Verschieben nach" })).toBeInTheDocument();

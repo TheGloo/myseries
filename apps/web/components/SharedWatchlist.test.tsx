@@ -121,8 +121,8 @@ describe("SharedWatchlist", () => {
     const links = within(nav).getAllByRole("link");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Alle", "/u/bruno/watchlists/w1"],
-      ["Geplant", "/u/bruno/watchlists/w1?status=planned"],
       ["Läuft", "/u/bruno/watchlists/w1?status=watching"],
+      ["Geplant", "/u/bruno/watchlists/w1?status=planned"],
       ["Gesehen", "/u/bruno/watchlists/w1?status=watched"],
     ]);
     expect(within(nav).getByRole("link", { name: "Gesehen" })).toHaveAttribute(

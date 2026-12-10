@@ -69,8 +69,8 @@ export interface WatchlistMembership {
 }
 
 export const WATCH_STATUS_OPTIONS: readonly { value: WatchStatus; label: string }[] = [
-  { value: "PLANNED", label: "Geplant" },
   { value: "WATCHING", label: "Läuft" },
+  { value: "PLANNED", label: "Geplant" },
   { value: "WATCHED", label: "Gesehen" },
 ];
 
@@ -89,8 +89,8 @@ export type StatusFilter = "all" | WatchStatus;
 
 export const STATUS_FILTERS: readonly { value: StatusFilter; label: string; param?: string }[] = [
   { value: "all", label: "Alle" },
-  { value: "PLANNED", label: "Geplant", param: "planned" },
   { value: "WATCHING", label: "Läuft", param: "watching" },
+  { value: "PLANNED", label: "Geplant", param: "planned" },
   { value: "WATCHED", label: "Gesehen", param: "watched" },
 ];
 

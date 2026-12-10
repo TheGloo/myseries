@@ -35,7 +35,7 @@ describe("WatchlistItemMenu", () => {
 
     const menu = screen.getByRole("menu", { name: "Aktionen für Dark" });
     expect(trigger()).toHaveAttribute("aria-controls", menu.id);
-    expect(within(menu).getByRole("menuitemradio", { name: "Geplant" })).toHaveFocus();
+    expect(within(menu).getByRole("menuitemradio", { name: "Läuft" })).toHaveFocus();
   });
 
   it("navigiert mit Pfeiltasten, Pos1 und Ende (mit Umbruch)", () => {
@@ -47,21 +47,21 @@ describe("WatchlistItemMenu", () => {
       within(menu).getByRole("menuitem", { name });
 
     fireEvent.keyDown(menu, { key: "ArrowDown" });
-    expect(item("Läuft")).toHaveFocus();
+    expect(item("Geplant")).toHaveFocus();
     fireEvent.keyDown(menu, { key: "End" });
     expect(item("Entfernen")).toHaveFocus();
     fireEvent.keyDown(menu, { key: "ArrowDown" });
-    expect(item("Geplant")).toHaveFocus();
+    expect(item("Läuft")).toHaveFocus();
     fireEvent.keyDown(menu, { key: "ArrowUp" });
     expect(item("Entfernen")).toHaveFocus();
     fireEvent.keyDown(menu, { key: "Home" });
-    expect(item("Geplant")).toHaveFocus();
+    expect(item("Läuft")).toHaveFocus();
   });
 
   it("öffnet auch mit Pfeil nach unten auf dem Button", () => {
     renderMenu();
     fireEvent.keyDown(trigger(), { key: "ArrowDown" });
-    expect(screen.getByRole("menuitemradio", { name: "Geplant" })).toHaveFocus();
+    expect(screen.getByRole("menuitemradio", { name: "Läuft" })).toHaveFocus();
   });
 
   it("schliesst mit Escape und gibt den Fokus an den Button zurück", () => {
