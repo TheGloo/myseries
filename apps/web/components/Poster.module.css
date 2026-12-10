@@ -6,9 +6,10 @@
   max-width: 100%;
   height: auto;
   aspect-ratio: 2 / 3;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    var(--shadow-md);
 }
 
 .poster {
@@ -25,7 +26,13 @@
   text-align: center;
   font-size: var(--font-size-xs);
   font-weight: 600;
-  background: var(--color-surface-2);
+  background:
+    radial-gradient(
+      circle at 30% 20%,
+      color-mix(in srgb, var(--color-primary) 35%, transparent),
+      transparent 60%
+    ),
+    var(--color-surface-2);
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }

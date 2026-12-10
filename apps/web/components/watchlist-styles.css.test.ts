@@ -8,6 +8,7 @@ const files = [
   "WatchlistOverview.module.css",
   "PosterPreview.module.css",
   "WatchlistDetail.module.css",
+  "WatchlistItemMenu.module.css",
   "SharedWatchlist.module.css",
   "WatchlistStatusBadge.module.css",
   "WatchlistStatusFilter.module.css",

@@ -2,25 +2,36 @@
   position: relative;
 }
 
-/* Ergänzt .btn .btn-text: Symbol-Button in Textfarbe, kompakter Innenabstand. */
+/* Ergänzt .btn .btn-text: runder Symbol-Button in Textfarbe. */
 .bellButton {
   position: relative;
-  padding: var(--space-1);
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: var(--radius-full);
   color: var(--color-text);
+}
+
+.bellButton:hover,
+.bellButton[aria-expanded="true"] {
+  background: var(--color-surface-2);
+  color: var(--color-accent);
+  text-decoration: none;
 }
 
 .badge {
   position: absolute;
-  top: calc(-1 * var(--space-2));
-  right: calc(-1 * var(--space-3));
-  min-width: var(--space-5);
-  padding: 0 var(--space-1);
+  top: var(--space-1);
+  right: 0;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border: 2px solid var(--color-bg);
   border-radius: var(--radius-full);
   background: var(--color-accent);
   color: var(--color-accent-contrast);
   font-size: var(--font-size-xs);
-  font-weight: 700;
-  line-height: var(--space-5);
+  font-weight: 800;
+  line-height: 1rem;
   text-align: center;
 }
 
@@ -28,47 +39,56 @@
   position: absolute;
   right: 0;
   top: calc(100% + var(--space-2));
-  z-index: 20;
-  width: min(22rem, 90vw);
-  max-height: 24rem;
+  z-index: 50;
+  width: min(24rem, 90vw);
+  max-height: 26rem;
   overflow-y: auto;
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
+  animation: pop var(--duration-base) var(--ease-out);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-2))) scale(0.98);
+  }
 }
 
 .panelHeader {
+  position: sticky;
+  top: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
 
 /* Ergänzt .btn .btn-text: kleiner, ohne Innenabstand im Panel-Kopf. */
 .markAll {
   padding: 0;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
 }
 
 .list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: var(--space-2);
 }
 
-.list li + li {
-  border-top: 1px solid var(--color-border);
-}
-
-/* .panel davor, damit die Regel die Header-Linkstile (.site-header a) überstimmt. */
+/* .panel davor, damit die Regel die Header-Linkstile überstimmt. */
 .panel .list a {
   display: block;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
   color: var(--color-text);
+  font-size: var(--font-size-sm);
   text-decoration: none;
 }
 
@@ -81,10 +101,17 @@
 .empty,
 .error {
   margin: 0;
-  padding: var(--space-3);
+  padding: var(--space-4);
   color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 .error {
   color: var(--color-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
 }

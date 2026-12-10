@@ -32,6 +32,12 @@ function renderDetail(filter: "all" | "PLANNED" | "WATCHING" | "WATCHED" = "all"
   );
 }
 
+/** Öffnet das Drei-Punkte-Menü eines Eintrags und liefert das Menü. */
+function openMenu(name: string): HTMLElement {
+  fireEvent.click(screen.getByRole("button", { name: `Aktionen für ${name}` }));
+  return screen.getByRole("menu", { name: `Aktionen für ${name}` });
+}
+
 function entryNames(): string[] {
   return within(screen.getByRole("list", { name: "Einträge" }))
     .getAllByRole("listitem")
@@ -85,15 +91,45 @@ describe("WatchlistDetail", () => {
     expect(within(filter).getByRole("link", { name: /Alle/ })).not.toHaveAttribute("aria-current");
   });
 
-  it("zeigt die Bearbeitungs-Controls ausserhalb des Titel-Links", () => {
+  it("zeigt pro Eintrag ein Drei-Punkte-Menü ausserhalb des Titel-Links", () => {
     renderDetail();
 
     const rows = within(screen.getByRole("list", { name: "Einträge" })).getAllByRole("listitem");
-    const select = within(rows[0]!).getByRole("combobox", { name: "Status von The Matrix" });
-    expect(within(rows[0]!).getByRole("link")).not.toContainElement(select);
+    const button = within(rows[0]!).getByRole("button", { name: "Aktionen für The Matrix" });
+    expect(within(rows[0]!).getByRole("link")).not.toContainElement(button);
+    expect(button).toHaveAttribute("aria-haspopup", "menu");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    // Keine Bedienelemente mehr unter dem Poster: die Optionen erscheinen erst im Menü.
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    const menu = openMenu("The Matrix");
+    expect(button).toHaveAttribute("aria-expanded", "true");
     expect(
-      within(rows[0]!).getByRole("button", { name: "The Matrix entfernen" }),
-    ).toBeInTheDocument();
+      within(menu)
+        .getAllByRole("menuitemradio")
+        .map((option) => [option.textContent, option.getAttribute("aria-checked")]),
+    ).toEqual([
+      ["Geplant", "true"],
+      ["Läuft", "false"],
+      ["Gesehen", "false"],
+    ]);
+    expect(within(menu).getByRole("group", { name: "Verschieben nach" })).toBeInTheDocument();
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((option) => option.textContent),
+    ).toEqual(["Wochenende", "Entfernen"]);
+  });
+
+  it("zeigt «Verschieben nach» nur, wenn es andere Listen gibt", () => {
+    render(
+      <WatchlistDetail watchlist={defaultList} items={items} lists={[defaultList]} filter="all" />,
+    );
+
+    const menu = openMenu("Dune");
+    expect(within(menu).queryByRole("group", { name: "Verschieben nach" })).not.toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Entfernen" })).toBeInTheDocument();
   });
 
   it.each([
@@ -111,10 +147,9 @@ describe("WatchlistDetail", () => {
     }));
     renderDetail("PLANNED");
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Status von The Matrix" }), {
-      target: { value: "WATCHED" },
-    });
+    fireEvent.click(within(openMenu("The Matrix")).getByRole("menuitemradio", { name: "Gesehen" }));
 
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Status von «The Matrix» geändert.",
     );
@@ -133,19 +168,25 @@ describe("WatchlistDetail", () => {
     ]);
   });
 
+  it("sendet beim bereits gewählten Status nichts und schliesst nur das Menü", () => {
+    const fetchMock = mockWatchlistApi(() => ({ status: 500 }));
+    renderDetail();
+
+    fireEvent.click(within(openMenu("Dune")).getByRole("menuitemradio", { name: "Gesehen" }));
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("verschiebt einen Eintrag in eine andere Liste", async () => {
     const fetchMock = mockWatchlistApi(() => ({
       body: { item: { ...items[1], watchlistId: "wl-2" } },
     }));
     renderDetail();
 
-    const target = screen.getByRole("combobox", { name: "Ziel-Liste für Game of Thrones" });
-    expect(
-      within(target)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["Wochenende"]);
-    fireEvent.click(screen.getByRole("button", { name: "Game of Thrones verschieben" }));
+    fireEvent.click(
+      within(openMenu("Game of Thrones")).getByRole("menuitem", { name: "Wochenende" }),
+    );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "«Game of Thrones» nach «Wochenende» verschoben.",
@@ -167,7 +208,7 @@ describe("WatchlistDetail", () => {
     }));
     renderDetail();
 
-    fireEvent.click(screen.getByRole("button", { name: "Dune verschieben" }));
+    fireEvent.click(within(openMenu("Dune")).getByRole("menuitem", { name: "Wochenende" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Dieser Titel ist bereits in der gewählten Liste.",
@@ -179,7 +220,7 @@ describe("WatchlistDetail", () => {
     const fetchMock = mockWatchlistApi(() => ({ status: 204 }));
     renderDetail();
 
-    fireEvent.click(screen.getByRole("button", { name: "The Matrix entfernen" }));
+    fireEvent.click(within(openMenu("The Matrix")).getByRole("menuitem", { name: "Entfernen" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "«The Matrix» aus der Liste entfernt.",
