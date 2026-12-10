@@ -269,6 +269,41 @@ describe("HttpTmdbClient", () => {
     });
   });
 
+  describe("getTrending", () => {
+    it("lädt die Trends der Woche und verwirft Personen", async () => {
+      const { client, urls } = setup(() =>
+        json({
+          page: 1,
+          total_pages: 500,
+          total_results: 10000,
+          results: [
+            { media_type: "tv", id: 3, name: "Serie", first_air_date: "2024-01-01" },
+            { media_type: "person", id: 2, name: "Schauspieler" },
+            { media_type: "movie", id: 1, title: "Film", release_date: "2024-05-01" },
+          ],
+        }),
+      );
+
+      const results = await client.getTrending();
+
+      expect(results.map((r) => [r.mediaType, r.id])).toEqual([
+        ["tv", 3],
+        ["movie", 1],
+      ]);
+      expect(urls()[0]?.pathname).toBe("/3/trending/all/week");
+      expect(urls()[0]?.searchParams.get("language")).toBe("de-DE");
+    });
+
+    it("fragt auf Wunsch die Trends des Tages ab", async () => {
+      const { client, urls } = setup(() =>
+        json({ page: 1, total_pages: 1, total_results: 0, results: [] }),
+      );
+
+      await expect(client.getTrending("day")).resolves.toEqual([]);
+      expect(urls()[0]?.pathname).toBe("/3/trending/all/day");
+    });
+  });
+
   describe("getTv", () => {
     it("lädt Staffeln und Episoden in einem Block bei <= 20 Staffeln", async () => {
       const { client, urls } = setup(tvHandler(3));

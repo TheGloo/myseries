@@ -22,6 +22,8 @@ export interface PosterGridItem {
 interface PosterGridProps {
   items: PosterGridItem[];
   ariaLabel?: string;
+  /** `grid` (Standard): mehrspaltiges Raster. `row`: eine Reihe, die waagrecht scrollt. */
+  layout?: "grid" | "row";
 }
 
 /** Initialen aus den ersten (höchstens zwei) Wörtern des Titels, z. B. «Breaking Bad» → «BB». */
@@ -40,11 +42,16 @@ export function titleInitials(title: string): string {
 // Spaltenbreiten passend zu den Breakpoints in PosterGrid.module.css (2 bis 6 Spalten).
 const IMAGE_SIZES =
   "(min-width: 1280px) 180px, (min-width: 1024px) 20vw, (min-width: 768px) 25vw, (min-width: 480px) 33vw, 50vw";
+// Feste Spaltenbreite der Reihe (siehe .row in PosterGrid.module.css).
+const ROW_IMAGE_SIZES = "(min-width: 768px) 160px, 136px";
 
-/** Responsives Poster-Raster (2 Spalten auf dem Handy bis 6 auf dem Desktop), Poster im Format 2:3. */
-export function PosterGrid({ items, ariaLabel }: PosterGridProps) {
+/**
+ * Responsives Poster-Raster (2 Spalten auf dem Handy bis 8 auf grossen Bildschirmen), Poster im
+ * Format 2:3. Mit `layout="row"` eine einzelne, waagrecht scrollende Reihe.
+ */
+export function PosterGrid({ items, ariaLabel, layout = "grid" }: PosterGridProps) {
   return (
-    <ul className={styles.grid} aria-label={ariaLabel}>
+    <ul className={layout === "row" ? styles.row : styles.grid} aria-label={ariaLabel}>
       {items.map((item) => (
         <li key={item.id} className={styles.item}>
           <Link href={item.href} className={styles.link}>
@@ -54,7 +61,7 @@ export function PosterGrid({ items, ariaLabel }: PosterGridProps) {
                   src={item.posterUrl}
                   alt={item.title}
                   fill
-                  sizes={IMAGE_SIZES}
+                  sizes={layout === "row" ? ROW_IMAGE_SIZES : IMAGE_SIZES}
                   loading="lazy"
                   className={styles.image}
                 />

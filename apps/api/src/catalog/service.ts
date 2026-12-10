@@ -101,6 +101,12 @@ export interface CatalogServiceOptions {
 /** TMDB erlaubt höchstens 500 Ergebnisseiten. */
 export const MAX_SEARCH_PAGE = 500;
 
+/** «Im Trend»: höchstens so viele Titel, so lange im Speicher gehalten. */
+export const TRENDING_LIMIT = 20;
+export const TRENDING_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
+/** Nach einem TMDB-Fehler frühestens nach dieser Zeit erneut anfragen. */
+export const TRENDING_RETRY_MS = 5 * 60 * 1000;
+
 const TITLE_INCLUDE = {
   seasons: {
     orderBy: { seasonNumber: "asc" },
@@ -169,6 +175,12 @@ export class CatalogService {
   private readonly ttlMs: number;
   private readonly now: () => Date;
   private readonly onStale: CatalogServiceOptions["onStale"];
+  /** Zuletzt geladene Trends; `refreshAt`: ab dann wird TMDB erneut gefragt. */
+  private trendingCache: { items: CatalogSearchItem[]; refreshAt: number } | null = null;
+  /** Fehlschlag ohne Cache: bis dahin wird TMDB nicht erneut gefragt. */
+  private trendingFailedUntil = 0;
+  /** Laufende Anfrage, damit gleichzeitige Aufrufe TMDB nur einmal fragen. */
+  private trendingInflight: Promise<CatalogSearchItem[]> | null = null;
 
   constructor(options: CatalogServiceOptions) {
     this.tmdb = options.tmdb;
@@ -193,6 +205,47 @@ export class CatalogService {
       totalPages: Math.min(result.totalPages, MAX_SEARCH_PAGE),
       results: result.results.map(toSearchItem),
     };
+  }
+
+  /**
+   * Angesagte Filme und Serien der Woche (TMDB, höchstens {@link TRENDING_LIMIT}). Bleibt
+   * {@link TRENDING_CACHE_TTL_MS} im Speicher. Ist TMDB danach nicht erreichbar, gilt der alte
+   * Stand weiter; ohne Stand wirft es {@link CatalogUpstreamError}. Nach einem Fehler wird TMDB
+   * frühestens nach {@link TRENDING_RETRY_MS} erneut gefragt.
+   */
+  async trending(): Promise<CatalogSearchItem[]> {
+    const now = this.now().getTime();
+    if (this.trendingCache && now < this.trendingCache.refreshAt) {
+      return this.trendingCache.items;
+    }
+    if (!this.trendingCache && now < this.trendingFailedUntil) {
+      throw new CatalogUpstreamError("TMDB-Trends zuletzt nicht erreichbar");
+    }
+    this.trendingInflight ??= this.loadTrending().finally(() => {
+      this.trendingInflight = null;
+    });
+    return this.trendingInflight;
+  }
+
+  private async loadTrending(): Promise<CatalogSearchItem[]> {
+    try {
+      const results = await this.tmdb.getTrending("week");
+      const items = results.slice(0, TRENDING_LIMIT).map(toSearchItem);
+      this.trendingCache = { items, refreshAt: this.now().getTime() + TRENDING_CACHE_TTL_MS };
+      return items;
+    } catch (error) {
+      if (!(error instanceof TmdbError)) {
+        throw error;
+      }
+      const retryAt = this.now().getTime() + TRENDING_RETRY_MS;
+      if (this.trendingCache) {
+        this.onStale?.({ id: "trending", error });
+        this.trendingCache = { items: this.trendingCache.items, refreshAt: retryAt };
+        return this.trendingCache.items;
+      }
+      this.trendingFailedUntil = retryAt;
+      throw new CatalogUpstreamError("TMDB-Trends fehlgeschlagen", { cause: error });
+    }
   }
 
   async getTitle(id: string): Promise<CatalogTitle> {

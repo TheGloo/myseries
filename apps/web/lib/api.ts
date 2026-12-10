@@ -150,6 +150,18 @@ export function searchTitles(query: string, page = 1): Promise<SearchPage> {
   return getJson<SearchPage>(`/titles/search?${params.toString()}`, { cache: "no-store" });
 }
 
+/** Timeout für «Im Trend»: Die Startseite wartet nicht länger darauf, sondern lässt es weg. */
+export const TRENDING_FETCH_TIMEOUT_MS = 5_000;
+
+/** Angesagte Filme und Serien der Woche über GET /titles/trending (die API hält sie vor). */
+export async function getTrending(): Promise<SearchItem[]> {
+  const data = await getJson<{ results: SearchItem[] }>("/titles/trending", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(TRENDING_FETCH_TIMEOUT_MS),
+  });
+  return data.results;
+}
+
 /**
  * Lädt einen Titel über GET /titles/:id; liefert `null`, wenn der Titel unbekannt ist.
  *

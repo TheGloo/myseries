@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { ContinueWatching } from "@/components/ContinueWatching";
 import { SearchForm } from "@/components/SearchForm";
 import { loadSearch, SearchSection } from "@/components/SearchSection";
+import { loadTrending, TrendingSection } from "@/components/TrendingSection";
 import { MAX_QUERY_LENGTH, MAX_SEARCH_PAGE } from "@/lib/search-constants";
 import { getCurrentUser } from "@/lib/session";
 import { getUpNext } from "@/lib/up-next-server";
@@ -91,19 +92,23 @@ const FEATURES: { icon: keyof typeof ICONS; title: string; text: string }[] = [
  * Startseite und zugleich Suche: Hero mit grossem Suchfeld. Mit `?q=…&page=…` wird der Hero
  * kompakt (ohne Einleitung), damit die Suchergebnisse direkt darunter auch auf dem Handy ohne
  * Scrollen sichtbar sind. Ohne Suchbegriff sehen Eingeloggte «Weiterschauen» (falls es Serien
- * gibt) und den Schnellzugriff, Gäste die Funktionen.
+ * gibt) und den Schnellzugriff, Gäste die Funktionen; darunter alle «Im Trend» (falls verfügbar).
  */
 export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   const query = readQuery(params);
   const page = parsePage(first(params.page));
-  // Parallel: Login-Zustand, Suche bzw. (ohne Suchbegriff) «Weiterschauen». getUpNext liefert
-  // ohne Session-Cookie sofort null, Gäste lösen also keinen zusätzlichen API-Aufruf aus.
-  const [user, outcome, upNext] = await Promise.all([
+  // Parallel: Login-Zustand, Suche bzw. (ohne Suchbegriff) «Weiterschauen» und «Im Trend».
+  // getUpNext liefert ohne Session-Cookie sofort null, Gäste lösen also keinen zusätzlichen
+  // API-Aufruf dafür aus.
+  const [user, outcome, upNext, trending] = await Promise.all([
     getCurrentUser(),
     query ? loadSearch(query, page) : null,
     query ? null : getUpNext(),
+    query ? null : loadTrending(),
   ]);
+  const trendingSection =
+    trending && trending.length > 0 ? <TrendingSection items={trending} /> : null;
 
   return (
     <main>
@@ -167,17 +172,21 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               </span>
             </Link>
           </nav>
+          {trendingSection}
         </>
       ) : (
-        <ul className={styles.features} aria-label="Funktionen">
-          {FEATURES.map((feature) => (
-            <li key={feature.title} className={styles.feature}>
-              <Icon name={feature.icon} />
-              <h2 className={styles.featureTitle}>{feature.title}</h2>
-              <p className={styles.featureText}>{feature.text}</p>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className={styles.features} aria-label="Funktionen">
+            {FEATURES.map((feature) => (
+              <li key={feature.title} className={styles.feature}>
+                <Icon name={feature.icon} />
+                <h2 className={styles.featureTitle}>{feature.title}</h2>
+                <p className={styles.featureText}>{feature.text}</p>
+              </li>
+            ))}
+          </ul>
+          {trendingSection}
+        </>
       )}
     </main>
   );

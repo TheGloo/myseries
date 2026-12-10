@@ -193,6 +193,9 @@ import { tmdbImageUrl } from "@/lib/format";
 - Rendert `<ul>`/`<li>` mit je einem Link (Poster, Titel, optional Untertitel). `ariaLabel`
   beschriftet die Liste; eine leere `items`-Liste ergibt eine leere Liste.
 - Spalten: 2 (Handy), 3 ab 480px, 4 ab 768px, 5 ab 1024px, 6 ab 1280px, 7 ab 1600px, 8 ab 1920px.
+- `layout="row"`: eine einzelne Reihe mit festen Spalten (8.5rem, ab 768px 10rem), die waagrecht
+  scrollt (`scroll-snap`, nur die Reihe scrollt, nicht die Seite). Innenabstand für Hover-Anhebung
+  und Fokusring, seitlich per negativem Rand ausgeglichen (Poster bündig mit der Überschrift).
 - Poster im Seitenverhältnis 2:3 über `next/image` (`fill`, `loading="lazy"`, alt = Titel).
   `posterUrl` muss eine vollständige URL auf `image.tmdb.org` sein (siehe `images.remotePatterns`
   in `next.config.ts`), am einfachsten über `tmdbImageUrl(path, "w342")`.
@@ -239,6 +242,9 @@ anderen eigenen Listen) und «Entfernen» in `danger`.
   ohne Suche): Karten mit Poster (2:3), Name, Episoden-Badge `badge-primary` («S2 · E5»),
   `EpisodeProgress` und `btn-primary` «Gesehen». Während einer Suche ist der Hero kompakt
   (ohne Kicker und Lead, Titel `--font-size-3xl`).
+- `components/TrendingSection.tsx`: «Im Trend» ganz unten (für alle, ohne Suche): Überschrift wie
+  «Weiterschauen» mit Zusatz in `text-muted`, darunter `PosterGrid` mit `layout="row"` und
+  Typ-Badge wie in der Suche.
 
 ### Einstellungs-Layout
 

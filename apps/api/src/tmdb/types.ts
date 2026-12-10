@@ -38,6 +38,9 @@ export interface TmdbSearchTvResult {
 
 export type TmdbSearchResult = TmdbSearchMovieResult | TmdbSearchTvResult;
 
+/** Zeitraum für {@link TmdbClient.getTrending}. */
+export type TmdbTrendingWindow = "day" | "week";
+
 export interface TmdbSearchPage {
   page: number;
   /** Gesamtzahlen laut TMDB, inklusive herausgefilterter Personen-Treffer. */
@@ -136,6 +139,11 @@ export interface TmdbGetTvOptions {
 export interface TmdbClient {
   /** Sucht Filme und Serien (Personen werden herausgefiltert). `page` beginnt bei 1. */
   searchMulti(query: string, page?: number): Promise<TmdbSearchPage>;
+  /**
+   * Angesagte Filme und Serien des Tages bzw. der Woche (erste Seite, Personen werden
+   * herausgefiltert), in der Reihenfolge von TMDB.
+   */
+  getTrending(window?: TmdbTrendingWindow): Promise<TmdbSearchResult[]>;
   /** Lädt einen Film inklusive Kinostart und digitalem Termin (`release_dates`). */
   getMovie(id: number): Promise<TmdbMovie>;
   /** Lädt eine Serie inklusive Staffeln und Episoden (siehe {@link TmdbGetTvOptions}). */
