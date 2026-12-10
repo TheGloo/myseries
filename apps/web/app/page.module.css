@@ -80,3 +80,10 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* Desktop: Schnellzugriff-Karten mehrspaltig, weitere Karten reihen sich automatisch ein. */
+@media (min-width: 1024px) {
+  .quick {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+}

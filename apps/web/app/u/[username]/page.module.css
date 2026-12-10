@@ -1,5 +1,5 @@
-/* Profilseite: lesbare Breite innerhalb von --content-max-width. */
+/* Profilseite: nutzt die volle Inhaltsbreite (--content-max-width); Kacheln, Panels und
+ * Watchlist-Karten verteilen sich in UserProfile.module.css mehrspaltig. */
 .page {
-  max-width: 56rem;
   min-width: 0;
 }

@@ -59,8 +59,14 @@ primary | accent des Zielthemas) für die Vorschau-Kreise im `ThemeSwitcher`.
 Das Grundlayout ist fluid: `main`, die Leiste der Kopfzeile (`SiteHeader .bar`) und der
 Innenbereich der Fusszeile (`SiteFooter .inner`) nutzen alle `max-width: var(--content-max-width)`
 und als seitlichen Innenabstand `var(--page-gutter)`, damit ihre Kanten auf jeder Breite bündig
-sind. Der Deckel von 2000px greift nur auf Ultrawide-Monitoren. Seiten, die eine lesbare
-Textbreite brauchen (z. B. Profil, Freunde), begrenzen ihren Inhalt selbst.
+sind. Der Deckel von 2000px greift nur auf Ultrawide-Monitoren.
+
+Seiten setzen keine eigene Seitenbreite: Titel-Detail, Profil, Freunde, Watchlists und Startseite
+nutzen die volle Inhaltsbreite und verteilen Karten bzw. Listen auf breiten Screens mehrspaltig
+(Freundeslisten ab 1024px als Raster mit mind. 22rem, Watchlist-Übersicht 3/4/5 Spalten ab
+1024/1600/1920px, Schnellzugriff der Startseite ab 1024px `auto-fit`). Bewusst schmal bleiben nur
+Formulare und Fliesstext: AuthCard, Einstellungs-Formulare, Suchfelder und kleine Formulare
+(max. 40rem), Fliesstext wie die Inhaltsangabe max. `75ch`.
 
 Breakpoints sind nur dokumentierte Werte: Custom Properties funktionieren in `@media` nicht, daher
 die Zahl direkt schreiben, z. B. `@media (min-width: 768px)`.
@@ -251,7 +257,10 @@ Regeln für Abmelden-Button und Themen-Umschalter (jetzt `LogoutButton.module.cs
 die Aktionen über die Prop `actions` entgegen (die Seite übergibt `WatchlistButton` und
 `TitleAlertSettings`).
 
-- Unter 768px einspaltig (Poster zentriert, max. 13rem), ab 768px zweispaltig (Poster 16rem | Infos).
+- Unter 768px einspaltig (Poster zentriert, max. 13rem), ab 768px zweispaltig (Poster 16rem | Infos),
+  ab 1440px Poster 20rem. Die Infos nutzen die Restbreite, die Handlung ist auf `75ch` begrenzt.
+- Staffelliste (`SeasonList.module.css`): Episoden ab 1024px spaltenweise auf bis zu 3 Spalten
+  (`columns: 28rem 3`), jede Episode bleibt zusammen (`break-inside: avoid`).
 - Backdrop nur, wenn `backdropPath` gesetzt ist (`tmdbImageUrl(…, "w1280")`); abgedunkelt mit
   `color-mix(in srgb, var(--color-bg) 85–92%, transparent)`, unten deckend `--color-bg`. Ohne
   Backdrop nur Poster bzw. Platzhalter.

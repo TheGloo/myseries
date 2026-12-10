@@ -1,5 +1,6 @@
 /* Titel-Detailseite, Kopfbereich: nur Tokens aus app/globals.css. Mobile zuerst (einspaltig),
- * ab 768px zweispaltig (Poster | Infos). */
+ * ab 768px zweispaltig (Poster | Infos), ab 1440px mit grösserer Poster-Spalte. Die Infos nutzen
+ * die volle Restbreite; nur die Inhaltsangabe ist auf eine lesbare Zeilenlänge (75ch) begrenzt. */
 
 .detail {
   min-width: 0;
@@ -137,6 +138,7 @@
 }
 
 .overview p {
+  max-width: 75ch;
   margin: 0;
 }
 
@@ -164,5 +166,12 @@
 
   .title {
     font-size: var(--font-size-2xl);
+  }
+}
+
+@media (min-width: 1440px) {
+  .head {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    gap: var(--space-7);
   }
 }
