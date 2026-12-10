@@ -1,4 +1,4 @@
-/* Freundesseite: offene Anfragen (hervorgehoben), Nutzersuche, Freundesliste. */
+/* Freundesseite: Freundesliste (Kernstück, grosse Karten), offene Anfragen, Nutzersuche. */
 .friends {
   display: flex;
   flex-direction: column;
@@ -34,6 +34,24 @@
   gap: var(--space-2);
   margin: 0;
   font-size: var(--font-size-lg);
+}
+
+/* ---- Freundesliste ------------------------------------------------------------------------- */
+.friendsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.friendsTitle {
+  font-size: var(--font-size-xl);
+}
+
+.jumpLink {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
 }
 
 .subTitle {
@@ -91,9 +109,69 @@
   border-radius: var(--radius-md);
 }
 
+/* Freundeskarten: grösser als die übrigen Zeilen; die ganze Karte verlinkt aufs Profil. */
 .friendCards .row {
+  position: relative;
+  gap: var(--space-4);
+  padding: var(--space-4);
   background: var(--color-surface);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.friendCards .row:hover,
+.friendCards .row:has(.name:focus-visible) {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .friendCards .row {
+    transition: none;
+  }
+}
+
+.friendCards .identity {
+  gap: var(--space-4);
+}
+
+/* Namen umbrechen statt kürzen: die Karten sind das Kernstück der Seite. */
+.friendCards .name {
+  font-size: var(--font-size-lg);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.friendCards .username {
+  font-size: var(--font-size-md);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Klickfläche des Namens-Links über die ganze Karte; Aktionen liegen darüber. */
+.friendCards .name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* Fokusring um die ganze Karte statt nur um den Namen. */
+.friendCards .name:focus-visible {
+  outline: none;
+}
+
+.friendCards .name:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.friendCards .actions {
+  position: relative;
+  z-index: 1;
 }
 
 .identity {

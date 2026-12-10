@@ -34,6 +34,15 @@ interface Lists {
   outgoing: FriendRequest[];
 }
 
+/** Bereich, in dem eine Aktion ausgelöst wurde: dort erscheint die Rückmeldung. */
+type Origin = "friends" | "requests" | "search";
+
+interface Feedback {
+  origin: Origin;
+  error: boolean;
+  text: string;
+}
+
 /** Lädt Freundesliste und offene Anfragen; liefert die Listen oder den ersten Fehler. */
 async function fetchLists(): Promise<Lists | AuthRequestError> {
   const [friendsResult, requestsResult] = await Promise.all([
@@ -91,14 +100,14 @@ function EmptyState({ children }: { children: ReactNode }) {
 }
 
 /**
- * Freundesseite: Freundesliste, offene Anfragen (eingehend/ausgehend) und User-Suche.
+ * Freundesseite: Freundesliste als Kernstück zuoberst (grosse Karten), darunter offene Anfragen
+ * (eingehend/ausgehend) und zuletzt die User-Suche.
  * Alle Daten werden im Browser über `/api/...` geladen und nach jeder Aktion aktualisiert.
  */
 export function FriendsManager() {
   const [lists, setLists] = useState<Lists | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [query, setQuery] = useState("");
@@ -179,17 +188,23 @@ export function FriendsManager() {
     }
   }
 
-  /** Führt eine Aktion aus, meldet Erfolg oder Fehler und aktualisiert Listen und Suche. */
-  async function runAction(action: () => Promise<AuthResult<unknown>>, success: string) {
+  /**
+   * Führt eine Aktion aus, meldet Erfolg oder Fehler im auslösenden Bereich und aktualisiert
+   * Listen und Suche.
+   */
+  async function runAction(
+    origin: Origin,
+    action: () => Promise<AuthResult<unknown>>,
+    success: string,
+  ) {
     setBusy(true);
-    setActionError(null);
-    setNotice(null);
+    setFeedback(null);
     const result = await action();
-    if (result.ok) {
-      setNotice(success);
-    } else {
-      setActionError(friendsErrorMessage(result.error));
-    }
+    setFeedback(
+      result.ok
+        ? { origin, error: false, text: success }
+        : { origin, error: true, text: friendsErrorMessage(result.error) },
+    );
     const refreshes: Promise<void>[] = [loadLists()];
     if (lastSearch.current) {
       refreshes.push(runSearch(lastSearch.current));
@@ -204,11 +219,16 @@ export function FriendsManager() {
     ) {
       return;
     }
-    void runAction(() => removeFriend(friend.id), `${friend.displayName} wurde entfernt.`);
+    void runAction(
+      "friends",
+      () => removeFriend(friend.id),
+      `${friend.displayName} wurde entfernt.`,
+    );
   }
 
   function handleAccept(request: FriendRequest) {
     void runAction(
+      "requests",
       () => acceptFriendRequest(request.id),
       `Du bist jetzt mit ${request.user.displayName} befreundet.`,
     );
@@ -216,6 +236,7 @@ export function FriendsManager() {
 
   function handleDecline(request: FriendRequest) {
     void runAction(
+      "requests",
       () => declineFriendRequest(request.id),
       `Anfrage von ${request.user.displayName} abgelehnt.`,
     );
@@ -223,6 +244,7 @@ export function FriendsManager() {
 
   function handleWithdraw(request: FriendRequest) {
     void runAction(
+      "requests",
       () => withdrawFriendRequest(request.id),
       `Anfrage an ${request.user.displayName} zurückgezogen.`,
     );
@@ -230,6 +252,7 @@ export function FriendsManager() {
 
   function handleSend(user: SearchUser) {
     void runAction(
+      "search",
       () => sendFriendRequest(user.username),
       `Anfrage an ${user.displayName} gesendet.`,
     );
@@ -238,6 +261,7 @@ export function FriendsManager() {
   function handleAcceptFromSearch(user: SearchUser) {
     const request = lists?.incoming.find((entry) => entry.user.id === user.id);
     void runAction(
+      "search",
       // Ohne bekannte Anfrage-ID nimmt eine Gegenanfrage die offene Anfrage an.
       () => (request ? acceptFriendRequest(request.id) : sendFriendRequest(user.username)),
       `Du bist jetzt mit ${user.displayName} befreundet.`,
@@ -283,29 +307,80 @@ export function FriendsManager() {
     }
   }
 
+  /** Rückmeldung zur letzten Aktion, nur im Bereich, in dem sie ausgelöst wurde. */
+  function renderFeedback(origin: Origin) {
+    if (feedback?.origin !== origin) {
+      return null;
+    }
+    return feedback.error ? (
+      <p role="alert" className={`error ${styles.message}`}>
+        {feedback.text}
+      </p>
+    ) : (
+      <p role="status" className={`notice ${styles.message}`}>
+        {feedback.text}
+      </p>
+    );
+  }
+
   const term = query.trim();
 
-  const hasIncoming = (lists?.incoming.length ?? 0) > 0;
+  const incomingCount = lists?.incoming.length ?? 0;
+  const hasIncoming = incomingCount > 0;
 
   return (
     <div className={styles.friends}>
-      {actionError ? (
-        <p role="alert" className={`error ${styles.message}`}>
-          {actionError}
-        </p>
-      ) : null}
-      {notice ? (
-        <p role="status" className={`notice ${styles.message}`}>
-          {notice}
-        </p>
-      ) : null}
-
       {loadError ? (
         <p role="alert" className={`error ${styles.message}`}>
           {loadError}
         </p>
       ) : null}
       {!lists && !loadError ? <p className={styles.loading}>Wird geladen …</p> : null}
+
+      {lists ? (
+        <section aria-labelledby="freunde-liste" className={styles.section}>
+          <div className={styles.friendsHead}>
+            <h2 className={`${styles.sectionTitle} ${styles.friendsTitle}`}>
+              <span id="freunde-liste">Deine Freunde</span>
+              {lists.friends.length > 0 ? (
+                <span className="badge badge-primary">
+                  {lists.friends.length}
+                  <span className="visually-hidden">
+                    {lists.friends.length === 1 ? " Freund" : " Freunde"}
+                  </span>
+                </span>
+              ) : null}
+            </h2>
+            {hasIncoming ? (
+              <a className={styles.jumpLink} href="#offene-anfragen">
+                {incomingCount === 1 ? "1 offene Anfrage" : `${incomingCount} offene Anfragen`}
+              </a>
+            ) : null}
+          </div>
+          {renderFeedback("friends")}
+          {lists.friends.length === 0 ? (
+            <EmptyState>
+              Du hast noch keine Freunde. Unter <a href="#freunde-suchen">«Freunde finden»</a>{" "}
+              kannst du nach Benutzernamen suchen.
+            </EmptyState>
+          ) : (
+            <ul className={`${styles.list} ${styles.friendCards}`} aria-labelledby="freunde-liste">
+              {lists.friends.map((friend) => (
+                <UserRow key={friend.id} user={friend} avatarSize="lg">
+                  <button
+                    type="button"
+                    className={`btn btn-text ${styles.dangerText}`}
+                    disabled={busy}
+                    onClick={() => handleRemove(friend)}
+                  >
+                    Entfernen
+                  </button>
+                </UserRow>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       {lists ? (
         <section
@@ -316,11 +391,12 @@ export function FriendsManager() {
             Offene Anfragen
             {hasIncoming ? (
               <span className="badge badge-accent">
-                {lists.incoming.length}
+                {incomingCount}
                 <span className="visually-hidden"> eingehend</span>
               </span>
             ) : null}
           </h2>
+          {renderFeedback("requests")}
           <h3 id="anfragen-eingehend" className={styles.subTitle}>
             Eingehend
           </h3>
@@ -401,6 +477,7 @@ export function FriendsManager() {
             </p>
           ) : null}
         </div>
+        {renderFeedback("search")}
         {searching ? <p className="form-hint">Suche läuft …</p> : null}
         {results && term.length >= SEARCH_MIN_LENGTH ? (
           results.length === 0 ? (
@@ -416,32 +493,6 @@ export function FriendsManager() {
           )
         ) : null}
       </section>
-
-      {lists ? (
-        <section aria-labelledby="freunde-liste" className={styles.section}>
-          <h2 id="freunde-liste" className={styles.sectionTitle}>
-            Freunde
-          </h2>
-          {lists.friends.length === 0 ? (
-            <EmptyState>Du hast noch keine Freunde. Suche oben nach Benutzernamen.</EmptyState>
-          ) : (
-            <ul className={`${styles.list} ${styles.friendCards}`} aria-labelledby="freunde-liste">
-              {lists.friends.map((friend) => (
-                <UserRow key={friend.id} user={friend}>
-                  <button
-                    type="button"
-                    className={`btn btn-text ${styles.dangerText}`}
-                    disabled={busy}
-                    onClick={() => handleRemove(friend)}
-                  >
-                    Entfernen
-                  </button>
-                </UserRow>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
     </div>
   );
 }

@@ -111,7 +111,7 @@ describe("FriendsManager", () => {
     mockApi();
     await renderLoaded();
 
-    const friendsList = screen.getByRole("list", { name: "Freunde" });
+    const friendsList = screen.getByRole("list", { name: "Deine Freunde" });
     expect(within(friendsList).getByRole("link", { name: "Bruno Beispiel" })).toHaveAttribute(
       "href",
       "/u/bruno",
@@ -140,7 +140,7 @@ describe("FriendsManager", () => {
     expect(await screen.findByText(/Du hast noch keine Freunde/)).toBeInTheDocument();
     expect(screen.getByText("Keine eingehenden Anfragen.")).toBeInTheDocument();
     expect(screen.getByText("Keine ausgehenden Anfragen.")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Freunde" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Deine Freunde" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Annehmen" })).not.toBeInTheDocument();
   });
 
@@ -157,6 +157,40 @@ describe("FriendsManager", () => {
     expect(row.getByRole("button", { name: "Ablehnen" })).toBeEnabled();
     // Avatar ohne Bild: Initialen, für Screenreader verborgen.
     expect(row.getByText("CC")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("zeigt die Freunde zuoberst, darunter offene Anfragen und zuletzt die Suche", async () => {
+    mockApi();
+    await renderLoaded();
+
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual([
+      "Deine Freunde1 Freund",
+      "Offene Anfragen1 eingehend",
+      "Freunde finden",
+    ]);
+    expect(screen.getByRole("link", { name: "1 offene Anfrage" })).toHaveAttribute(
+      "href",
+      "#offene-anfragen",
+    );
+  });
+
+  it("verweist im leeren Zustand auf die Suche und zeigt keinen Anfragen-Link", async () => {
+    mockApi((method, url) =>
+      url === "/api/friends"
+        ? { status: 200, body: { friends: [] } }
+        : url === "/api/friends/requests"
+          ? { status: 200, body: { incoming: [], outgoing: [] } }
+          : undefined,
+    );
+    render(<FriendsManager />);
+    await screen.findByText(/Du hast noch keine Freunde/);
+
+    expect(screen.getByRole("link", { name: "«Freunde finden»" })).toHaveAttribute(
+      "href",
+      "#freunde-suchen",
+    );
+    expect(screen.queryByRole("link", { name: /offene Anfrage/ })).not.toBeInTheDocument();
   });
 
   it("zeigt einen leeren Zustand, wenn die Suche nichts findet", async () => {
@@ -179,7 +213,10 @@ describe("FriendsManager", () => {
 
     fireEvent.click(within(item("Bruno Beispiel")).getByRole("button", { name: "Entfernen" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Bruno Beispiel wurde entfernt.");
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("Bruno Beispiel wurde entfernt.");
+    // Rückmeldung erscheint im Bereich der Aktion.
+    expect(screen.getByRole("region", { name: "Deine Freunde" })).toContainElement(status);
     expect(window.confirm).toHaveBeenCalled();
     const [call] = mutations(fetchMock);
     expect(call).toMatchObject({ method: "DELETE", url: "/api/friends/u2" });
@@ -334,7 +371,10 @@ describe("FriendsManager", () => {
 
       fireEvent.click(within(results).getByRole("button", { name: "Anfrage senden" }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Anfrage an Emma Neu gesendet.");
+      const status = await screen.findByRole("status");
+      expect(status).toHaveTextContent("Anfrage an Emma Neu gesendet.");
+      // Die Suche steht zuunterst: Rückmeldung direkt dort, nicht oben auf der Seite.
+      expect(screen.getByRole("region", { name: "Freunde finden" })).toContainElement(status);
       const [call] = mutations(fetchMock);
       expect(call).toMatchObject({ method: "POST", url: "/api/friends/requests" });
       expect(JSON.parse(call?.init.body as string)).toEqual({ username: "emma" });
