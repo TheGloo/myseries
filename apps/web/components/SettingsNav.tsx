@@ -16,6 +16,7 @@ export const SETTINGS_LINKS: readonly SettingsLink[] = [
   { href: "/einstellungen/benachrichtigungen", label: "Benachrichtigungen" },
   { href: "/einstellungen/privatsphaere", label: "Privatsphäre" },
   { href: "/einstellungen/darstellung", label: "Darstellung" },
+  { href: "/einstellungen/konto", label: "Konto" },
 ];
 
 /**

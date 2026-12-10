@@ -370,6 +370,20 @@ seasonNumber, episodes }`.
 - `theatrical` (Kinostart), `digital` (digitaler Termin) und `release` (Erscheinungsdatum von
   Filmen ohne Kinostart).
 
+### Konto: Export und Löschen (`apps/api/src/account`)
+
+Beide mit Session (sonst `401`):
+
+- `GET /me/export` → `200` JSON als Download (`content-disposition: attachment`, Dateiname
+  `myseries-export-<username>-<datum>.json`, höchstens 10 Abrufe in 15 Minuten): Konto und
+  Privatsphäre, Watchlists mit Einträgen, gesehene Episoden, Freundschaften, Alert-Einstellungen
+  und Benachrichtigungen (`format: "myseries-export"`, `version: 1`). Ohne Passwort-Hash, Tokens
+  und Sessions (nur ihre Anzahl).
+- `POST /me/delete` `{ password }` → `204`: löscht den User; Watchlists, Fortschritt,
+  Freundschaften, Sessions, Alerts und Benachrichtigungen fallen per Cascade weg, der Katalog
+  bleibt. Das Session-Cookie wird gelöscht. Falsches Passwort `401 INVALID_CREDENTIALS`, nichts
+  wird gelöscht.
+
 ### Tracker (`apps/api/src/tracker`)
 
 Der Worker gleicht periodisch alle Titel in Watchlists mit TMDB ab und erkennt dabei neue Inhalte
@@ -425,6 +439,9 @@ Auth-Oberfläche:
   sind nie offener als das Profil; die Seite zeigt die wirksame Stufe an.
 - `/einstellungen/darstellung` (geschützt): Farbthema (Bordeaux / Toxic) wählen. Wirkt sofort und
   wird im Cookie `theme` dieses Browsers gespeichert (nicht im Konto).
+- `/einstellungen/konto` (geschützt): «Daten herunterladen» (Link auf `/api/me/export`) und «Konto
+  löschen» mit Passwort und Bestätigung (POST `/api/me/delete`), danach `/login?konto=geloescht`
+  mit Meldung.
 - `/freunde` (geschützt, verlinkt von der Navigation): Freundesliste mit «Entfernen» (Bestätigung,
   DELETE `/api/friends/:userId`), offene Anfragen eingehend («Annehmen»/«Ablehnen», POST
   `…/accept` bzw. `…/decline` mit Body `{}`) und ausgehend («Zurückziehen», DELETE), Suche nach

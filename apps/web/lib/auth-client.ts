@@ -113,3 +113,11 @@ export function changePassword(input: ChangePasswordInput) {
     newPassword: input.newPassword,
   });
 }
+
+/**
+ * Löscht das eigene Konto samt allen Daten (POST /api/me/delete). Die API verlangt das aktuelle
+ * Passwort und löscht das Session-Cookie.
+ */
+export function deleteAccount(password: string) {
+  return requestApi<undefined>("POST", "/api/me/delete", { password });
+}

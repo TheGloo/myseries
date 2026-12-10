@@ -247,7 +247,7 @@ anderen eigenen Listen) und «Entfernen» in `danger`.
 Das Layout rendert `<main>`, die Seiten liefern nur Inhalt (ohne eigenes `<main>`).
 
 - `components/SettingsNav.tsx` (Client, `usePathname`): `<nav aria-label="Einstellungen">` mit
-  Profil (`/profil`), Benachrichtigungen, Privatsphäre, Darstellung. Der aktive Eintrag trägt
+  Profil (`/profil`), Benachrichtigungen, Privatsphäre, Darstellung, Konto. Der aktive Eintrag trägt
   `aria-current="page"` (Rand und Text in `accent`).
 - Aktiver Eintrag: gefüllte Fläche, fetter Text und Punkt in `accent` (nicht nur über Farbe).
 - Unter 768px: Segment-Leiste (Pill), die innerhalb der Leiste scrollt (`overflow-x: auto`),
@@ -372,6 +372,9 @@ die Aktionen über die Prop `actions` entgegen (die Seite übergibt `WatchlistBu
   und Kreis-Indikator (ohne Animation bei `prefers-reduced-motion`), Fehler mit `role="alert"`,
   aktive Zustände als Badge («In deiner Watchlist», «Alerts aktiv»/«Alerts pausiert»), laufende
   Aktionen mit `aria-busy`.
+- Endgültige Aktionen (`components/DeleteAccountForm.tsx`): Abschnitt als Karte mit Rand in
+  `danger`, Button `.btn .btn-danger`, Passwort plus Checkbox (`.checkbox-field`) als ausdrückliche
+  Bestätigung; fehlt eine Angabe, steht der Fehler am Feld (`aria-invalid`).
 
 ### Demnächst
 
