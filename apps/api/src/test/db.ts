@@ -2,6 +2,7 @@ import { type PrismaClient, getPrisma } from "@myseries/db";
 
 /** Alle Tabellen der App; bei neuen Modellen ergänzen. */
 const TABLES = [
+  "TitleRating",
   "UserAvatar",
   "Notification",
   "EmailDelivery",

@@ -11,6 +11,7 @@ import { authRoutes } from "./auth/routes.js";
 import { meRoutes } from "./routes/me.js";
 import { notificationRoutes } from "./notifications/index.js";
 import { nowWatchingRoutes } from "./now-watching/index.js";
+import { ratingRoutes } from "./ratings/index.js";
 import { friendsRoutes } from "./friends/routes.js";
 import { CatalogService, registerCatalogRoutes } from "./catalog/index.js";
 import type { TrustProxy } from "./env.js";
@@ -150,6 +151,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   void app.register(progressRoutes, { prefix: "/me/progress", prisma });
   void app.register(upcomingRoutes, { prisma });
   void app.register(nowWatchingRoutes, { prisma });
+  void app.register(ratingRoutes, { prisma });
   void app.register(recapRoutes, { prisma });
   void app.register(alertRoutes, { prisma });
   void app.register(unsubscribeRoutes, { prisma, secret: config.unsubscribeSecret });

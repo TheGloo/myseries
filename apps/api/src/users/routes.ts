@@ -9,12 +9,13 @@ import { rateLimitedError } from "../http/errors.js";
 import { listQuerySchema } from "../watchlists/routes.js";
 import {
   previewPostersOf,
-  toItemDto,
+  toItemDtosWithStars,
   toWatchlistSummaryDto,
   watchlistItemSelect,
   watchlistSummaryInclude,
 } from "../watchlists/service.js";
 import { getNowWatching } from "../now-watching/index.js";
+import { getUserRatings } from "../ratings/index.js";
 import { computeUserStats } from "./stats.service.js";
 import { resolveVisibleUser, userNotFound } from "./visible-user.js";
 
@@ -131,6 +132,14 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
     return computeUserStats(prisma, user.id);
   });
 
+  // Bewertungen folgen der Watchlist-Freigabe (sie verraten, was jemand gesehen hat).
+  app.get("/users/:username/ratings", async (request) => {
+    const viewerId = getViewerId(request);
+    const { username } = usernameParams.parse(request.params);
+    const user = await resolveVisibleUser(prisma, username, viewerId, "watchlists");
+    return getUserRatings(prisma, user.id);
+  });
+
   app.get("/users/:username/watchlists/:id", async (request) => {
     const viewerId = getViewerId(request);
     const { username, id } = watchlistParams.parse(request.params);
@@ -150,7 +159,7 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
     });
     return {
       watchlist: toWatchlistSummaryDto(list),
-      items: items.map(toItemDto),
+      items: await toItemDtosWithStars(prisma, user.id, items),
     };
   });
 };
