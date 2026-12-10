@@ -38,7 +38,7 @@ export function isActivePath(pathname: string | null, match: string): boolean {
 
 /**
  * Interaktiver Teil des Headers: Schriftzug, Navigation, Glocke und Login/Logout. Das Farbthema
- * wird unter Einstellungen → Darstellung gewählt.
+ * wird unter Einstellungen → Darstellung gewählt. Die Glocke steht vor «Mein Profil».
  * Unter 768 px klappt ein Menü-Button die Navigation auf und zu (Escape schliesst und gibt den
  * Fokus an den Button zurück, ein Klick auf einen Link schliesst das Menü).
  */
@@ -125,32 +125,29 @@ export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
         <span className={styles.wordmark}>MySeries</span>
       </Link>
 
-      <div className={styles.quick}>
-        <button
-          ref={buttonRef}
-          type="button"
-          className={styles.toggle}
-          aria-expanded={open}
-          aria-controls={navId}
-          aria-label="Menü"
-          onClick={() => setOpen((value) => !value)}
+      <button
+        ref={buttonRef}
+        type="button"
+        className={styles.toggle}
+        aria-expanded={open}
+        aria-controls={navId}
+        aria-label="Menü"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
         >
-          <svg
-            aria-hidden="true"
-            focusable="false"
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          >
-            {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-          </svg>
-        </button>
-        {user ? <NotificationBell /> : null}
-      </div>
+          {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+        </svg>
+      </button>
 
       <nav
         id={navId}
@@ -158,10 +155,21 @@ export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
         className={styles.nav}
         data-open={open ? "true" : "false"}
       >
-        <ul className={styles.list}>{mainLinks.map(renderLink)}</ul>
+        <ul className={`${styles.list} ${styles.mainList}`}>{mainLinks.map(renderLink)}</ul>
         <div className={styles.account}>
-          <ul className={styles.list}>{accountLinks.map(renderLink)}</ul>
-          {user ? <LogoutButton /> : null}
+          {/* Die Glocke steht direkt links von «Mein Profil». Auf dem Handy bleibt sie neben dem
+              Menü-Button sichtbar, auch wenn das Menü zu ist (siehe SiteHeader.module.css). */}
+          {user ? (
+            <div className={styles.bellSlot}>
+              <NotificationBell />
+            </div>
+          ) : null}
+          <ul className={`${styles.list} ${styles.accountList}`}>{accountLinks.map(renderLink)}</ul>
+          {user ? (
+            <div className={styles.logout}>
+              <LogoutButton />
+            </div>
+          ) : null}
         </div>
       </nav>
     </div>

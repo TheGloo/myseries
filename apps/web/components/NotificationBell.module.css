@@ -110,6 +110,20 @@
   color: var(--color-danger);
 }
 
+/* Handy: Die Glocke steht links vom Menü-Button. Das Panel richtet sich daher am Header aus
+ * (nächster positionierter Vorfahre), damit es nicht links aus dem Bild ragt. */
+@media (max-width: 767.98px) {
+  .bell {
+    position: static;
+  }
+
+  .panel {
+    right: var(--page-gutter);
+    top: calc(100% - var(--space-1));
+    width: min(24rem, calc(100vw - 2 * var(--page-gutter)));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .panel {
     animation: none;
