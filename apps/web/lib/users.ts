@@ -1,7 +1,7 @@
 import type { AuthResult } from "@/lib/auth-client";
 import { requestApi } from "@/lib/auth-client";
 import type { Relation } from "@/lib/friends";
-import type { StatusFilter, WatchlistItem } from "@/lib/watchlists";
+import { previewPostersOf, type StatusFilter, type WatchlistItem } from "@/lib/watchlists";
 
 /** Antwort von GET /users/:username/profile (öffentliche Felder, nie E-Mail). */
 export interface UserProfile {
@@ -129,8 +129,11 @@ export interface SharedWatchlist {
   name: string;
   isDefault: boolean;
   itemCount: number;
-  /** Posterpfade der Vorschau wie `Watchlist.previewPosters` (fehlt ggf. bei älteren API-Ständen). */
-  previewPosters?: string[];
+  /**
+   * Posterpfade der Vorschau wie `Watchlist.previewPosters`. Fehlt das Feld in der Antwort
+   * (ältere API-Stände), setzt der Client `[]` (siehe `previewPostersOf`).
+   */
+  previewPosters: string[];
 }
 
 /** Antwort von GET /users/:username/watchlists/:id (read-only, Einträge nach Status gefiltert). */
@@ -153,6 +156,7 @@ export async function fetchUserWatchlists(
         data: list<SharedWatchlist>(result.data).map((entry) => ({
           ...entry,
           itemCount: count(entry.itemCount),
+          previewPosters: previewPostersOf(entry),
         })),
       }
     : result;
@@ -179,7 +183,11 @@ export async function fetchUserWatchlist(
   return {
     ok: true,
     data: {
-      watchlist: { ...watchlist, itemCount: count(watchlist.itemCount) },
+      watchlist: {
+        ...watchlist,
+        itemCount: count(watchlist.itemCount),
+        previewPosters: previewPostersOf(watchlist),
+      },
       items: list<WatchlistItem>(result.data?.items),
     },
   };
