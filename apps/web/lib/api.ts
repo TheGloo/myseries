@@ -70,10 +70,8 @@ export interface Title {
   seasons?: Season[];
 }
 
-/** Maximale Seitenzahl der Suche (TMDB-Limit, identisch mit der API). */
-export const MAX_SEARCH_PAGE = 500;
-/** Maximale Länge des Suchbegriffs (identisch mit der API-Validierung). */
-export const MAX_QUERY_LENGTH = 100;
+/** Client-taugliche Suchkonstanten liegen in lib/search-constants.ts (ohne next/headers). */
+export { MAX_QUERY_LENGTH, MAX_SEARCH_PAGE } from "@/lib/search-constants";
 
 /** Format der öffentlichen Titel-ID, z. B. `movie-603` oder `tv-1399`. */
 export const TITLE_ID_PATTERN = /^(movie|tv)-[1-9][0-9]{0,9}$/;

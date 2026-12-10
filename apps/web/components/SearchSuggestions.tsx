@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
-import { MAX_QUERY_LENGTH, type SearchItem, type SearchPage } from "@/lib/api";
+import type { SearchItem, SearchPage } from "@/lib/api";
+import { MAX_QUERY_LENGTH } from "@/lib/search-constants";
 import { releaseYear, tmdbImageUrl, typeLabel } from "@/lib/format";
 
 import styles from "./SearchSuggestions.module.css";
