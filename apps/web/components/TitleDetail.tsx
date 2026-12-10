@@ -22,6 +22,8 @@ interface TitleDetailProps {
   actions?: ReactNode;
   /** «Wo schauen?» zwischen Beschreibung und Aktionen. */
   providers?: ReactNode;
+  /** «Freunde schauen das auch» nach «Wo schauen?». */
+  friends?: ReactNode;
 }
 
 /**
@@ -29,7 +31,13 @@ interface TitleDetailProps {
  * Beschreibung) mit den Aktionen; bei Serien zusätzlich die Staffeln mit Episoden und
  * (eingeloggt) dem Episodenfortschritt.
  */
-export function TitleDetail({ title, loggedIn = false, actions, providers }: TitleDetailProps) {
+export function TitleDetail({
+  title,
+  loggedIn = false,
+  actions,
+  providers,
+  friends,
+}: TitleDetailProps) {
   const backdrop = tmdbImageUrl(title.backdropPath, "w1280");
   const year = releaseYear(title.releaseDate);
   const facts: { label: string; value: string | null }[] = [
@@ -99,6 +107,7 @@ export function TitleDetail({ title, loggedIn = false, actions, providers }: Tit
               <p>{title.overview || "Keine Beschreibung vorhanden."}</p>
             </section>
             {providers}
+            {friends}
             {actions ? <div className={styles.actions}>{actions}</div> : null}
           </div>
         </div>

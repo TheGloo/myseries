@@ -6,6 +6,7 @@
 import type { AuthRequestError } from "@/lib/auth";
 import { requestApi } from "@/lib/auth-client";
 import type { UpNextEpisode } from "@/lib/up-next";
+import type { WatchStatus } from "@/lib/watchlists";
 
 export interface NowWatching {
   title: { id: string; name: string; posterPath: string | null; backdropPath: string | null };
@@ -106,5 +107,32 @@ export async function fetchFriendsNowWatching() {
       friends.push({ user: entry.user, nowWatching });
     }
   }
+  return { ok: true as const, data: friends };
+}
+
+/** Eintrag von GET /titles/:id/friends («Freunde schauen das auch»). */
+export interface TitleFriend {
+  user: { id: string; username: string; displayName: string; avatarUrl: string | null };
+  status: WatchStatus;
+  isNowWatching: boolean;
+  /** Nur Serien mit Stats-Freigabe, sonst `null`. */
+  watchedEpisodes: number | null;
+}
+
+const STATUSES: readonly WatchStatus[] = ["PLANNED", "WATCHING", "WATCHED"];
+
+export async function fetchTitleFriends(titleId: string) {
+  const result = await requestApi<{ friends?: unknown } | null>(
+    "GET",
+    `/api/titles/${encodeURIComponent(titleId)}/friends`,
+  );
+  if (!result.ok) {
+    return result;
+  }
+  const raw = Array.isArray(result.data?.friends) ? result.data.friends : [];
+  const friends = (raw as Partial<TitleFriend>[]).filter(
+    (entry): entry is TitleFriend =>
+      typeof entry?.user?.username === "string" && STATUSES.includes(entry.status as WatchStatus),
+  );
   return { ok: true as const, data: friends };
 }
