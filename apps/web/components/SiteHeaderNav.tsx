@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { BrandLogo } from "@/components/BrandLogo";
 import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationBell } from "@/components/NotificationBell";
 import { SEARCH_HREF, SEARCH_INPUT_ID } from "@/lib/search-constants";
@@ -120,11 +121,7 @@ export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
         aria-current={pathname === "/" ? "page" : undefined}
         onClick={close}
       >
-        <span className={styles.logo} aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" focusable="false">
-            <path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.4-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z" />
-          </svg>
-        </span>
+        <BrandLogo className={styles.logo} />
         <span className={styles.wordmark}>MySeries</span>
       </Link>
 
