@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { FriendsActivity } from "@/components/FriendsActivity";
 import { FriendsManager } from "@/components/FriendsManager";
 import { FriendsWatching } from "@/components/FriendsWatching";
 import { loginUrlFor } from "@/lib/auth";
@@ -23,7 +22,6 @@ export default async function FriendsPage() {
     <main className={styles.page}>
       <h1 className={styles.title}>Freunde</h1>
       <FriendsWatching />
-      <FriendsActivity />
       <FriendsManager />
     </main>
   );

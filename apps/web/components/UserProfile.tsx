@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { formatDate, releaseYear, tmdbImageUrl } from "@/lib/format";
 import { fetchUserRatings, formatAverage, type UserRatings } from "@/lib/ratings";
+import { type Activity, fetchUserActivity } from "@/lib/user-activity";
 import {
   type ActivityWeek,
   fetchUserProfile,
@@ -21,6 +22,7 @@ import {
 
 import { Avatar } from "./Avatar";
 import { NowWatchingCard } from "./NowWatchingCard";
+import { UserActivity } from "./UserActivity";
 import { PosterGrid, type PosterGridItem } from "./PosterGrid";
 import { PosterPreview } from "./PosterPreview";
 import { ProfileNotFound } from "./ProfileNotFound";
@@ -49,6 +51,8 @@ type LoadState =
       watchlists: SharedWatchlist[] | null | "error";
       /** Bewertungen (folgen der Watchlist-Freigabe): `null` ohne Freigabe oder bei Fehler. */
       ratings: UserRatings | null;
+      /** «Zuletzt geschaut»: `null` ohne Freigabe oder bei Fehler. */
+      activity: Activity[] | null;
     };
 
 async function loadProfile(username: string, viewerUsername: string | null): Promise<LoadState> {
@@ -64,11 +68,13 @@ async function loadProfile(username: string, viewerUsername: string | null): Pro
   // Eigene Listen werden nicht read-only geladen; das Profil verlinkt auf /watchlists.
   const loadLists = profile.can?.watchlists === true && !profile.isSelf;
   const compare = canStats && viewerUsername !== null && !profile.isSelf;
-  const [statsResult, ownResult, listsResult, ratingsResult] = await Promise.all([
+  const loadActivity = canStats || profile.can?.watchlists === true;
+  const [statsResult, ownResult, listsResult, ratingsResult, activityResult] = await Promise.all([
     canStats ? fetchUserStats(profile.username) : Promise.resolve(null),
     compare ? fetchUserStats(viewerUsername) : Promise.resolve(null),
     loadLists ? fetchUserWatchlists(profile.username) : Promise.resolve(null),
     profile.can?.watchlists === true ? fetchUserRatings(profile.username) : Promise.resolve(null),
+    loadActivity ? fetchUserActivity(profile.username) : Promise.resolve(null),
   ]);
   return {
     kind: "loaded",
@@ -77,6 +83,7 @@ async function loadProfile(username: string, viewerUsername: string | null): Pro
     ownStats: ownResult?.ok ? ownResult.data : null,
     watchlists: listsResult === null ? null : listsResult.ok ? listsResult.data : "error",
     ratings: ratingsResult?.ok ? ratingsResult.data : null,
+    activity: activityResult?.ok ? activityResult.data : null,
   };
 }
 
@@ -328,7 +335,7 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
     );
   }
 
-  const { profile, stats, ownStats, watchlists, ratings } = state;
+  const { profile, stats, ownStats, watchlists, ratings, activity } = state;
   const nothingShared = !profile.isSelf && stats === null && watchlists === null;
   return (
     <div className={styles.profile}>
@@ -344,6 +351,9 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
           Zeig deinen Freunden, was du gerade schaust:{" "}
           <Link href="/profil#schaue-ich-gerade">Serie festlegen</Link>
         </p>
+      ) : null}
+      {activity ? (
+        <UserActivity items={activity} isSelf={profile.isSelf} name={profile.displayName} />
       ) : null}
       {stats === "error" ? (
         <p role="alert" className={`error ${styles.alert}`}>

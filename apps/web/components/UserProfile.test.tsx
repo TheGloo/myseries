@@ -201,7 +201,43 @@ describe("UserProfile", () => {
       "/api/users/anna/profile",
       "/api/users/anna/stats",
       "/api/users/anna/ratings",
+      "/api/users/anna/activity",
     ]);
+  });
+
+  it("zeigt «Zuletzt geschaut» mit den Aktivitäten des Profils", async () => {
+    mockRoutes({
+      "/api/users/bruno/profile": { body: brunoProfile },
+      "/api/users/bruno/activity": {
+        body: {
+          items: [
+            {
+              id: "a1",
+              title: { id: "tv-1399", type: "tv", name: "Game of Thrones", posterPath: null },
+              at: new Date().toISOString(),
+              episodes: {
+                count: 2,
+                first: { seasonNumber: 1, episodeNumber: 1, name: "Eins" },
+                last: { seasonNumber: 1, episodeNumber: 2, name: "Zwei" },
+              },
+              finished: false,
+              score: null,
+            },
+          ],
+        },
+      },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername="anna" />);
+
+    const section = (await screen.findByRole("heading", { name: "Zuletzt geschaut" })).closest(
+      "section",
+    )!;
+    expect(within(section).getByText("2 Folgen geschaut")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "Game of Thrones" })).toHaveAttribute(
+      "href",
+      "/titles/tv-1399",
+    );
   });
 
   it("zeigt auf der Freundesseite den Vergleich mit den eigenen Stats", async () => {
@@ -238,6 +274,7 @@ describe("UserProfile", () => {
     ]);
     expect(requestedUrls(fetchMock).sort()).toEqual([
       "/api/users/anna/stats",
+      "/api/users/bruno/activity",
       "/api/users/bruno/profile",
       "/api/users/bruno/ratings",
       "/api/users/bruno/stats",
@@ -262,6 +299,7 @@ describe("UserProfile", () => {
       "/api/users/bruno/stats",
       "/api/users/bruno/watchlists",
       "/api/users/bruno/ratings",
+      "/api/users/bruno/activity",
     ]);
   });
 
@@ -436,6 +474,7 @@ describe("UserProfile", () => {
     expect(requestedUrls(fetchMock)).toEqual([
       "/api/users/anna/profile",
       "/api/users/anna/ratings",
+      "/api/users/anna/activity",
     ]);
   });
 

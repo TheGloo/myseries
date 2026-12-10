@@ -4,13 +4,12 @@ import {
   activityAction,
   activityDay,
   episodeSpan,
-  type FriendActivity,
+  type Activity,
   readActivity,
-} from "./friends-activity";
+} from "./user-activity";
 
-const base: FriendActivity = {
+const base: Activity = {
   id: "a",
-  user: { id: "u", username: "anna", displayName: "Anna", avatarUrl: null },
   title: { id: "tv-1", type: "tv", name: "Serie", posterPath: null },
   at: "2026-12-10T19:00:00.000Z",
   episodes: null,
@@ -26,7 +25,7 @@ const ep = (seasonNumber: number, episodeNumber: number, name = "Name") => ({
 describe("friends-activity", () => {
   it("beschreibt die Tätigkeit", () => {
     const one = { count: 1, first: ep(1, 3), last: ep(1, 3) };
-    expect(activityAction({ ...base, episodes: one })).toBe("hat eine Folge geschaut");
+    expect(activityAction({ ...base, episodes: one })).toBe("Eine Folge geschaut");
     expect(
       activityAction({
         ...base,
@@ -34,12 +33,12 @@ describe("friends-activity", () => {
         finished: true,
         score: 8,
       }),
-    ).toBe("hat 4 Folgen geschaut, die Serie abgeschlossen und bewertet");
-    expect(activityAction({ ...base, finished: true })).toBe("hat die Serie fertig geschaut");
+    ).toBe("4 Folgen geschaut, Serie abgeschlossen und bewertet");
+    expect(activityAction({ ...base, finished: true })).toBe("Serie fertig geschaut");
     expect(
       activityAction({ ...base, title: { ...base.title, type: "movie" }, finished: true }),
-    ).toBe("hat den Film gesehen");
-    expect(activityAction({ ...base, score: 5 })).toBe("hat bewertet");
+    ).toBe("Film gesehen");
+    expect(activityAction({ ...base, score: 5 })).toBe("Bewertet");
   });
 
   it("fasst die Episoden kurz zusammen", () => {

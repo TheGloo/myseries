@@ -4,7 +4,6 @@ import { z } from "zod";
 import { getAuthUser } from "../auth/plugin.js";
 import { clientIpKey } from "../http/client-ip.js";
 import { ApiError, rateLimitedError } from "../http/errors.js";
-import { getFriendsActivity } from "./activity.js";
 import { friendshipPair } from "./visibility.js";
 
 export interface FriendsRoutesOptions {
@@ -297,12 +296,6 @@ export const friendsRoutes: FastifyPluginAsync<FriendsRoutesOptions> = async (ap
       })
       .sort((a, b) => a.username.localeCompare(b.username));
     return { friends };
-  });
-
-  // «Aktivitäten»: was Freunde zuletzt geschaut und bewertet haben (siehe activity.ts).
-  app.get("/friends/activity", { preHandler: app.requireAuth }, async (request) => {
-    const me = getAuthUser(request);
-    return { items: await getFriendsActivity(prisma, me.id) };
   });
 
   app.delete("/friends/:userId", { preHandler: app.requireAuth }, async (request, reply) => {

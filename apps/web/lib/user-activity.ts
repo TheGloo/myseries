@@ -1,6 +1,6 @@
 /**
- * «Aktivitäten» (GET /friends/activity): was Freunde zuletzt geschaut und bewertet haben.
- * Ein Eintrag fasst Episoden, «Gesehen» und Bewertung desselben Freundes zum selben Titel zusammen.
+ * «Zuletzt geschaut» im Profil (GET /users/:username/activity): was ein User zuletzt geschaut und
+ * bewertet hat. Ein Eintrag fasst Episoden, «Gesehen» und Bewertung zum selben Titel zusammen.
  */
 
 import { requestApi } from "@/lib/auth-client";
@@ -12,9 +12,8 @@ export interface ActivityEpisode {
   name: string;
 }
 
-export interface FriendActivity {
+export interface Activity {
   id: string;
-  user: { id: string; username: string; displayName: string; avatarUrl: string | null };
   title: { id: string; type: "tv" | "movie"; name: string; posterPath: string | null };
   /** Zeitpunkt des jüngsten Ereignisses (ISO). */
   at: string;
@@ -29,12 +28,11 @@ function isEpisode(value: unknown): value is ActivityEpisode {
 }
 
 /** Prüft einen Eintrag grob; unerwartete Formen werden verworfen. */
-export function readActivity(value: unknown): FriendActivity | null {
-  const entry = value as Partial<FriendActivity> | null | undefined;
+export function readActivity(value: unknown): Activity | null {
+  const entry = value as Partial<Activity> | null | undefined;
   if (
     !entry ||
     typeof entry.id !== "string" ||
-    typeof entry.user?.username !== "string" ||
     typeof entry.title?.id !== "string" ||
     typeof entry.at !== "string" ||
     Number.isNaN(Date.parse(entry.at))
@@ -56,7 +54,6 @@ export function readActivity(value: unknown): FriendActivity | null {
   }
   return {
     id: entry.id,
-    user: entry.user,
     title: { ...entry.title, type: entry.title.type === "movie" ? "movie" : "tv" },
     at: entry.at,
     episodes,
@@ -65,33 +62,36 @@ export function readActivity(value: unknown): FriendActivity | null {
   };
 }
 
-export async function fetchFriendsActivity() {
-  const result = await requestApi<{ items?: unknown } | null>("GET", "/api/friends/activity");
+export async function fetchUserActivity(username: string) {
+  const result = await requestApi<{ items?: unknown } | null>(
+    "GET",
+    `/api/users/${encodeURIComponent(username)}/activity`,
+  );
   if (!result.ok) {
     return result;
   }
   const raw = Array.isArray(result.data?.items) ? result.data.items : [];
-  const items = raw.map(readActivity).filter((entry): entry is FriendActivity => entry !== null);
+  const items = raw.map(readActivity).filter((entry): entry is Activity => entry !== null);
   return { ok: true as const, data: items };
 }
 
-/** Was der Freund getan hat, z. B. «hat 3 Folgen geschaut» oder «hat den Film gesehen». */
-export function activityAction(entry: FriendActivity): string {
+/** Was passiert ist, z. B. «3 Folgen geschaut» oder «Film gesehen und bewertet». */
+export function activityAction(entry: Activity): string {
   const { episodes, finished, score, title } = entry;
   const parts: string[] = [];
   if (episodes) {
-    parts.push(`${episodes.count === 1 ? "eine Folge" : `${episodes.count} Folgen`} geschaut`);
+    parts.push(`${episodes.count === 1 ? "Eine Folge" : `${episodes.count} Folgen`} geschaut`);
     if (finished) {
-      parts.push("die Serie abgeschlossen");
+      parts.push("Serie abgeschlossen");
     }
   } else if (finished) {
-    parts.push(title.type === "movie" ? "den Film gesehen" : "die Serie fertig geschaut");
+    parts.push(title.type === "movie" ? "Film gesehen" : "Serie fertig geschaut");
   }
   if (score !== null) {
-    parts.push("bewertet");
+    parts.push(parts.length === 0 ? "Bewertet" : "bewertet");
   }
   const last = parts.pop() ?? "";
-  return `hat ${parts.length > 0 ? `${parts.join(", ")} und ${last}` : last}`;
+  return parts.length > 0 ? `${parts.join(", ")} und ${last}` : last;
 }
 
 function code(ep: ActivityEpisode): string {
@@ -102,7 +102,7 @@ function code(ep: ActivityEpisode): string {
  * Welche Episoden: «S1 · E3 · Name» bei einer Folge, «S1 · E1–E3» innerhalb einer Staffel,
  * sonst «S1 · E8 bis S2 · E2». `null` ohne Episoden.
  */
-export function episodeSpan(entry: FriendActivity): string | null {
+export function episodeSpan(entry: Activity): string | null {
   const episodes = entry.episodes;
   if (!episodes) {
     return null;
@@ -147,10 +147,10 @@ export function activityTime(at: string): string {
 
 /** Teilt die (absteigend sortierten) Einträge in Tage auf. */
 export function groupByDay(
-  items: FriendActivity[],
+  items: Activity[],
   now: Date = new Date(),
-): { day: string; items: FriendActivity[] }[] {
-  const days: { day: string; items: FriendActivity[] }[] = [];
+): { day: string; items: Activity[] }[] {
+  const days: { day: string; items: Activity[] }[] = [];
   for (const item of items) {
     const day = activityDay(item.at, now);
     const last = days[days.length - 1];
