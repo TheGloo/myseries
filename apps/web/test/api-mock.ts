@@ -4,7 +4,9 @@ import type { SearchPage, Title } from "@/lib/api";
 
 /** Ersetzt `fetch` durch einen Mock, der für eine URL eine JSON-Antwort mit Status liefert. */
 export function mockApi(
-  handler: (url: URL) => { status?: number; body: unknown } | Error,
+  handler: (
+    url: URL,
+  ) => { status?: number; body: unknown; headers?: Record<string, string> } | Error,
 ): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const result = handler(new URL(String(input)));
@@ -13,7 +15,7 @@ export function mockApi(
     }
     return new Response(JSON.stringify(result.body), {
       status: result.status ?? 200,
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...result.headers },
     });
   });
   vi.stubGlobal("fetch", fetchMock);
