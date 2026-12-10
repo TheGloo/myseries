@@ -12,6 +12,7 @@ import { friendsRoutes } from "./friends/routes.js";
 import { CatalogService, registerCatalogRoutes } from "./catalog/index.js";
 import type { TrustProxy } from "./env.js";
 import { createCsrfProtection, installJsonParser } from "./http/csrf.js";
+import { clientIpKey, digestProxySecret } from "./http/client-ip.js";
 import { createErrorHandler, notFoundHandler } from "./http/errors.js";
 import { ConsoleMailer, type Mailer } from "./mail/mailer.js";
 import { progressRoutes } from "./progress/index.js";
@@ -28,6 +29,11 @@ export interface AppConfig {
   trustProxy: TrustProxy;
   /** Schlüssel der Abmeldelinks in Alert-Mails (ALERTS_UNSUBSCRIBE_SECRET). */
   unsubscribeSecret: string;
+  /**
+   * Gemeinsames Secret mit dem Web-Proxy (PROXY_SECRET). Nur mit passendem
+   * x-myseries-proxy-secret gilt x-myseries-client-ip als Client-IP für Rate-Limits.
+   */
+  proxySecret?: string;
   /**
    * NODE_ENV=production: 5xx-Antworten enthalten weder message noch stack. Default aus
    * process.env.NODE_ENV, damit eine fehlende Angabe in Produktion keine Interna preisgibt.
@@ -95,10 +101,12 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   app.addHook("onRequest", createCsrfProtection(config.webUrl));
 
+  app.decorate("proxySecretDigest", digestProxySecret(config.proxySecret));
   app.decorate("mailer", options.mailer ?? new ConsoleMailer((line) => app.log.info(line)));
 
   void app.register(cookie);
-  void app.register(rateLimit, { global: false });
+  // Gilt für alle IP-basierten Limits (config.rateLimit der Routen); siehe http/client-ip.ts.
+  void app.register(rateLimit, { global: false, keyGenerator: clientIpKey });
   void app.register(authPlugin, { prisma });
 
   app.get("/health", async () => ({ status: "ok" as const }));

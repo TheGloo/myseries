@@ -2,6 +2,7 @@ import { FriendshipStatus, Prisma, type PrismaClient, Visibility } from "@myseri
 import type { FastifyPluginAsync, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
 import { z } from "zod";
 import { getAuthUser } from "../auth/plugin.js";
+import { clientIpKey } from "../http/client-ip.js";
 import { ApiError, rateLimitedError } from "../http/errors.js";
 import { friendshipPair } from "./visibility.js";
 
@@ -89,7 +90,8 @@ export const friendsRoutes: FastifyPluginAsync<FriendsRoutesOptions> = async (ap
     const limiter = app.createRateLimit({
       max,
       timeWindow,
-      keyGenerator: (request: FastifyRequest) => `${name}:${request.user?.id ?? request.ip}`,
+      keyGenerator: (request: FastifyRequest) =>
+        `${name}:${request.user?.id ?? clientIpKey(request)}`,
     });
     return async (request, reply) => {
       const result = await limiter(request);

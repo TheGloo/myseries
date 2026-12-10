@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getViewerId } from "../auth/plugin.js";
 import type { Relation } from "../friends/routes.js";
 import { canView, friendshipPair } from "../friends/visibility.js";
+import { clientIpKey } from "../http/client-ip.js";
 import { rateLimitedError } from "../http/errors.js";
 import { listQuerySchema } from "../watchlists/routes.js";
 import {
@@ -61,7 +62,8 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
   const limiter = app.createRateLimit({
     max: USERS_READ_LIMIT_PER_MINUTE,
     timeWindow: 60 * 1000,
-    keyGenerator: (request: FastifyRequest) => `users-read:${request.user?.id ?? request.ip}`,
+    keyGenerator: (request: FastifyRequest) =>
+      `users-read:${request.user?.id ?? clientIpKey(request)}`,
   });
 
   app.addHook("preHandler", app.optionalAuth);
