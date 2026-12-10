@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getAuthUser } from "../auth/plugin.js";
 import { parseTitleId, type ParsedTitleId } from "../catalog/ids.js";
 import { ApiError } from "../http/errors.js";
+import { getUpNext } from "./up-next.js";
 
 export interface ProgressRoutesOptions {
   prisma: PrismaClient;
@@ -90,6 +91,12 @@ export const progressRoutes: FastifyPluginAsync<ProgressRoutesOptions> = async (
     }
     return season;
   }
+
+  // «Weiterschauen»: nächste Episoden der Serien, die der User gerade schaut (siehe up-next.ts).
+  app.get("/up-next", async (request) => {
+    const user = getAuthUser(request);
+    return { items: await getUpNext(prisma, user.id) };
+  });
 
   app.get("/titles/:titleId", async (request) => {
     const user = getAuthUser(request);

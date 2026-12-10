@@ -14,7 +14,8 @@ import type { Watchlist, WatchlistItem } from "@/lib/watchlists";
  */
 export type ServerResult<T> = T | null | "not-found" | undefined;
 
-async function getWithSession<T>(path: string): Promise<ServerResult<T>> {
+/** GET auf die API mit dem Session-Cookie des aktuellen Requests (siehe `ServerResult`). */
+export async function getWithSession<T>(path: string): Promise<ServerResult<T>> {
   const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
   if (!token) {
     return null;

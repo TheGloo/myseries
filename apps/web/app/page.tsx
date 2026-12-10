@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { ContinueWatching } from "@/components/ContinueWatching";
 import { SearchForm } from "@/components/SearchForm";
 import { loadSearch, SearchSection } from "@/components/SearchSection";
 import { MAX_QUERY_LENGTH, MAX_SEARCH_PAGE } from "@/lib/search-constants";
 import { getCurrentUser } from "@/lib/session";
+import { getUpNext } from "@/lib/up-next-server";
 
 import styles from "./page.module.css";
 
@@ -85,16 +87,19 @@ const FEATURES: { icon: keyof typeof ICONS; title: string; text: string }[] = [
 /**
  * Startseite und zugleich Suche: Hero mit grossem Suchfeld. Mit `?q=…&page=…` wird der Hero
  * kompakt (ohne Einleitung), damit die Suchergebnisse direkt darunter auch auf dem Handy ohne
- * Scrollen sichtbar sind, ohne Suchbegriff der Schnellzugriff (eingeloggt) bzw. die
- * Funktionen (Gäste).
+ * Scrollen sichtbar sind. Ohne Suchbegriff sehen Eingeloggte «Weiterschauen» (falls es Serien
+ * gibt) und den Schnellzugriff, Gäste die Funktionen.
  */
 export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   const query = readQuery(params);
   const page = parsePage(first(params.page));
-  const [user, outcome] = await Promise.all([
+  // Parallel: Login-Zustand, Suche bzw. (ohne Suchbegriff) «Weiterschauen». getUpNext liefert
+  // ohne Session-Cookie sofort null, Gäste lösen also keinen zusätzlichen API-Aufruf aus.
+  const [user, outcome, upNext] = await Promise.all([
     getCurrentUser(),
     query ? loadSearch(query, page) : null,
+    query ? null : getUpNext(),
   ]);
 
   return (
@@ -121,30 +126,33 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {query && outcome ? (
         <SearchSection query={query} outcome={outcome} />
       ) : user ? (
-        <nav aria-label="Schnellzugriff" className={styles.quick}>
-          <Link href="/watchlists" className={styles.quickLink}>
-            <Icon name="list" />
-            <span className={styles.quickBody}>
-              <span className={styles.quickTitle}>Meine Watchlists</span>
-              <span className={styles.quickText}>Listen verwalten und Fortschritt verfolgen</span>
-            </span>
-            <span className={styles.arrow} aria-hidden="true">
-              →
-            </span>
-          </Link>
-          <Link href="/freunde" className={styles.quickLink}>
-            <Icon name="people" />
-            <span className={styles.quickBody}>
-              <span className={styles.quickTitle}>Freunde</span>
-              <span className={styles.quickText}>
-                Profile und Watchlists deiner Freunde ansehen
+        <>
+          {upNext && upNext.length > 0 ? <ContinueWatching initialItems={upNext} /> : null}
+          <nav aria-label="Schnellzugriff" className={styles.quick}>
+            <Link href="/watchlists" className={styles.quickLink}>
+              <Icon name="list" />
+              <span className={styles.quickBody}>
+                <span className={styles.quickTitle}>Meine Watchlists</span>
+                <span className={styles.quickText}>Listen verwalten und Fortschritt verfolgen</span>
               </span>
-            </span>
-            <span className={styles.arrow} aria-hidden="true">
-              →
-            </span>
-          </Link>
-        </nav>
+              <span className={styles.arrow} aria-hidden="true">
+                →
+              </span>
+            </Link>
+            <Link href="/freunde" className={styles.quickLink}>
+              <Icon name="people" />
+              <span className={styles.quickBody}>
+                <span className={styles.quickTitle}>Freunde</span>
+                <span className={styles.quickText}>
+                  Profile und Watchlists deiner Freunde ansehen
+                </span>
+              </span>
+              <span className={styles.arrow} aria-hidden="true">
+                →
+              </span>
+            </Link>
+          </nav>
+        </>
       ) : (
         <ul className={styles.features} aria-label="Funktionen">
           {FEATURES.map((feature) => (

@@ -338,6 +338,7 @@ Episoden-IDs sind die internen IDs aus `GET /titles/:id` (`seasons[].episodes[].
 
 | Endpunkt                                                    | Beschreibung                                                                     |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /me/progress/up-next`                                  | «Weiterschauen»: `{ items }`, siehe unten                                        |
 | `GET /me/progress/titles/:titleId`                          | `{ watchedEpisodeIds }` (nach Staffel/Episode sortiert); unbekannter Titel `404` |
 | `PUT /me/progress/episodes/:episodeId`                      | `204`, idempotent; unbekannte Episode `404`                                      |
 | `DELETE /me/progress/episodes/:episodeId`                   | `204`, idempotent; unbekannte Episode `404`                                      |
@@ -346,6 +347,15 @@ Episoden-IDs sind die internen IDs aus `GET /titles/:id` (`seasons[].episodes[].
 
 Unbekannter Titel/Staffel `404`, Film bei Staffel-Routen `400 NOT_A_SERIES`, ungültige Parameter
 (Titel-ID, Episoden-ID, Staffelnummer ausserhalb 0–9999) `400`.
+
+**«Weiterschauen»** (`GET /me/progress/up-next`, `progress/up-next.ts`): Serien aus den eigenen
+Watchlists mit einem Eintrag «Läuft» oder mit gesehenen Episoden (Serien, die in allen Listen
+«Gesehen» sind, fallen weg). Je Serie `{ title: { id, name, posterPath, backdropPath }, nextEpisode,
+upcomingEpisode, watchedCount, airedCount, lastActivityAt }`. `nextEpisode` ist die erste ungesehene
+reguläre Episode nach der zuletzt gesehenen (Lücken davor zählen nicht, Specials nie), sofern bis
+heute (UTC) ausgestrahlt. Sonst steht sie mit Termin in `upcomingEpisode`; ohne Termin fällt die
+Serie weg. Zuerst Serien mit `nextEpisode` nach letzter Aktivität, dann die übrigen nach Termin,
+höchstens 20.
 
 ### Tracker (`apps/api/src/tracker`)
 
@@ -434,6 +444,9 @@ Watchlist-Oberfläche (geschützt wie `/profil`, Fehler wie 409 auf Deutsch):
   `/titles/{type}-{tmdbId}`; Filter «Alle / Geplant / Läuft / Gesehen» über `?status=`. Status
   ändern und in eine andere Liste verschieben (PATCH `…/items/:itemId`), entfernen (DELETE).
   Fremde oder unbekannte Listen liefern die 404-Seite.
+- `/` (eingeloggt, ohne Suche): «Weiterschauen» mit der nächsten Episode je Serie, Fortschritt und
+  Button «Gesehen» (PUT `/api/me/progress/episodes/:id`, danach GET `/api/me/progress/up-next`).
+  Ohne offene Serien oder bei einem API-Fehler wird der Bereich ausgeblendet.
 - `/titles/{id}`: Bereich «Watchlist» mit Auswahl der Liste (Standard vorausgewählt) und Status,
   Button «Zur Watchlist» (POST `/api/watchlists/:id/items`) und den bestehenden Mitgliedschaften
   (GET `/api/titles/:id/watchlist-membership`). Nicht eingeloggt: Link zum Login.
