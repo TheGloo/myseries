@@ -192,11 +192,25 @@ describe("SiteHeader", () => {
       field.remove();
     });
 
-    it("lässt Glocke und Schriftzug ausserhalb des Menüs", async () => {
+    it("lässt Glocke und Schriftzug ausserhalb der aufklappbaren Listen", async () => {
       const { nav } = await renderLoggedIn();
+      const bell = screen.getByRole("button", { name: /Benachrichtigungen/ });
 
-      expect(nav).not.toContainElement(screen.getByRole("button", { name: /Benachrichtigungen/ }));
+      for (const list of nav.querySelectorAll("ul")) {
+        expect(list).not.toContainElement(bell);
+      }
       expect(nav).not.toContainElement(screen.getByRole("link", { name: "MySeries" }));
+    });
+
+    it("setzt die Glocke direkt vor «Mein Profil»", async () => {
+      await renderLoggedIn();
+      const bell = screen.getByRole("button", { name: /Benachrichtigungen/ });
+      const profile = screen.getByRole("link", { name: "Mein Profil" });
+      const focusable = Array.from(
+        document.querySelectorAll<HTMLElement>("header a[href], header button"),
+      );
+
+      expect(focusable.indexOf(profile) - focusable.indexOf(bell)).toBe(1);
     });
   });
 });

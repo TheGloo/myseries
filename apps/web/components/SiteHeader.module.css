@@ -19,7 +19,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2);
 }
 
 /* Schriftzug: Logo-Marke (Fernseher mit Haken, Themenfarben) plus Wortmarke in Verlaufsschrift. */
@@ -36,6 +36,8 @@
   text-decoration: none;
   white-space: nowrap;
   border-radius: var(--radius-sm);
+  /* Schiebt auf dem Handy Glocke und Menü-Button nach rechts. */
+  margin-right: auto;
 }
 
 .logo {
@@ -64,15 +66,8 @@
   }
 }
 
-/* Glocke und Menü-Button bleiben auch auf dem Handy direkt sichtbar. */
-.quick {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .toggle {
+  order: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -95,19 +90,51 @@
   color: var(--color-accent);
 }
 
-/* Mobil: Navigation als ausklappbare Liste über die volle Breite. */
-.nav {
-  display: none;
+/* Mobil: Navigation und Kontobereich lösen sich auf (display: contents), damit die Glocke in
+ * der Kopfzeile links vom Menü-Button bleibt. Die Listen und «Abmelden» klappen darunter über
+ * die volle Breite auf. Desktop: siehe unten. */
+.nav,
+.account {
+  display: contents;
+}
+
+.bellSlot {
+  order: 1;
+  display: flex;
+  align-items: center;
+}
+
+.mainList,
+.accountList,
+.logout {
   flex-basis: 100%;
   min-width: 0;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3) 0 var(--space-4);
+}
+
+.mainList {
+  order: 3;
+  padding-top: var(--space-3);
   border-top: 1px solid var(--color-border);
 }
 
-.nav[data-open="true"] {
-  display: flex;
+.accountList {
+  order: 4;
+  margin-top: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.logout {
+  order: 5;
+  padding: var(--space-1) 0 var(--space-4);
+}
+
+@media (max-width: 767.98px) {
+  .nav:not([data-open="true"]) .mainList,
+  .nav:not([data-open="true"]) .accountList,
+  .nav:not([data-open="true"]) .logout {
+    display: none;
+  }
 }
 
 .list {
@@ -156,33 +183,21 @@
   background: var(--color-accent);
 }
 
-.account {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
 @media (min-width: 768px) {
   .bar {
     flex-wrap: nowrap;
     gap: var(--space-5);
   }
 
-  .quick {
-    order: 2;
-    margin-left: 0;
+  .brand {
+    margin-right: 0;
   }
 
   .toggle {
     display: none;
   }
 
-  .nav,
-  .nav[data-open="true"] {
-    order: 1;
+  .nav {
     display: flex;
     flex: 1;
     flex-basis: auto;
@@ -205,13 +220,29 @@
     font-size: var(--font-size-sm);
   }
 
+  .bellSlot,
+  .mainList,
+  .accountList,
+  .logout {
+    order: 0;
+  }
+
+  .mainList,
+  .accountList,
+  .logout {
+    flex-basis: auto;
+    margin: 0;
+    padding: 0;
+    border-top: 0;
+  }
+
+  /* Glocke, «Mein Profil», «Einstellungen», «Abmelden» in dieser Reihenfolge. */
   .account {
-    flex-direction: row;
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    padding-top: 0;
-    border-top: 0;
+    gap: var(--space-3);
   }
 }
 
