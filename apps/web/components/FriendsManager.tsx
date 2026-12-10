@@ -340,7 +340,7 @@ export function FriendsManager() {
       {lists ? (
         <section aria-labelledby="freunde-liste" className={styles.section}>
           <div className={styles.friendsHead}>
-            <h2 className={`${styles.sectionTitle} ${styles.friendsTitle}`}>
+            <h2 className={styles.sectionTitle}>
               <span id="freunde-liste">Deine Freunde</span>
               {lists.friends.length > 0 ? (
                 <span className="badge badge-primary">
