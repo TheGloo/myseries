@@ -74,7 +74,8 @@ function timestampParam(date: Date): string {
  * Gemeinsame CTEs aller Stats-Abfragen:
  * - `user_titles`: jeder Titel des Users genau einmal (über alle Listen), mit `watched`/`watching`
  *   und dem frühesten `watchedAt` der WATCHED-Einträge.
- * - `progress`: gesehene Episoden mit Laufzeit (Episode → Titel, 0 gilt als fehlend).
+ * - `progress`: gesehene Episoden mit Staffelnummer und Laufzeit (Episode → Titel, 0 gilt als
+ *   fehlend).
  * - `stats_titles`: gezählte Titel (gesehene Filme und begonnene Serien) für die Genres.
  */
 function baseCtes(userId: string): Prisma.Sql {
@@ -94,6 +95,7 @@ function baseCtes(userId: string): Prisma.Sql {
     ),
     progress AS (
       SELECT s."titleId",
+             s."seasonNumber",
              ep."watchedAt",
              COALESCE(NULLIF(e."runtime", 0), NULLIF(t."runtime", 0)) AS runtime
       FROM "EpisodeProgress" ep
@@ -156,6 +158,8 @@ interface CurrentlyWatchingRow {
  * - `activity`: die letzten 12 ISO-Wochen (UTC, inkl. laufender Woche, älteste zuerst, lückenlos)
  *   mit gesehenen Episoden und Filmen (Film: frühestes `watchedAt`).
  * - `currentlyWatching`: höchstens 10 Serien im Status WATCHING, zuletzt gesehene zuerst.
+ *   `watchedEpisodes`/`totalEpisodes` zählen nur reguläre Episoden, ohne Specials (Staffel 0);
+ *   `lastWatchedAt` berücksichtigt auch gesehene Specials.
  */
 export async function computeUserStats(
   prisma: PrismaClient,
@@ -215,15 +219,18 @@ export async function computeUserStats(
       FROM user_titles ut
       JOIN "Title" t ON t."id" = ut."titleId"
       LEFT JOIN (
-        SELECT "titleId", COUNT(*) AS n, MAX("watchedAt") AS last_at
+        SELECT "titleId",
+               COUNT(*) FILTER (WHERE "seasonNumber" > 0) AS n,
+               MAX("watchedAt") AS last_at
         FROM progress
         GROUP BY "titleId"
       ) pr ON pr."titleId" = t."id"
       LEFT JOIN LATERAL (
+        -- Specials (Staffel 0) zählen nicht zur Gesamtzahl der Episoden.
         SELECT COUNT(*) AS n
         FROM "Episode" e
         JOIN "Season" s ON s."id" = e."seasonId"
-        WHERE s."titleId" = t."id"
+        WHERE s."titleId" = t."id" AND s."seasonNumber" > 0
       ) tot ON true
       WHERE ut."type" = 'TV' AND ut.watching
       ORDER BY pr.last_at DESC NULLS LAST, t."name" ASC, t."id" ASC

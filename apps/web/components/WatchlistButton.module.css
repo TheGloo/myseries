@@ -1,15 +1,18 @@
 /* «Zur Watchlist» auf der Titel-Detailseite: nur Tokens aus app/globals.css. */
 
+/* Panel mit halbtransparenter Fläche (liegt ggf. über dem abgedunkelten Backdrop). */
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-width: 0;
-  padding: var(--space-4);
-  background: var(--color-surface);
+  padding: var(--space-5);
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .header {
@@ -56,18 +59,32 @@
 
 .memberships {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Listen, in denen der Titel schon ist: Pills mit Akzent-Punkt. */
 .memberships li {
-  padding: var(--space-2) var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
   background: var(--color-surface-2);
-  border-left: 3px solid var(--color-accent);
-  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+}
+
+.memberships li::before {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
 }
 
 .form {
@@ -87,6 +104,7 @@
 
 .submit {
   width: 100%;
+  min-height: 2.75rem;
 }
 
 .submit[aria-busy="true"] {

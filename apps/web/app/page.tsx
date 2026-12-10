@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { SearchForm } from "@/components/SearchForm";
 import { loadSearch, SearchSection } from "@/components/SearchSection";
@@ -18,9 +19,57 @@ function parsePage(value: string): number {
   return Math.min(Math.max(page, 1), MAX_SEARCH_PAGE);
 }
 
+/** Linien-Symbole (24×24, dekorativ) für Schnellzugriff und Funktionen. */
+const ICONS: Record<"list" | "bell" | "people", ReactNode> = {
+  list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
+  bell: <path d="M12 3a6 6 0 0 0-6 6v3.5L4 16h16l-2-3.5V9a6 6 0 0 0-6-6Zm-2 15a2 2 0 0 0 4 0" />,
+  people: (
+    <path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm11.5 9v-1a4 4 0 0 0-3-3.87M15 4.13a3 3 0 0 1 0 5.74" />
+  ),
+};
+
+function Icon({ name }: { name: keyof typeof ICONS }) {
+  return (
+    <span className={styles.icon} aria-hidden="true">
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        focusable="false"
+      >
+        {ICONS[name]}
+      </svg>
+    </span>
+  );
+}
+
+const FEATURES: { icon: keyof typeof ICONS; title: string; text: string }[] = [
+  {
+    icon: "list",
+    title: "Watchlists",
+    text: "Sammle Filme und Serien in Listen und verfolge deinen Fortschritt pro Episode.",
+  },
+  {
+    icon: "bell",
+    title: "Alerts",
+    text: "Werde benachrichtigt, sobald neue Staffeln oder Episoden erscheinen.",
+  },
+  {
+    icon: "people",
+    title: "Freunde",
+    text: "Vergleiche Statistiken und stöbere in den Watchlists deiner Freunde.",
+  },
+];
+
 /**
  * Startseite und zugleich Suche: Hero mit grossem Suchfeld. Mit `?q=…&page=…` stehen die
- * Suchergebnisse direkt darunter, ohne Suchbegriff der Schnellzugriff für eingeloggte Nutzer.
+ * Suchergebnisse direkt darunter, ohne Suchbegriff der Schnellzugriff (eingeloggt) bzw. die
+ * Funktionen (Gäste).
  */
 export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
@@ -34,6 +83,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <main>
       <section className={styles.hero} aria-labelledby="home-title">
+        <p className={styles.eyebrow}>Filme &amp; Serien im Blick</p>
         <h1 id="home-title" className={styles.title}>
           MySeries
         </h1>
@@ -50,16 +100,40 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <SearchSection query={query} outcome={outcome} />
       ) : user ? (
         <nav aria-label="Schnellzugriff" className={styles.quick}>
-          <Link href="/watchlists" className={`card ${styles.quickLink}`}>
-            <span className={styles.quickTitle}>Meine Watchlists</span>
-            <span className={styles.quickText}>Listen verwalten und Fortschritt verfolgen</span>
+          <Link href="/watchlists" className={styles.quickLink}>
+            <Icon name="list" />
+            <span className={styles.quickBody}>
+              <span className={styles.quickTitle}>Meine Watchlists</span>
+              <span className={styles.quickText}>Listen verwalten und Fortschritt verfolgen</span>
+            </span>
+            <span className={styles.arrow} aria-hidden="true">
+              →
+            </span>
           </Link>
-          <Link href="/freunde" className={`card ${styles.quickLink}`}>
-            <span className={styles.quickTitle}>Freunde</span>
-            <span className={styles.quickText}>Profile und Watchlists deiner Freunde ansehen</span>
+          <Link href="/freunde" className={styles.quickLink}>
+            <Icon name="people" />
+            <span className={styles.quickBody}>
+              <span className={styles.quickTitle}>Freunde</span>
+              <span className={styles.quickText}>
+                Profile und Watchlists deiner Freunde ansehen
+              </span>
+            </span>
+            <span className={styles.arrow} aria-hidden="true">
+              →
+            </span>
           </Link>
         </nav>
-      ) : null}
+      ) : (
+        <ul className={styles.features} aria-label="Funktionen">
+          {FEATURES.map((feature) => (
+            <li key={feature.title} className={styles.feature}>
+              <Icon name={feature.icon} />
+              <h2 className={styles.featureTitle}>{feature.title}</h2>
+              <p className={styles.featureText}>{feature.text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </main>
   );
 }

@@ -11,8 +11,8 @@
 }
 
 .initials {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  background: var(--gradient-primary);
+  border-color: transparent;
   color: var(--color-primary-contrast);
   font-weight: 700;
   line-height: 1;

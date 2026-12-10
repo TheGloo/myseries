@@ -17,8 +17,10 @@
 
 .submit {
   width: 100%;
-  padding-block: var(--space-3);
-  font-weight: 600;
+  min-height: 3rem;
+  margin-top: var(--space-2);
+  font-size: var(--font-size-md);
+  font-weight: 700;
 }
 
 .submit[aria-busy="true"] {
@@ -28,7 +30,7 @@
 /* Hinweis- bzw. Fehlerbox; die Farbe kommt von .notice bzw. .error. */
 .message {
   margin: 0;
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid currentcolor;
   border-radius: var(--radius-md);
   background: var(--color-bg);

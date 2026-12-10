@@ -1,26 +1,65 @@
-/* Suchformular: Feld und Button in einer Zeile, auf schmalen Bildschirmen umbrechend. Nur Tokens. */
+/* Suchformular als Pill-Leiste: Lupe links und Button rechts liegen per Grid über dem Feld
+ * (gleiche Zelle). Das Feld (Wurzel von SearchSuggestions) ist das einzige div im Formular.
+ * Nur Tokens. */
 
 .form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-2);
+  align-items: center;
   width: 100%;
   margin-bottom: var(--space-5);
 }
 
 .label {
-  width: 100%;
+  grid-row: 1;
+  grid-column: 1;
+  font-size: var(--font-size-sm);
   font-weight: 600;
+  color: var(--color-text-muted);
 }
 
-.input {
-  flex: 1 1 12rem;
+.form > div {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.icon,
+.button {
+  position: relative;
+  z-index: 1;
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.icon {
+  justify-self: start;
+  display: inline-flex;
+  margin-left: var(--space-4);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+/* .form davor: schlägt die globale Regel input:not([type=…]) (Spezifität 0,1,1). */
+.form .input {
+  width: 100%;
   min-width: 0;
+  min-height: 3rem;
+  padding-left: calc(var(--space-4) + 1.25rem + var(--space-3));
+  padding-right: 7rem;
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+}
+
+/* Native «Löschen»-Schaltfläche von type=search ausblenden (kollidiert mit dem Button). */
+.form .input::-webkit-search-cancel-button {
+  appearance: none;
 }
 
 .button {
-  flex: 0 0 auto;
+  justify-self: end;
+  margin-right: var(--space-1);
+  min-height: 2.5rem;
 }
 
 /* Grosse Variante für den Hero der Startseite. */
@@ -29,17 +68,25 @@
 }
 
 .large .label {
-  font-size: var(--font-size-lg);
+  padding-left: var(--space-5);
+}
+
+.large .icon {
+  margin-left: var(--space-5);
 }
 
 .large .input {
-  padding: var(--space-3) var(--space-4);
+  min-height: 4rem;
+  padding-left: calc(var(--space-5) + 1.25rem + var(--space-3));
+  padding-right: 8.5rem;
   font-size: var(--font-size-lg);
-  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  box-shadow: var(--shadow-lg);
 }
 
 .large .button {
-  padding: var(--space-3) var(--space-5);
-  font-size: var(--font-size-lg);
-  border-radius: var(--radius-md);
+  min-height: 3rem;
+  margin-right: var(--space-2);
+  padding-inline: var(--space-5);
+  font-size: var(--font-size-md);
 }
