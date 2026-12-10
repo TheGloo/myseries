@@ -10,6 +10,26 @@ const getCurrentUser = vi.fn();
 
 vi.mock("@/lib/session", () => ({ getCurrentUser: () => getCurrentUser() }));
 
+const getUpNext = vi.fn();
+
+vi.mock("@/lib/up-next-server", () => ({ getUpNext: () => getUpNext() }));
+
+const upNextItem = {
+  title: { id: "tv-1399", name: "Game of Thrones", posterPath: null, backdropPath: null },
+  nextEpisode: {
+    id: "ep-1",
+    seasonNumber: 1,
+    episodeNumber: 2,
+    name: "Der Königsweg",
+    airDate: "2011-04-24T00:00:00.000Z",
+    runtime: 56,
+  },
+  upcomingEpisode: null,
+  watchedCount: 1,
+  airedCount: 73,
+  lastActivityAt: "2026-12-01T10:00:00.000Z",
+};
+
 async function renderHome(params: Record<string, string> = {}) {
   render(await HomePage({ searchParams: Promise.resolve(params) }));
 }
@@ -18,6 +38,7 @@ describe("HomePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getCurrentUser.mockResolvedValue(null);
+    getUpNext.mockResolvedValue(null);
   });
 
   it("zeigt den Titel MySeries", async () => {
@@ -51,6 +72,40 @@ describe("HomePage", () => {
     expect(screen.queryByRole("navigation", { name: "Schnellzugriff" })).not.toBeInTheDocument();
   });
 
+  it("zeigt eingeloggt «Weiterschauen» über dem Schnellzugriff", async () => {
+    getCurrentUser.mockResolvedValue(userFixture);
+    getUpNext.mockResolvedValue([upNextItem]);
+    await renderHome();
+
+    const section = screen.getByRole("region", { name: "Weiterschauen" });
+    expect(within(section).getByRole("link", { name: "Game of Thrones" })).toHaveAttribute(
+      "href",
+      "/titles/tv-1399",
+    );
+    expect(within(section).getByText("Der Königsweg")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Schnellzugriff" });
+    expect(section.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([[[]], [null], [undefined]])(
+    "blendet «Weiterschauen» ohne Serien oder bei Fehlern aus (%j)",
+    async (result) => {
+      getCurrentUser.mockResolvedValue(userFixture);
+      getUpNext.mockResolvedValue(result);
+      await renderHome();
+
+      expect(screen.queryByRole("region", { name: "Weiterschauen" })).not.toBeInTheDocument();
+      expect(screen.getByRole("navigation", { name: "Schnellzugriff" })).toBeInTheDocument();
+    },
+  );
+
+  it("zeigt Gästen kein «Weiterschauen»", async () => {
+    getUpNext.mockResolvedValue([upNextItem]);
+    await renderHome();
+
+    expect(screen.queryByRole("region", { name: "Weiterschauen" })).not.toBeInTheDocument();
+  });
+
   it("verlinkt eingeloggte Nutzer auf Watchlists und Freunde", async () => {
     getCurrentUser.mockResolvedValue(userFixture);
     await renderHome();
@@ -68,6 +123,7 @@ describe("HomePage mit Suche", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getCurrentUser.mockResolvedValue(null);
+    getUpNext.mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -113,6 +169,16 @@ describe("HomePage mit Suche", () => {
     await expect(
       generateMetadata({ searchParams: Promise.resolve({ q: "   " }) }),
     ).resolves.toEqual({});
+  });
+
+  it("lädt während der Suche kein «Weiterschauen»", async () => {
+    getCurrentUser.mockResolvedValue(userFixture);
+    mockApi(() => ({ body: searchPageFixture }));
+
+    await renderHome({ q: "matrix" });
+
+    expect(getUpNext).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region", { name: "Weiterschauen" })).not.toBeInTheDocument();
   });
 
   it("blendet während der Suche den Schnellzugriff aus", async () => {

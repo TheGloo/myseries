@@ -5,6 +5,7 @@
 
 import type { AuthRequestError } from "@/lib/auth";
 import { requestApi } from "@/lib/auth-client";
+import type { UpNextItem } from "@/lib/up-next";
 
 const BASE = "/api/me/progress";
 
@@ -22,6 +23,11 @@ function seasonUrl(titleId: string, seasonNumber: number): string {
 
 export function fetchTitleProgress(titleId: string) {
   return requestApi<{ watchedEpisodeIds: string[] }>("GET", titleUrl(titleId));
+}
+
+/** «Weiterschauen» neu laden (z. B. nachdem eine Episode als gesehen markiert wurde). */
+export function fetchUpNext() {
+  return requestApi<{ items?: UpNextItem[] }>("GET", `${BASE}/up-next`);
 }
 
 export function setEpisodeWatched(episodeId: string, watched: boolean) {
