@@ -1,3 +1,4 @@
+import { ApiError, parseRetryAfter, readErrorCode } from "@/lib/api-errors";
 import { serverClientIpHeaders } from "@/lib/client-ip-headers";
 
 /**
@@ -85,15 +86,14 @@ const DEFAULT_API_URL = "http://localhost:3001";
  */
 export const TITLE_FETCH_TIMEOUT_MS = 15_000;
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
+export {
+  ApiError,
+  isRateLimited,
+  isRateLimitError,
+  parseRetryAfter,
+  RATE_LIMITED_CODE,
+  readErrorCode,
+} from "@/lib/api-errors";
 
 /**
  * Basis-URL der API für serverseitige Aufrufe (Server Components, Proxy, Rewrite in next.config).
@@ -117,7 +117,12 @@ async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(0, `API nicht erreichbar: ${describeFetchError(error)}`);
   }
   if (!response.ok) {
-    throw new ApiError(response.status, `API antwortete mit Status ${response.status}`);
+    throw new ApiError(
+      response.status,
+      `API antwortete mit Status ${response.status}`,
+      await readErrorCode(response),
+      parseRetryAfter(response.headers.get("retry-after")),
+    );
   }
   try {
     // Auch das Lesen des Bodys kann durch ein Timeout-Signal abgebrochen werden.
@@ -136,7 +141,10 @@ function describeFetchError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Sucht Filme und Serien über GET /titles/search. */
+/**
+ * Sucht Filme und Serien über GET /titles/search.
+ * Bei überschrittenem Rate-Limit wirft sie einen ApiError, für den {@link isRateLimitError} gilt.
+ */
 export function searchTitles(query: string, page = 1): Promise<SearchPage> {
   const params = new URLSearchParams({ q: query, page: String(page) });
   return getJson<SearchPage>(`/titles/search?${params.toString()}`, { cache: "no-store" });

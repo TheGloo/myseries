@@ -148,6 +148,25 @@ describe("loadEnv", () => {
     expect(loadEnv({ DATABASE_URL, TMDB_API_KEY }).ALERTS_UNSUBSCRIBE_SECRET).toBeUndefined();
   });
 
+  it("validiert PROXY_SECRET (optional, mind. 32 Zeichen), ohne den Wert preiszugeben", () => {
+    expect(loadEnv({ DATABASE_URL, TMDB_API_KEY }).PROXY_SECRET).toBeUndefined();
+    expect(loadEnv({ DATABASE_URL, TMDB_API_KEY, PROXY_SECRET: "" }).PROXY_SECRET).toBeUndefined();
+
+    const tooShort = "b".repeat(31);
+    let message = "";
+    try {
+      loadEnv({ DATABASE_URL, TMDB_API_KEY, PROXY_SECRET: tooShort });
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvValidationError);
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/PROXY_SECRET: ungültiger Wert/);
+    expect(message).not.toContain(tooShort);
+
+    const secret = "b".repeat(32);
+    expect(loadEnv({ DATABASE_URL, TMDB_API_KEY, PROXY_SECRET: secret }).PROXY_SECRET).toBe(secret);
+  });
+
   describe("MAIL_TRANSPORT", () => {
     const production = {
       DATABASE_URL,

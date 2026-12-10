@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, getTitle, searchTitles, TITLE_FETCH_TIMEOUT_MS } from "./api";
+import { mockApi, searchPageFixture } from "@/test/api-mock";
+
+import {
+  ApiError,
+  getTitle,
+  isRateLimited,
+  isRateLimitError,
+  parseRetryAfter,
+  searchTitles,
+  TITLE_FETCH_TIMEOUT_MS,
+} from "./api";
 import { CLIENT_IP_HEADER, PROXY_SECRET_HEADER } from "./client-ip-headers";
 
 /** Header des eingehenden Requests, die `headers()` aus next/headers liefert. */
@@ -151,5 +161,85 @@ describe("getJson (Client-IP und Proxy-Secret)", () => {
     const headers = sentHeaders(fetchMock);
     expect(headers.get(CLIENT_IP_HEADER)).toBeNull();
     expect(headers.get(PROXY_SECRET_HEADER)).toBeNull();
+  });
+});
+
+describe("searchTitles", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("liefert bei 200 die Ergebnisseite", async () => {
+    mockApi(() => ({ body: searchPageFixture }));
+
+    await expect(searchTitles("matrix")).resolves.toEqual(searchPageFixture);
+  });
+
+  it("wirft bei 429 einen erkennbaren Rate-Limit-Fehler mit Code und Retry-After", async () => {
+    mockApi(() => ({
+      status: 429,
+      body: { error: { code: "RATE_LIMITED", message: "Zu viele Anfragen." } },
+      headers: { "retry-after": "17" },
+    }));
+
+    const error = await searchTitles("matrix").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(isRateLimitError(error)).toBe(true);
+    expect((error as ApiError).status).toBe(429);
+    expect((error as ApiError).code).toBe("RATE_LIMITED");
+    expect((error as ApiError).retryAfterSeconds).toBe(17);
+  });
+
+  it("erkennt 429 auch ohne lesbaren Body und ohne Retry-After", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Too Many Requests", { status: 429 })),
+    );
+
+    const error = await searchTitles("matrix").catch((e: unknown) => e);
+    expect(isRateLimitError(error)).toBe(true);
+    expect((error as ApiError).code).toBeNull();
+    expect((error as ApiError).retryAfterSeconds).toBeNull();
+  });
+
+  it("wirft bei 500 einen Fehler, der kein Rate-Limit ist", async () => {
+    mockApi(() => ({
+      status: 500,
+      body: { error: { code: "INTERNAL_ERROR", message: "Interner Fehler" } },
+    }));
+
+    const error = await searchTitles("matrix").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(500);
+    expect((error as ApiError).code).toBe("INTERNAL_ERROR");
+    expect(isRateLimitError(error)).toBe(false);
+  });
+
+  it("wirft bei einem Netzwerkfehler einen Fehler, der kein Rate-Limit ist", async () => {
+    mockApi(() => new TypeError("fetch failed"));
+
+    const error = await searchTitles("matrix").catch((e: unknown) => e);
+    expect((error as ApiError).status).toBe(0);
+    expect(isRateLimitError(error)).toBe(false);
+  });
+});
+
+describe("isRateLimited", () => {
+  it("erkennt Status 429 und den Code RATE_LIMITED", () => {
+    expect(isRateLimited(429)).toBe(true);
+    expect(isRateLimited(403, "RATE_LIMITED")).toBe(true);
+    expect(isRateLimited(500, "INTERNAL_ERROR")).toBe(false);
+    expect(isRateLimited(0)).toBe(false);
+  });
+});
+
+describe("parseRetryAfter", () => {
+  it("liest Sekunden und HTTP-Datum, sonst null", () => {
+    const now = Date.parse("2026-12-10T10:00:00Z");
+    expect(parseRetryAfter("60", now)).toBe(60);
+    expect(parseRetryAfter("Thu, 10 Dec 2026 10:00:05 GMT", now)).toBe(5);
+    expect(parseRetryAfter("Thu, 10 Dec 2026 09:00:00 GMT", now)).toBe(0);
+    expect(parseRetryAfter(null, now)).toBeNull();
+    expect(parseRetryAfter("bald", now)).toBeNull();
   });
 });

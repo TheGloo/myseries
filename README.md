@@ -139,7 +139,7 @@ pnpm --filter @myseries/api start:worker # Worker aus dist/
 Beim Start werden die Umgebungsvariablen mit zod validiert (die `.env` im Repo-Root wird geladen,
 bereits gesetzte Variablen haben Vorrang). Pflicht sind `DATABASE_URL` und `TMDB_API_KEY` (letzterer
 nicht bei `NODE_ENV=test`); optional sind `PORT`, `HOST`, `LOG_LEVEL`, `NODE_ENV`, `WEB_URL`,
-`COOKIE_SECURE`, `TRUST_PROXY`, `TMDB_LANGUAGE` (Default `de-DE`), `TMDB_REGION` (Region für
+`COOKIE_SECURE`, `TRUST_PROXY`, `PROXY_SECRET` (mind. 32 Zeichen), `TMDB_LANGUAGE` (Default `de-DE`), `TMDB_REGION` (Region für
 Kino-/Digitaltermine, Default `CH`, Fallback DE, US) und `TITLE_CACHE_TTL_HOURS` (Default `24`),
 `MAIL_TRANSPORT` (`smtp` oder `console`, Default `console`) mit `SMTP_*` (bei `smtp` ist
 `SMTP_HOST` Pflicht), siehe `.env.example`. Bei `NODE_ENV=production` ist `MAIL_TRANSPORT=smtp`
@@ -525,6 +525,7 @@ setzen bzw. nicht relevant.
 | `SMTP_PASS`                 | ✓   | ✓      | –      | optional (je nach Mailanbieter)                         | `<smtp-passwort>`                     |
 | `SMTP_FROM`                 | ✓   | ✓      | –      | optional, Default `MySeries <no-reply@localhost>`       | `MySeries <no-reply@example.com>`     |
 | `TRUST_PROXY`               | ✓   | –      | –      | Pflicht hinter Proxy (Default `false`)                  | `2`                                   |
+| `PROXY_SECRET`              | ✓   | –      | ✓      | optional, mind. 32 Zeichen, in api und web gleich       | `<openssl-rand-hex-32>`               |
 | `COOKIE_SECURE`             | ✓   | –      | –      | optional, Default `true` (in Produktion so lassen)      | `true`                                |
 | `PORT`                      | ✓   | –      | –      | von Railway gesetzt, nicht selbst setzen                | (automatisch)                         |
 | `HOST`                      | ✓   | –      | –      | optional, Default `0.0.0.0`                             | `0.0.0.0`                             |
@@ -540,7 +541,6 @@ setzen bzw. nicht relevant.
 | `TRACKER_CONCURRENCY`       | –   | ✓      | –      | optional, Default `2`                                   | `2`                                   |
 | `TRACKER_DELAY_MS`          | –   | ✓      | –      | optional, Default `250`                                 | `250`                                 |
 | `API_URL`                   | –   | –      | ✓      | Pflicht (Build und Laufzeit)                            | `https://myseries-api.up.railway.app` |
-| `PROXY_SECRET`              | ✓   | –      | ✓      | optional, in api und Vercel identisch                   | `<zufallswert-mind-32-zeichen>`       |
 
 Erläuterungen:
 
@@ -557,13 +557,20 @@ Erläuterungen:
   nicht die IP eines Proxys zählen. Der Weg ist Browser → Vercel (Rewrite) → Railway-Edge → API,
   daher `2`. Nicht `true` setzen, sonst würde ein vom Client gefälschter `X-Forwarded-For`-Header
   übernommen. Den Wert nach dem ersten Deploy anhand der protokollierten Request-IPs prüfen.
-- **`PROXY_SECRET`** (Web: `apps/web/lib/client-ip-headers.ts`): Ist es gesetzt, sendet das Web bei
-  jeder Anfrage an die API (Rewrite `/api/*` über den Next-Proxy sowie serverseitige Aufrufe) die
-  Client-IP in `x-myseries-client-ip` (erste Adresse aus dem `X-Forwarded-For` von Vercel) und das
-  Secret in `x-myseries-proxy-secret`. Vom Browser gesendete Werte dieser Header entfernt der Proxy
-  immer. Der Wert muss in der API identisch gesetzt sein (Vercel und Railway-Dienst `api`), z. B.
-  mit `openssl rand -base64 48` erzeugen. Nur serverseitig: keine `NEXT_PUBLIC_`-Variante, nie
-  loggen. Ohne `PROXY_SECRET` setzt das Web keinen der beiden Header.
+- **`PROXY_SECRET`:** Gemeinsames Secret zwischen Web (Next-Proxy) und API, mind. 32 Zeichen
+  (kürzere Werte brechen den Start der API ab). In api (Railway) und web (Vercel) denselben Wert
+  setzen, erzeugen z. B. mit `openssl rand -hex 32`. Nur serverseitig: keine `NEXT_PUBLIC_`-Variante,
+  der Wert wird nie geloggt.
+  - Web (`apps/web/lib/client-ip-headers.ts`): Ist es gesetzt, sendet das Web bei jeder Anfrage an
+    die API (Rewrite `/api/*` über den Next-Proxy sowie serverseitige Aufrufe) die Client-IP in
+    `x-myseries-client-ip` (erste Adresse aus dem `X-Forwarded-For` von Vercel) und das Secret in
+    `x-myseries-proxy-secret`. Vom Browser gesendete Werte dieser Header entfernt der Proxy immer.
+    Ohne `PROXY_SECRET` setzt das Web keinen der beiden Header.
+  - API (`apps/api/src/http/client-ip.ts`): Schickt ein Request im Header `x-myseries-proxy-secret`
+    denselben Wert mit (Vergleich in konstanter Zeit), übernehmen alle IP-basierten Rate-Limits die
+    Client-IP aus `x-myseries-client-ip` statt der per `TRUST_PROXY` ermittelten IP. Ohne gültiges
+    Secret, ohne konfiguriertes `PROXY_SECRET` oder bei ungültiger IP im Header gilt weiterhin
+    `TRUST_PROXY` (bleibt `2`).
 - **`COOKIE_SECURE`** nur lokal über HTTP auf `false` setzen; in Produktion weglassen oder `true`.
 - **`NODE_ENV`** auf Vercel nicht setzen, Vercel und Next setzen ihn selbst.
 - **`PORT`** setzt Railway automatisch für die API; der Worker öffnet keinen Port.

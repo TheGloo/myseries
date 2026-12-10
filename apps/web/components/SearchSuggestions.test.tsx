@@ -179,7 +179,7 @@ describe("SearchSuggestions", () => {
 
   it.each([
     ["Serverfehler", () => json({ message: "kaputt" }, 500)],
-    ["Rate-Limit (429)", () => json({ message: "zu viele" }, 429)],
+    ["Bad Gateway (502)", () => json({ error: { code: "BAD_GATEWAY", message: "TMDB" } }, 502)],
     [
       "Netzwerkfehler",
       () => {
@@ -194,9 +194,56 @@ describe("SearchSuggestions", () => {
     await wait(SUGGEST_DEBOUNCE_MS);
 
     expect(screen.getByText(/Vorschau gerade nicht verfügbar/)).toBeInTheDocument();
+    expect(screen.queryByText(/Zu viele Suchanfragen/)).not.toBeInTheDocument();
     const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
     input().dispatchEvent(enter);
     expect(enter.defaultPrevented).toBe(false);
+  });
+
+  it("zeigt bei 429 die Rate-Limit-Meldung statt «Keine Treffer» oder der allgemeinen Meldung", async () => {
+    let limited = false;
+    mockFetch(() =>
+      limited
+        ? new Response(
+            JSON.stringify({ error: { code: "RATE_LIMITED", message: "Zu viele Anfragen." } }),
+            {
+              status: 429,
+              headers: { "content-type": "application/json", "retry-after": "30" },
+            },
+          )
+        : json(page([item(1)])),
+    );
+    render(<SearchForm />);
+
+    await type("matr");
+    await wait(SUGGEST_DEBOUNCE_MS);
+    expect(options()).toHaveLength(2);
+
+    limited = true;
+    await type("matri");
+    await wait(SUGGEST_DEBOUNCE_MS);
+
+    expect(
+      screen.getByText("Zu viele Suchanfragen. Bitte versuche es in etwa 30 Sekunden erneut."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Keine Treffer")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Vorschau gerade nicht verfügbar/)).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    input().dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+  });
+
+  it("erkennt das Rate-Limit auch ohne Retry-After und zeigt eine feste Formulierung", async () => {
+    mockFetch(() => json({ message: "zu viele" }, 429));
+    render(<SearchForm />);
+
+    await type("matr");
+    await wait(SUGGEST_DEBOUNCE_MS);
+
+    expect(
+      screen.getByText("Zu viele Suchanfragen. Bitte warte einen Moment und versuche es erneut."),
+    ).toBeInTheDocument();
   });
 
   it("navigiert mit Pfeiltasten, setzt aria-activedescendant und öffnet den Vorschlag mit Enter", async () => {
