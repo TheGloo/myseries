@@ -218,6 +218,99 @@ describe.skipIf(!dbReady)("Watchlist-API (mit Test-DB)", () => {
     });
   });
 
+  describe("previewPosters", () => {
+    async function seedItems(
+      listId: string,
+      entries: { tmdbId: number; posterPath: string | null; addedAt: Date }[],
+    ) {
+      for (const entry of entries) {
+        const title = await prisma.title.create({
+          data: {
+            tmdbId: entry.tmdbId,
+            type: TitleType.MOVIE,
+            name: `Film ${entry.tmdbId}`,
+            posterPath: entry.posterPath,
+            genres: [],
+            fetchedAt: new Date(),
+          },
+        });
+        await prisma.watchlistItem.create({
+          data: { watchlistId: listId, titleId: title.id, addedAt: entry.addedAt },
+        });
+      }
+    }
+
+    const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 12, minute));
+
+    it("liefert bis zu 4 Poster, neueste zuerst, ohne Einträge ohne Poster", async () => {
+      const token = await register(alice);
+      const listId = await defaultListId(token);
+      await seedItems(listId, [
+        { tmdbId: 1, posterPath: "/p1.jpg", addedAt: at(1) },
+        { tmdbId: 2, posterPath: "/p2.jpg", addedAt: at(2) },
+        { tmdbId: 3, posterPath: "/p3.jpg", addedAt: at(3) },
+        { tmdbId: 4, posterPath: null, addedAt: at(6) },
+        { tmdbId: 5, posterPath: "", addedAt: at(7) },
+        { tmdbId: 6, posterPath: "/p6.jpg", addedAt: at(4) },
+        { tmdbId: 7, posterPath: "/p7.jpg", addedAt: at(5) },
+      ]);
+
+      const [list] = (await call("GET", "/watchlists", { token })).json().watchlists;
+      expect(list.itemCount).toBe(7);
+      expect(list.previewPosters).toEqual(["/p7.jpg", "/p6.jpg", "/p3.jpg", "/p2.jpg"]);
+    });
+
+    it("gleiches addedAt: Reihenfolge nach id", async () => {
+      const token = await register(alice);
+      const listId = await defaultListId(token);
+      await seedItems(listId, [
+        { tmdbId: 11, posterPath: "/a.jpg", addedAt: at(1) },
+        { tmdbId: 12, posterPath: "/b.jpg", addedAt: at(1) },
+      ]);
+      const rows = await prisma.watchlistItem.findMany({
+        where: { watchlistId: listId },
+        select: { id: true, title: { select: { posterPath: true } } },
+        orderBy: { id: "asc" },
+      });
+
+      const [list] = (await call("GET", "/watchlists", { token })).json().watchlists;
+      expect(list.previewPosters).toEqual(rows.map((row) => row.title.posterPath));
+    });
+
+    it("POST liefert [], PATCH und GET /watchlists/:id liefern die Poster", async () => {
+      const token = await register(alice);
+      const created = await call("POST", "/watchlists", { token, payload: { name: "Krimis" } });
+      expect(created.statusCode).toBe(201);
+      const listId = created.json().watchlist.id;
+      expect(created.json().watchlist.previewPosters).toEqual([]);
+
+      await seedItems(listId, [
+        { tmdbId: 21, posterPath: "/k1.jpg", addedAt: at(1) },
+        { tmdbId: 22, posterPath: "/k2.jpg", addedAt: at(2) },
+      ]);
+
+      const renamed = await call("PATCH", `/watchlists/${listId}`, {
+        token,
+        payload: { name: "Thriller" },
+      });
+      expect(renamed.statusCode).toBe(200);
+      expect(renamed.json().watchlist).toMatchObject({
+        name: "Thriller",
+        itemCount: 2,
+        previewPosters: ["/k2.jpg", "/k1.jpg"],
+      });
+
+      const read = await call("GET", `/watchlists/${listId}`, { token });
+      expect(read.json().watchlist.previewPosters).toEqual(["/k2.jpg", "/k1.jpg"]);
+    });
+
+    it("leere Liste liefert []", async () => {
+      const token = await register(alice);
+      const [list] = (await call("GET", "/watchlists", { token })).json().watchlists;
+      expect(list).toMatchObject({ itemCount: 0, previewPosters: [] });
+    });
+  });
+
   describe("Einträge", () => {
     it("fügt hinzu, doppelt 409, unbekannter Titel 404", async () => {
       const token = await register(alice);

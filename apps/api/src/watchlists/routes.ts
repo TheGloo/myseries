@@ -18,9 +18,11 @@ import {
   lockUserWatchlists,
   toItemDto,
   toWatchlistDto,
+  toWatchlistSummaryDto,
   watchedAtOnCreate,
   watchedAtOnStatusChange,
   watchlistItemSelect,
+  watchlistSummaryInclude,
 } from "./service.js";
 
 export interface WatchlistRoutesOptions {
@@ -155,10 +157,10 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
     await ensureDefaultWatchlist(prisma, user.id);
     const lists = await prisma.watchlist.findMany({
       where: { userId: user.id },
-      include: { _count: { select: { items: true } } },
+      include: watchlistSummaryInclude,
       orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }, { id: "asc" }],
     });
-    return { watchlists: lists.map((list) => toWatchlistDto(list, list._count.items)) };
+    return { watchlists: lists.map(toWatchlistSummaryDto) };
   });
 
   app.post("/watchlists", async (request, reply) => {
@@ -193,7 +195,7 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
     const { status } = listQuerySchema.parse(request.query);
     const list = await prisma.watchlist.findFirst({
       where: { id, userId: user.id },
-      include: { _count: { select: { items: true } } },
+      include: watchlistSummaryInclude,
     });
     if (!list) {
       throw notFound();
@@ -204,7 +206,7 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
       orderBy: [{ addedAt: "desc" }, { id: "asc" }],
     });
     return {
-      watchlist: toWatchlistDto(list, list._count.items),
+      watchlist: toWatchlistSummaryDto(list),
       items: items.map(toItemDto),
     };
   });
@@ -218,9 +220,9 @@ export const watchlistRoutes: FastifyPluginAsync<WatchlistRoutesOptions> = async
       const list = await prisma.watchlist.update({
         where: { id, userId: user.id },
         data: { name: input.name },
-        include: { _count: { select: { items: true } } },
+        include: watchlistSummaryInclude,
       });
-      return { watchlist: toWatchlistDto(list, list._count.items) };
+      return { watchlist: toWatchlistSummaryDto(list) };
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw nameTaken();

@@ -16,8 +16,29 @@ export interface Watchlist {
   name: string;
   isDefault: boolean;
   itemCount: number;
+  /**
+   * TMDB-Posterpfade der bis zu 4 zuletzt hinzugefügten Einträge mit Poster (neueste zuerst).
+   * Älteren Antworten kann das Feld fehlen; lesen über {@link previewPostersOf}.
+   */
+  previewPosters: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** Höchstzahl Poster in der Vorschau einer Liste (identisch mit der API). */
+export const WATCHLIST_PREVIEW_POSTERS = 4;
+
+/**
+ * Posterpfade der Vorschau einer Liste; fehlendes oder ungültiges Feld ergibt `[]`, leere oder
+ * nicht-textliche Einträge werden ausgelassen, höchstens {@link WATCHLIST_PREVIEW_POSTERS}.
+ */
+export function previewPostersOf(list: { previewPosters?: unknown }): string[] {
+  if (!Array.isArray(list.previewPosters)) {
+    return [];
+  }
+  return list.previewPosters
+    .filter((path): path is string => typeof path === "string" && path.trim() !== "")
+    .slice(0, WATCHLIST_PREVIEW_POSTERS);
 }
 
 export interface WatchlistItem {

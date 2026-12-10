@@ -50,18 +50,23 @@ export function watchlistFixture(overrides: Partial<Watchlist> = {}): Watchlist 
     name: "Meine Watchlist",
     isDefault: true,
     itemCount: 0,
+    previewPosters: [],
     createdAt: "2026-12-01T10:00:00.000Z",
     updatedAt: "2026-12-01T10:00:00.000Z",
     ...overrides,
   };
 }
 
-export const defaultList = watchlistFixture({ itemCount: 3 });
+export const defaultList = watchlistFixture({
+  itemCount: 3,
+  previewPosters: ["/poster-a.jpg", "/poster-b.jpg", "/poster-c.jpg"],
+});
 export const otherList = watchlistFixture({
   id: "wl-2",
   name: "Wochenende",
   isDefault: false,
   itemCount: 1,
+  previewPosters: ["/poster-d.jpg"],
 });
 
 export function itemFixture(

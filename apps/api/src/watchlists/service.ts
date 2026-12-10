@@ -147,22 +147,67 @@ export function toItemDto(row: WatchlistItemRow): WatchlistItemDto {
   };
 }
 
+/** Höchstzahl Posterpfade in `WatchlistDto.previewPosters`. */
+export const WATCHLIST_PREVIEW_POSTERS = 4;
+
+/**
+ * Prisma-Include für Listenantworten: Anzahl Einträge und die Poster der bis zu
+ * {@link WATCHLIST_PREVIEW_POSTERS} zuletzt hinzugefügten Einträge mit Poster. Prisma lädt die
+ * Vorschau für alle Listen einer Abfrage gebündelt (keine Abfrage pro Liste).
+ */
+export const watchlistSummaryInclude = {
+  _count: { select: { items: true } },
+  items: {
+    where: { title: { posterPath: { not: null, notIn: [""] } } },
+    orderBy: [{ addedAt: "desc" }, { id: "asc" }],
+    take: WATCHLIST_PREVIEW_POSTERS,
+    select: { title: { select: { posterPath: true } } },
+  },
+} satisfies Prisma.WatchlistInclude;
+
+export type WatchlistSummaryRow = Prisma.WatchlistGetPayload<{
+  include: typeof watchlistSummaryInclude;
+}>;
+
 export interface WatchlistDto {
   id: string;
   name: string;
   isDefault: boolean;
   itemCount: number;
+  /**
+   * TMDB-Posterpfade der bis zu 4 zuletzt hinzugefügten Einträge mit Poster
+   * (`addedAt` absteigend, dann `id`); Einträge ohne Poster fehlen.
+   */
+  previewPosters: string[];
   createdAt: string;
   updatedAt: string;
 }
 
-export function toWatchlistDto(list: Watchlist, itemCount: number): WatchlistDto {
+/** Posterpfade der Vorschau aus einer mit {@link watchlistSummaryInclude} geladenen Liste. */
+export function previewPostersOf(row: Pick<WatchlistSummaryRow, "items">): string[] {
+  return row.items
+    .map((item) => item.title.posterPath)
+    .filter((path): path is string => typeof path === "string" && path !== "")
+    .slice(0, WATCHLIST_PREVIEW_POSTERS);
+}
+
+export function toWatchlistDto(
+  list: Watchlist,
+  itemCount: number,
+  previewPosters: string[] = [],
+): WatchlistDto {
   return {
     id: list.id,
     name: list.name,
     isDefault: list.isDefault,
     itemCount,
+    previewPosters,
     createdAt: list.createdAt.toISOString(),
     updatedAt: list.updatedAt.toISOString(),
   };
+}
+
+/** `WatchlistDto` aus einer mit {@link watchlistSummaryInclude} geladenen Liste. */
+export function toWatchlistSummaryDto(row: WatchlistSummaryRow): WatchlistDto {
+  return toWatchlistDto(row, row._count.items, previewPostersOf(row));
 }

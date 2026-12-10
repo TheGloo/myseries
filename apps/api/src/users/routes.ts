@@ -6,7 +6,13 @@ import type { Relation } from "../friends/routes.js";
 import { canView, friendshipPair } from "../friends/visibility.js";
 import { rateLimitedError } from "../http/errors.js";
 import { listQuerySchema } from "../watchlists/routes.js";
-import { toItemDto, toWatchlistDto, watchlistItemSelect } from "../watchlists/service.js";
+import {
+  previewPostersOf,
+  toItemDto,
+  toWatchlistSummaryDto,
+  watchlistItemSelect,
+  watchlistSummaryInclude,
+} from "../watchlists/service.js";
 import { computeUserStats } from "./stats.service.js";
 import { resolveVisibleUser, userNotFound } from "./visible-user.js";
 
@@ -94,7 +100,13 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
     const user = await resolveVisibleUser(prisma, username, viewerId, "watchlists");
     const lists = await prisma.watchlist.findMany({
       where: { userId: user.id },
-      select: { id: true, name: true, isDefault: true, _count: { select: { items: true } } },
+      select: {
+        id: true,
+        name: true,
+        isDefault: true,
+        _count: watchlistSummaryInclude._count,
+        items: watchlistSummaryInclude.items,
+      },
       orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }, { id: "asc" }],
     });
     return lists.map((list) => ({
@@ -102,6 +114,7 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
       name: list.name,
       isDefault: list.isDefault,
       itemCount: list._count.items,
+      previewPosters: previewPostersOf(list),
     }));
   });
 
@@ -119,7 +132,7 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
     const user = await resolveVisibleUser(prisma, username, viewerId, "watchlists");
     const list = await prisma.watchlist.findFirst({
       where: { id, userId: user.id },
-      include: { _count: { select: { items: true } } },
+      include: watchlistSummaryInclude,
     });
     if (!list) {
       throw userNotFound();
@@ -130,7 +143,7 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
       orderBy: [{ addedAt: "desc" }, { id: "asc" }],
     });
     return {
-      watchlist: toWatchlistDto(list, list._count.items),
+      watchlist: toWatchlistSummaryDto(list),
       items: items.map(toItemDto),
     };
   });

@@ -214,7 +214,7 @@ bzw. IP (`429`).
 | Route                                 | Verhalten                                                                                                                          |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /users/:username/profile`        | Bereich `profile` → `200 { id, username, displayName, avatarUrl, memberSince, relation, isSelf, can: { stats, watchlists } }`      |
-| `GET /users/:username/watchlists`     | Bereich `watchlists` → `200 [{ id, name, isDefault, itemCount }]`, Standardliste zuerst                                            |
+| `GET /users/:username/watchlists`     | Bereich `watchlists` → `200 [{ id, name, isDefault, itemCount, previewPosters }]`, Standardliste zuerst                            |
 | `GET /users/:username/watchlists/:id` | Bereich `watchlists`, `?status=` optional (sonst `400`) → `200 { watchlist, items }` wie `GET /watchlists/:id`; fremde Liste `404` |
 | `GET /users/:username/stats`          | Bereich `stats` → `200 { moviesWatched, seriesWatched, seriesStarted, episodesWatched, watchTimeHours, watchTimeIncomplete, … }`   |
 
@@ -304,7 +304,7 @@ liefern einheitlich `404 NOT_FOUND`. Status: `PLANNED`, `WATCHING`, `WATCHED`.
 
 | Endpunkt                               | Beschreibung                                                                                                                                                 |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /watchlists`                      | `{ watchlists: [{ id, name, isDefault, itemCount, createdAt, updatedAt }] }`, Standardliste zuerst                                                           |
+| `GET /watchlists`                      | `{ watchlists: [{ id, name, isDefault, itemCount, previewPosters, createdAt, updatedAt }] }`, Standardliste zuerst                                           |
 | `POST /watchlists`                     | `{ name }` (1–60 Zeichen) → `201 { watchlist }`; Name pro User eindeutig (`409 WATCHLIST_NAME_TAKEN`), max. 50 Listen (`409 WATCHLIST_LIMIT_REACHED`)        |
 | `GET /watchlists/:id?status=`          | `{ watchlist, items }`, optional nach Status gefiltert (ungültig `400`)                                                                                      |
 | `PATCH /watchlists/:id`                | `{ name }` → `{ watchlist }` (auch für die Standardliste)                                                                                                    |
@@ -320,6 +320,10 @@ liefern einheitlich `404 NOT_FOUND`. Status: `PLANNED`, `WATCHING`, `WATCHED`.
   Postgres-Advisory-Lock, damit Standardliste und Limits auch bei parallelen Requests halten.
 - **Titel:** Ist der Titel noch nicht in der DB, wird er über den Katalog von TMDB geladen (nur wenn
   `buildApp` einen `TmdbClient` erhält); TMDB nicht erreichbar → `502 TMDB_UNAVAILABLE`.
+- **`previewPosters`** (in jeder Listenantwort, also `GET`, `POST`, `PATCH` und
+  `GET /users/:username/watchlists`): TMDB-`posterPath` der bis zu 4 zuletzt hinzugefügten Einträge
+  (`addedAt` absteigend, dann `id`), nur Einträge mit Poster; neue Liste `[]`. Wird mit der
+  Listenabfrage gebündelt geladen (keine Abfrage pro Liste). Das Web zeigt sie als `w185`-Vorschau.
 - Item-Antworten: `{ id, watchlistId, titleId, status, addedAt, updatedAt, watchedAt, title: { id, type, tmdbId, name, posterPath, releaseDate } }`.
 - `watchedAt`: wird beim Anlegen mit `WATCHED` bzw. beim Wechsel zu `WATCHED` gesetzt, beim Wechsel
   weg von `WATCHED` auf `null`; ohne Statuswechsel (auch beim Verschieben) bleibt er erhalten.

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { Watchlist } from "@/lib/watchlists";
 import {
   defaultList,
   mockWatchlistApi,
@@ -38,13 +39,66 @@ describe("WatchlistOverview", () => {
     expect(screen.getByRole("button", { name: "«Wochenende» löschen" })).toBeInTheDocument();
   });
 
-  it("zeigt je Karte eine Postervorschau mit Platzhaltern", () => {
+  function previewOf(list: Watchlist) {
+    render(<WatchlistOverview initial={[list]} />);
+    const preview = screen.getByTestId("poster-preview");
+    return {
+      preview,
+      images: Array.from(preview.querySelectorAll("img")),
+      filled: preview.querySelectorAll('[data-slot="filled"]').length,
+      empty: preview.querySelectorAll('[data-slot="empty"]').length,
+    };
+  }
+
+  it("zeigt je Karte eine dekorative Postervorschau mit 4 Plätzen", () => {
     render(<WatchlistOverview initial={[defaultList, otherList]} />);
 
     const previews = screen.getAllByTestId("poster-preview");
     expect(previews).toHaveLength(2);
     expect(previews[0]).toHaveAttribute("aria-hidden", "true");
     expect(previews[0]!.children).toHaveLength(4);
+    expect(previews[1]!.children).toHaveLength(4);
+  });
+
+  it("3 Einträge mit Poster: 3 Bilder (w185, alt leer) und 1 leerer Platz", () => {
+    const { images, filled, empty } = previewOf(defaultList);
+
+    expect(images).toHaveLength(3);
+    for (const image of images) {
+      expect(image).toHaveAttribute("alt", "");
+    }
+    const src = decodeURIComponent(images[0]!.getAttribute("src") ?? "");
+    expect(src).toContain("https://image.tmdb.org/t/p/w185/poster-a.jpg");
+    expect(filled).toBe(0);
+    expect(empty).toBe(1);
+  });
+
+  it("leere Liste: keine Bilder, 4 leere Plätze", () => {
+    const { images, filled, empty } = previewOf(watchlistFixture({ itemCount: 0 }));
+
+    expect(images).toHaveLength(0);
+    expect(filled).toBe(0);
+    expect(empty).toBe(4);
+  });
+
+  it("Eintrag ohne Poster erscheint als gefüllter Platzhalter, nicht als Bild", () => {
+    const { images, filled, empty } = previewOf(
+      watchlistFixture({ itemCount: 2, previewPosters: ["/nur-eins.jpg"] }),
+    );
+
+    expect(images).toHaveLength(1);
+    expect(filled).toBe(1);
+    expect(empty).toBe(2);
+  });
+
+  it("toleriert fehlendes previewPosters (Platzhalter nach itemCount)", () => {
+    const legacy = watchlistFixture({ itemCount: 5 }) as Partial<Watchlist>;
+    delete legacy.previewPosters;
+    const { images, filled, empty } = previewOf(legacy as Watchlist);
+
+    expect(images).toHaveLength(0);
+    expect(filled).toBe(4);
+    expect(empty).toBe(0);
   });
 
   it("zeigt ohne Listen einen leeren Zustand mit Link zur Suche", () => {
@@ -113,6 +167,8 @@ describe("WatchlistOverview", () => {
 
     expect(await screen.findByRole("link", { name: "Sonntag" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Wochenende" })).not.toBeInTheDocument();
+    // Die Vorschau der umbenannten Liste zeigt weiterhin ihr Poster.
+    expect(screen.getAllByTestId("poster-preview")[1]!.querySelectorAll("img")).toHaveLength(1);
     expect(requestsOf(fetchMock)).toEqual([
       { method: "PATCH", url: "/api/watchlists/wl-2", body: { name: "Sonntag" } },
     ]);
