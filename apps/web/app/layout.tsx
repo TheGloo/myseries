@@ -4,8 +4,7 @@ import type { ReactNode } from "react";
 
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { APP_BACKGROUND } from "@/lib/app-meta";
-import { resolveTheme, THEME_COOKIE } from "@/lib/theme";
+import { resolveTheme, THEME_BACKGROUNDS, THEME_COOKIE } from "@/lib/theme";
 
 import "./globals.css";
 
@@ -19,9 +18,10 @@ export const metadata: Metadata = {
 };
 
 /** Farbe der Browserleiste bzw. Statusleiste der installierten App (wie der Seitenhintergrund). */
-export const viewport: Viewport = {
-  themeColor: APP_BACKGROUND,
-};
+export async function generateViewport(): Promise<Viewport> {
+  const theme = resolveTheme((await cookies()).get(THEME_COOKIE)?.value);
+  return { themeColor: THEME_BACKGROUNDS[theme] };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   // Thema serverseitig aus dem Cookie, damit das HTML bereits mit data-theme ausgeliefert wird

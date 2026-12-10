@@ -5,12 +5,30 @@ Fundament für alle Seiten von `apps/web`. Tokens und Basis-Stile stehen in
 
 ## Themen
 
-| Thema      | Auswahl                                          | Charakter                                  |
-| ---------- | ------------------------------------------------ | ------------------------------------------ |
-| `bordeaux` | Standard (`:root` und `[data-theme="bordeaux"]`) | Fast schwarz, Weinrot/Rosé mit Gold-Akzent |
-| `toxic`    | `[data-theme="toxic"]`                           | Fast schwarz, Violett mit Neongrün-Akzent  |
+| Thema         | Auswahl                                          | Charakter                                      |
+| ------------- | ------------------------------------------------ | ---------------------------------------------- |
+| `bordeaux`    | Standard (`:root` und `[data-theme="bordeaux"]`) | Fast schwarz, Weinrot/Rosé mit Gold-Akzent     |
+| `toxic`       | `[data-theme="toxic"]`                           | Fast schwarz, Violett mit Neongrün-Akzent      |
+| `ozean`       | `[data-theme="ozean"]`                           | Dunkel, Tiefsee-Petrol mit Koralle-Akzent      |
+| `wald`        | `[data-theme="wald"]`                            | Dunkel, Tannengrün mit Orange-Akzent           |
+| `mitternacht` | `[data-theme="mitternacht"]`                     | Dunkel, Nachtblau mit Eisblau-Akzent           |
+| `synthwave`   | `[data-theme="synthwave"]`                       | Dunkel, Retro-Magenta mit Cyan-Akzent          |
+| `graphit`     | `[data-theme="graphit"]`                         | Dunkel, Neutrales Anthrazit mit Orange         |
+| `kino`        | `[data-theme="kino"]`                            | Dunkel, Schwarz wie der Kinosaal, Popcorn-Gelb |
+| `papier`      | `[data-theme="papier"]`                          | Hell, warmes Papier mit Tintenblau             |
+| `polar`       | `[data-theme="polar"]`                           | Hell, kühles Eisweiss mit Petrol               |
+| `sakura`      | `[data-theme="sakura"]`                          | Hell, Kirschblüten-Rosa mit Pflaume            |
+| `salbei`      | `[data-theme="salbei"]`                          | Hell, Salbeigrün mit Terrakotta                |
 
-- Beide Themen sind dunkel (`color-scheme: dark`).
+- Acht Themen sind dunkel (`color-scheme: dark`), `papier`, `polar`, `sakura` und `salbei` sind
+  hell (`color-scheme: light`, eigene, leichtere `--shadow-*`). Die Farbwerte aller Themen stehen
+  in `globals.css`; die Tabellen unten zeigen exemplarisch `bordeaux` und `toxic`.
+- Die Kontrastpaare aus der Kontrasttabelle prüft `lib/theme-palettes.test.ts` für **alle**
+  Themen direkt in `globals.css` (WCAG AA). Neue Themen brauchen ausserdem einen Eintrag in
+  `THEMES`, `THEME_BACKGROUNDS` (gleich `--color-bg`, für `theme-color`), `THEME_INFO` im
+  `ThemeSwitcher` und eine `--theme-preview-…`-Vorschau.
+- Die Farbe der Browserleiste (`theme-color`) folgt dem Thema: serverseitig über
+  `generateViewport` im Root-Layout, beim Umschalten setzt `applyThemeInDocument` das Meta-Tag.
 - Das Thema steht im Cookie `theme` (Path=/, Max-Age=31536000, SameSite=Lax, Secure bei https).
   Das Root-Layout liest es serverseitig (`cookies()` aus `next/headers`) und rendert
   `<html data-theme="…">` – kein Inline-Script, kein Flackern.
@@ -83,8 +101,8 @@ Enden des Verlaufs geprüft).
 | Layout        | `--content-max-width` 2000px, `--page-gutter` clamp(space-4, 4vw, space-7), `--header-height` 4rem, `--focus-ring-width` 3px                                     |
 | Breakpoints   | `--bp-sm` 480px, `--bp-md` 768px, `--bp-lg` 1024px, `--bp-xl` 1280px, `--bp-2xl` 1600px, `--bp-3xl` 1920px                                                       |
 
-Zusätzlich gibt es `--theme-preview-bordeaux` und `--theme-preview-toxic` (feste Verläufe
-primary | accent des Zielthemas) für die Farbvorschau im `ThemeSwitcher`.
+Zusätzlich gibt es je Thema `--theme-preview-<thema>` (feste Streifen bg | primary | accent des
+Zielthemas) für die Farbvorschau im `ThemeSwitcher`.
 
 Das Grundlayout ist fluid: `main`, die Leiste der Kopfzeile (`SiteHeader .bar`) und der
 Innenbereich der Fusszeile (`SiteFooter .inner`) nutzen alle `max-width: var(--content-max-width)`
@@ -355,7 +373,8 @@ import { AuthCard } from "@/components/AuthCard";
    (`Komponente.module.css`).
 3. `app/globals.css` wird von Folgetasks **nicht erweitert**. Neue Tokens oder Basis-Stile nur
    über einen eigenen Design-System-Task inkl. Nachtrag in dieser Datei und Kontrastprüfung.
-4. Neue Farbpaare müssen in beiden Themen WCAG AA erfüllen und in der Kontrasttabelle stehen.
+4. Neue Farbpaare müssen in allen Themen WCAG AA erfüllen, in der Kontrasttabelle stehen und in
+   `lib/theme-palettes.test.ts` ergänzt werden.
 5. Jeder `<button>` und jeder Button-Link trägt `.btn` plus Variante oder hat ein eigenes
    Modul-Styling (z. B. die Radios im `ThemeSwitcher`); Buttons ohne Klasse sind ungestylt.
 6. Modul-Regeln für Eingabefelder brauchen mind. Spezifität (0,2,0) (z. B. `.form .input`), sonst

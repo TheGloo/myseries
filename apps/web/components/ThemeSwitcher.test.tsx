@@ -89,12 +89,21 @@ describe("ThemeSwitcher", () => {
     expect(toxic).toHaveAttribute("aria-checked", "true");
     expect(toxic).toHaveFocus();
 
-    // Am Ende wieder zum Anfang.
-    fireEvent.keyDown(toxic, { key: "ArrowDown" });
+    // Vom letzten Thema wieder zum Anfang und umgekehrt.
+    const salbei = screen.getByRole("radio", { name: "Salbei" });
+    fireEvent.keyDown(toxic, { key: "End" });
+    expect(document.documentElement.dataset.theme).toBe("salbei");
+    expect(salbei).toHaveFocus();
+
+    fireEvent.keyDown(salbei, { key: "ArrowDown" });
     expect(document.documentElement.dataset.theme).toBe("bordeaux");
     expect(bordeaux).toHaveFocus();
 
     fireEvent.keyDown(bordeaux, { key: "ArrowLeft" });
+    expect(document.documentElement.dataset.theme).toBe("salbei");
+
+    fireEvent.keyDown(salbei, { key: "ArrowRight" });
+    fireEvent.keyDown(bordeaux, { key: "ArrowRight" });
     expect(document.documentElement.dataset.theme).toBe("toxic");
 
     fireEvent.keyDown(toxic, { key: "Home" });
@@ -102,6 +111,21 @@ describe("ThemeSwitcher", () => {
     expect(cookieSetter).toHaveBeenLastCalledWith(
       "theme=bordeaux; Path=/; Max-Age=31536000; SameSite=Lax",
     );
+  });
+
+  it("bietet alle zwölf Themen an und passt die Farbe der Browserleiste an", () => {
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = "#0e0a0c";
+    document.head.append(meta);
+    render(<ThemeSwitcher initialTheme="bordeaux" />);
+
+    expect(screen.getAllByRole("radio")).toHaveLength(12);
+    fireEvent.click(screen.getByRole("radio", { name: "Papier" }));
+
+    expect(document.documentElement.dataset.theme).toBe("papier");
+    expect(meta.content).toBe("#f7f3ea");
+    meta.remove();
   });
 
   it("ignoriert andere Tasten", () => {

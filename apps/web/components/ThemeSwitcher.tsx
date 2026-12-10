@@ -9,6 +9,16 @@ import styles from "./ThemeSwitcher.module.css";
 const THEME_INFO: Record<Theme, { label: string; description: string }> = {
   bordeaux: { label: "Bordeaux", description: "Weinrot und Rosé mit Gold-Akzent" },
   toxic: { label: "Toxic", description: "Violett mit Neongrün-Akzent" },
+  ozean: { label: "Ozean", description: "Tiefsee-Petrol mit Koralle-Akzent" },
+  wald: { label: "Wald", description: "Tannengrün mit Orange-Akzent" },
+  mitternacht: { label: "Mitternacht", description: "Nachtblau mit Eisblau-Akzent" },
+  synthwave: { label: "Synthwave", description: "Retro-Magenta mit Cyan-Akzent" },
+  graphit: { label: "Graphit", description: "Neutrales Anthrazit mit Orange" },
+  kino: { label: "Kino", description: "Schwarz wie der Kinosaal, Popcorn-Gelb" },
+  papier: { label: "Papier", description: "Hell: warmes Papier mit Tintenblau" },
+  polar: { label: "Polar", description: "Hell: kühles Eisweiss mit Petrol" },
+  sakura: { label: "Sakura", description: "Hell: Kirschblüten-Rosa mit Pflaume" },
+  salbei: { label: "Salbei", description: "Hell: Salbeigrün mit Terrakotta" },
 };
 
 type ThemeSwitcherProps = {

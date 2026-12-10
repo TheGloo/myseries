@@ -6,6 +6,7 @@ describe("resolveTheme", () => {
   it("übernimmt gültige Themen", () => {
     expect(resolveTheme("bordeaux")).toBe("bordeaux");
     expect(resolveTheme("toxic")).toBe("toxic");
+    expect(resolveTheme("salbei")).toBe("salbei");
   });
 
   it("fällt bei ungültigen Werten auf bordeaux zurück", () => {
@@ -23,7 +24,8 @@ describe("resolveTheme", () => {
 
   it("hat bordeaux als Standard und den Cookie-Namen theme", () => {
     expect(DEFAULT_THEME).toBe("bordeaux");
-    expect(THEMES).toEqual(["bordeaux", "toxic"]);
+    expect(THEMES).toHaveLength(12);
+    expect(THEMES.slice(0, 2)).toEqual(["bordeaux", "toxic"]);
     expect(THEME_COOKIE).toBe("theme");
   });
 });
