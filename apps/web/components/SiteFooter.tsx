@@ -10,7 +10,7 @@ export function SiteFooter() {
   return (
     <footer className={styles.footer}>
       <div className={styles.inner}>
-        <div>
+        <div className={styles.identity}>
           <p className={styles.brand}>MySeries</p>
           <p className={styles.tagline}>Watchlists, Alerts und Freunde für Filme und Serien.</p>
         </div>
@@ -21,7 +21,7 @@ export function SiteFooter() {
             rel="noopener noreferrer"
             className={styles.logo}
           >
-            <Image src="/tmdb-logo.svg" alt="The Movie Database (TMDB)" width={60} height={43} />
+            <Image src="/tmdb-logo.svg" alt="The Movie Database (TMDB)" width={48} height={35} />
           </a>
           <p className={styles.notice}>
             {TMDB_ATTRIBUTION}{" "}

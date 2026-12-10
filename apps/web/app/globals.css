@@ -177,7 +177,10 @@ body {
   text-rendering: optimizeLegibility;
   display: flex;
   flex-direction: column;
+  /* Footer klebt auf kurzen Seiten am unteren Rand (main hat flex: 1). dvh = sichtbare Höhe ohne
+   * eingeblendete Browserleisten, damit mobil kein Scrollbalken entsteht; vh als Fallback. */
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 main {
