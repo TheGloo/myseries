@@ -1,3 +1,6 @@
+import { ApiError, parseRetryAfter, readErrorCode } from "@/lib/api-errors";
+import { serverClientIpHeaders } from "@/lib/client-ip-headers";
+
 /**
  * Zugriff auf die MySeries-API (apps/api) aus Server Components.
  * Die Web-App spricht nie direkt mit TMDB; alle Katalogdaten kommen über die API.
@@ -68,10 +71,8 @@ export interface Title {
   seasons?: Season[];
 }
 
-/** Maximale Seitenzahl der Suche (TMDB-Limit, identisch mit der API). */
-export const MAX_SEARCH_PAGE = 500;
-/** Maximale Länge des Suchbegriffs (identisch mit der API-Validierung). */
-export const MAX_QUERY_LENGTH = 100;
+/** Client-taugliche Suchkonstanten liegen in lib/search-constants.ts (ohne next/headers). */
+export { MAX_QUERY_LENGTH, MAX_SEARCH_PAGE } from "@/lib/search-constants";
 
 /** Format der öffentlichen Titel-ID, z. B. `movie-603` oder `tv-1399`. */
 export const TITLE_ID_PATTERN = /^(movie|tv)-[1-9][0-9]{0,9}$/;
@@ -85,58 +86,14 @@ const DEFAULT_API_URL = "http://localhost:3001";
  */
 export const TITLE_FETCH_TIMEOUT_MS = 15_000;
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    /** Fehlercode aus dem einheitlichen Fehlerformat `{ error: { code } }`, falls vorhanden. */
-    readonly code: string | null = null,
-    /** Wartezeit in Sekunden aus dem Header `Retry-After`, falls vorhanden und lesbar. */
-    readonly retryAfterSeconds: number | null = null,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
-
-/** Fehlercode der API bei überschrittenem Rate-Limit (HTTP 429). */
-export const RATE_LIMITED_CODE = "RATE_LIMITED";
-
-/** Rate-Limit erkennen: Status 429 oder Fehlercode `RATE_LIMITED` im Body. */
-export function isRateLimited(status: number, code?: string | null): boolean {
-  return status === 429 || code === RATE_LIMITED_CODE;
-}
-
-/** Prüft, ob ein Fehler ein Rate-Limit der API ist. */
-export function isRateLimitError(error: unknown): error is ApiError {
-  return error instanceof ApiError && isRateLimited(error.status, error.code);
-}
-
-/**
- * Liest den Header `Retry-After` (Sekunden oder HTTP-Datum) als ganze Sekunden.
- * Liefert `null`, wenn der Header fehlt oder nicht lesbar ist.
- */
-export function parseRetryAfter(value: string | null, now = Date.now()): number | null {
-  const raw = value?.trim();
-  if (!raw) return null;
-  if (/^\d+$/.test(raw)) {
-    return Number(raw);
-  }
-  const date = Date.parse(raw);
-  if (Number.isNaN(date)) return null;
-  return Math.max(0, Math.ceil((date - now) / 1000));
-}
-
-/** Liest den Fehlercode aus dem einheitlichen Fehlerformat `{ error: { code } }`. */
-export async function readErrorCode(response: Response): Promise<string | null> {
-  try {
-    const body = (await response.json()) as { error?: { code?: unknown } } | null;
-    const code = body?.error?.code;
-    return typeof code === "string" ? code : null;
-  } catch {
-    return null;
-  }
-}
+export {
+  ApiError,
+  isRateLimited,
+  isRateLimitError,
+  parseRetryAfter,
+  RATE_LIMITED_CODE,
+  readErrorCode,
+} from "@/lib/api-errors";
 
 /**
  * Basis-URL der API für serverseitige Aufrufe (Server Components, Proxy, Rewrite in next.config).
@@ -150,10 +107,12 @@ export function apiBaseUrl(): string {
 async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl()}${path}`, {
-      headers: { accept: "application/json" },
-      ...init,
-    });
+    const headers = new Headers(init?.headers);
+    headers.set("accept", "application/json");
+    for (const [name, value] of Object.entries(await serverClientIpHeaders())) {
+      headers.set(name, value);
+    }
+    response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers });
   } catch (error) {
     throw new ApiError(0, `API nicht erreichbar: ${describeFetchError(error)}`);
   }

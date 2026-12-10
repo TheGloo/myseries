@@ -558,12 +558,19 @@ Erläuterungen:
   daher `2`. Nicht `true` setzen, sonst würde ein vom Client gefälschter `X-Forwarded-For`-Header
   übernommen. Den Wert nach dem ersten Deploy anhand der protokollierten Request-IPs prüfen.
 - **`PROXY_SECRET`:** Gemeinsames Secret zwischen Web (Next-Proxy) und API, mind. 32 Zeichen
-  (kürzere Werte brechen den Start ab). Schickt ein Request im Header `x-myseries-proxy-secret`
-  denselben Wert mit (Vergleich in konstanter Zeit), übernehmen alle IP-basierten Rate-Limits die
-  Client-IP aus `x-myseries-client-ip` statt der per `TRUST_PROXY` ermittelten IP (siehe
-  `apps/api/src/http/client-ip.ts`). Ohne gültiges Secret, ohne konfiguriertes `PROXY_SECRET` oder
-  bei ungültiger IP im Header gilt weiterhin `TRUST_PROXY` (bleibt `2`). In api und web denselben
-  Wert setzen, erzeugen z. B. mit `openssl rand -hex 32`. Der Wert wird nie geloggt.
+  (kürzere Werte brechen den Start der API ab). In api (Railway) und web (Vercel) denselben Wert
+  setzen, erzeugen z. B. mit `openssl rand -hex 32`. Nur serverseitig: keine `NEXT_PUBLIC_`-Variante,
+  der Wert wird nie geloggt.
+  - Web (`apps/web/lib/client-ip-headers.ts`): Ist es gesetzt, sendet das Web bei jeder Anfrage an
+    die API (Rewrite `/api/*` über den Next-Proxy sowie serverseitige Aufrufe) die Client-IP in
+    `x-myseries-client-ip` (erste Adresse aus dem `X-Forwarded-For` von Vercel) und das Secret in
+    `x-myseries-proxy-secret`. Vom Browser gesendete Werte dieser Header entfernt der Proxy immer.
+    Ohne `PROXY_SECRET` setzt das Web keinen der beiden Header.
+  - API (`apps/api/src/http/client-ip.ts`): Schickt ein Request im Header `x-myseries-proxy-secret`
+    denselben Wert mit (Vergleich in konstanter Zeit), übernehmen alle IP-basierten Rate-Limits die
+    Client-IP aus `x-myseries-client-ip` statt der per `TRUST_PROXY` ermittelten IP. Ohne gültiges
+    Secret, ohne konfiguriertes `PROXY_SECRET` oder bei ungültiger IP im Header gilt weiterhin
+    `TRUST_PROXY` (bleibt `2`).
 - **`COOKIE_SECURE`** nur lokal über HTTP auf `false` setzen; in Produktion weglassen oder `true`.
 - **`NODE_ENV`** auf Vercel nicht setzen, Vercel und Next setzen ihn selbst.
 - **`PORT`** setzt Railway automatisch für die API; der Worker öffnet keinen Port.

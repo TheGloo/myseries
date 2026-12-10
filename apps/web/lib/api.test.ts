@@ -11,6 +11,14 @@ import {
   searchTitles,
   TITLE_FETCH_TIMEOUT_MS,
 } from "./api";
+import { CLIENT_IP_HEADER, PROXY_SECRET_HEADER } from "./client-ip-headers";
+
+/** Header des eingehenden Requests, die `headers()` aus next/headers liefert. */
+const incomingHeaders = vi.hoisted(() => ({ current: new Headers() }));
+
+vi.mock("next/headers", () => ({
+  headers: async () => incomingHeaders.current,
+}));
 
 /** fetch-Mock, der nie antwortet, sondern erst beim Abbruch über das Signal scheitert. */
 function hangingFetch() {
@@ -50,6 +58,8 @@ describe("getTitle", () => {
     const fetchMock = hangingFetch();
 
     void getTitle("movie-603").catch(() => undefined);
+    // fetch folgt erst nach dem asynchronen headers() (Client-IP-Header).
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(TITLE_FETCH_TIMEOUT_MS).toBe(15_000);
     expect(AbortSignal.timeout).toHaveBeenCalledWith(TITLE_FETCH_TIMEOUT_MS);
@@ -97,6 +107,60 @@ describe("getTitle", () => {
     expect((error as ApiError).message).toBe(
       "API-Antwort nicht lesbar: Zeitüberschreitung oder Abbruch",
     );
+  });
+});
+
+describe("getJson (Client-IP und Proxy-Secret)", () => {
+  afterEach(() => {
+    incomingHeaders.current = new Headers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  function okFetch() {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ page: 1, totalPages: 1, results: [] })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  function sentHeaders(fetchMock: ReturnType<typeof okFetch>): Headers {
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    return new Headers(init.headers);
+  }
+
+  it("sendet Client-IP aus x-forwarded-for und Secret an /titles/search", async () => {
+    vi.stubEnv("PROXY_SECRET", "geheim");
+    incomingHeaders.current = new Headers({
+      "x-forwarded-for": "203.0.113.7, 10.0.0.1",
+      [CLIENT_IP_HEADER]: "6.6.6.6",
+    });
+    const fetchMock = okFetch();
+    await searchTitles("matrix");
+    const headers = sentHeaders(fetchMock);
+    expect(headers.get(CLIENT_IP_HEADER)).toBe("203.0.113.7");
+    expect(headers.get(PROXY_SECRET_HEADER)).toBe("geheim");
+    expect(headers.get("accept")).toBe("application/json");
+  });
+
+  it("sendet ohne PROXY_SECRET keinen der beiden Header", async () => {
+    vi.stubEnv("PROXY_SECRET", "");
+    incomingHeaders.current = new Headers({ "x-forwarded-for": "203.0.113.7" });
+    const fetchMock = okFetch();
+    await searchTitles("matrix");
+    const headers = sentHeaders(fetchMock);
+    expect(headers.get(CLIENT_IP_HEADER)).toBeNull();
+    expect(headers.get(PROXY_SECRET_HEADER)).toBeNull();
+  });
+
+  it("sendet ohne Client-IP keinen der beiden Header", async () => {
+    vi.stubEnv("PROXY_SECRET", "geheim");
+    const fetchMock = okFetch();
+    await searchTitles("matrix");
+    const headers = sentHeaders(fetchMock);
+    expect(headers.get(CLIENT_IP_HEADER)).toBeNull();
+    expect(headers.get(PROXY_SECRET_HEADER)).toBeNull();
   });
 });
 

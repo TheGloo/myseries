@@ -4,14 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
-import {
-  isRateLimited,
-  MAX_QUERY_LENGTH,
-  parseRetryAfter,
-  readErrorCode,
-  type SearchItem,
-  type SearchPage,
-} from "@/lib/api";
+// Aus lib/api nur Typen: lib/api.ts nutzt serverseitig next/headers (Client-IP-Header).
+import type { SearchItem, SearchPage } from "@/lib/api";
+import { isRateLimited, parseRetryAfter, readErrorCode } from "@/lib/api-errors";
 import {
   rateLimitRetryText,
   releaseYear,
@@ -19,6 +14,7 @@ import {
   tmdbImageUrl,
   typeLabel,
 } from "@/lib/format";
+import { MAX_QUERY_LENGTH } from "@/lib/search-constants";
 
 import styles from "./SearchSuggestions.module.css";
 
