@@ -4,11 +4,18 @@ import { z } from "zod";
 import { getAuthUser } from "../auth/plugin.js";
 import { parseTitleId } from "../catalog/ids.js";
 import { ApiError } from "../http/errors.js";
-import { getFriendsNowWatching, getNowWatching, getNowWatchingCandidates } from "./service.js";
+import {
+  getFriendsNowWatching,
+  getNowWatching,
+  getNowWatchingCandidates,
+  getTitleFriends,
+} from "./service.js";
 
 export interface NowWatchingRoutesOptions {
   prisma: PrismaClient;
 }
+
+const titleFriendsParams = z.object({ id: z.string().max(32) });
 
 export const setNowWatchingSchema = z.strictObject({
   titleId: z.string().max(32),
@@ -46,6 +53,30 @@ export const nowWatchingRoutes: FastifyPluginAsync<NowWatchingRoutesOptions> = a
   app.get("/friends/now-watching", async (request) => {
     const user = getAuthUser(request);
     return { friends: await getFriendsNowWatching(prisma, user.id) };
+  });
+
+  // «Freunde schauen das auch»: Freunde mit diesem Titel in einer Watchlist.
+  app.get("/titles/:id/friends", async (request) => {
+    const user = getAuthUser(request);
+    const { id } = titleFriendsParams.parse(request.params);
+    const parsed = parseTitleId(id);
+    if (!parsed) {
+      throw new ApiError(
+        400,
+        "VALIDATION_ERROR",
+        "Ungültige Titel-ID (Format movie-123 oder tv-123).",
+      );
+    }
+    const title = await prisma.title.findUnique({
+      where: {
+        type_tmdbId: {
+          type: parsed.type === "tv" ? TitleType.TV : TitleType.MOVIE,
+          tmdbId: parsed.tmdbId,
+        },
+      },
+      select: { id: true },
+    });
+    return { friends: title ? await getTitleFriends(prisma, user.id, title.id) : [] };
   });
 
   app.put("/me/now-watching", async (request) => {

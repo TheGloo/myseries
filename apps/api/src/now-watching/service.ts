@@ -181,3 +181,138 @@ export async function getFriendsNowWatching(
   );
   return entries.filter((entry): entry is FriendNowWatching => entry !== null);
 }
+
+/** Eintrag von «Freunde schauen das auch» (GET /titles/:id/friends). */
+export interface TitleFriend {
+  user: { id: string; username: string; displayName: string; avatarUrl: string | null };
+  /** Bester Status über alle Listen des Freundes: Läuft vor Gesehen vor Geplant. */
+  status: WatchStatus;
+  /** Nur mit Stats-Freigabe: Der Freund hat den Titel als «Schaue ich gerade» gewählt. */
+  isNowWatching: boolean;
+  /** Nur Serien mit Stats-Freigabe: gesehene reguläre Episoden, sonst `null`. */
+  watchedEpisodes: number | null;
+}
+
+const STATUS_RANK: Record<WatchStatus, number> = {
+  [WatchStatus.WATCHING]: 0,
+  [WatchStatus.WATCHED]: 1,
+  [WatchStatus.PLANNED]: 2,
+};
+
+/**
+ * Freunde, die den Titel (interne ID) in einer Watchlist haben und ihre Watchlists für Freunde
+ * freigeben. Fortschritt und «Schaue ich gerade» kommen nur mit Stats-Freigabe dazu.
+ * Sortierung: «Schaue ich gerade», dann nach Status, dann nach Anzeigename.
+ */
+export async function getTitleFriends(
+  prisma: PrismaClient,
+  userId: string,
+  titleId: string,
+): Promise<TitleFriend[]> {
+  const friendships = await prisma.friendship.findMany({
+    where: {
+      status: FriendshipStatus.ACCEPTED,
+      OR: [{ requesterId: userId }, { addresseeId: userId }],
+    },
+    select: { requesterId: true, addresseeId: true },
+  });
+  const friendIds = friendships.map((f) =>
+    f.requesterId === userId ? f.addresseeId : f.requesterId,
+  );
+  if (friendIds.length === 0) {
+    return [];
+  }
+  const [items, title] = await Promise.all([
+    prisma.watchlistItem.findMany({
+      where: { titleId, watchlist: { userId: { in: friendIds } } },
+      select: {
+        status: true,
+        watchlist: {
+          select: {
+            user: {
+              select: {
+                id: true,
+                username: true,
+                displayName: true,
+                avatarUrl: true,
+                profileVisibility: true,
+                watchlistVisibility: true,
+                statsVisibility: true,
+                nowWatchingTitleId: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.title.findUnique({ where: { id: titleId }, select: { type: true } }),
+  ]);
+  const visible = (
+    user: (typeof items)[number]["watchlist"]["user"],
+    area: "watchlists" | "stats",
+  ) =>
+    decideVisibility({
+      isSelf: false,
+      isFriend: true,
+      isAuthenticated: true,
+      profileVisibility: user.profileVisibility,
+      areaVisibility: area === "stats" ? user.statsVisibility : user.watchlistVisibility,
+      area,
+    });
+
+  const byUser = new Map<string, TitleFriend & { stats: boolean }>();
+  for (const item of items) {
+    const user = item.watchlist.user;
+    if (!visible(user, "watchlists")) {
+      continue;
+    }
+    const existing = byUser.get(user.id);
+    if (existing) {
+      if (STATUS_RANK[item.status] < STATUS_RANK[existing.status]) {
+        existing.status = item.status;
+      }
+      continue;
+    }
+    const stats = visible(user, "stats");
+    byUser.set(user.id, {
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        avatarUrl: user.avatarUrl,
+      },
+      status: item.status,
+      isNowWatching: stats && user.nowWatchingTitleId === titleId,
+      watchedEpisodes: null,
+      stats,
+    });
+  }
+
+  const withStats = [...byUser.values()].filter((entry) => entry.stats).map((e) => e.user.id);
+  if (title?.type === TitleType.TV && withStats.length > 0) {
+    const counts = await prisma.episodeProgress.groupBy({
+      by: ["userId"],
+      where: {
+        userId: { in: withStats },
+        episode: { season: { titleId, seasonNumber: { gt: 0 } } },
+      },
+      _count: { _all: true },
+    });
+    const countByUser = new Map(counts.map((row) => [row.userId, row._count._all]));
+    for (const id of withStats) {
+      const entry = byUser.get(id);
+      if (entry) {
+        entry.watchedEpisodes = countByUser.get(id) ?? 0;
+      }
+    }
+  }
+
+  return [...byUser.values()]
+    .sort(
+      (a, b) =>
+        Number(b.isNowWatching) - Number(a.isNowWatching) ||
+        STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
+        a.user.displayName.localeCompare(b.user.displayName, "de"),
+    )
+    .map(({ stats: _stats, ...entry }) => entry);
+}

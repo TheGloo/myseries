@@ -249,4 +249,60 @@ describe.skipIf(!dbReady)("Schaue ich gerade (mit Test-DB)", () => {
     expect(friends[0]?.nowWatching.title.id).toBe("tv-1399");
     expect(JSON.stringify(friends)).not.toContain("@example.com");
   });
+
+  it("zeigt bei «Freunde schauen das auch» Status, Fortschritt und Freigaben", async () => {
+    const show = await createTitle(1399);
+    const users = {
+      bob: await register("bob"),
+      carla: await register("carla"),
+      dora: await register("dora"),
+      erik: await register("erik"),
+    };
+    for (const friend of [users.bob, users.carla, users.dora]) {
+      await prisma.friendship.create({
+        data: {
+          requesterId: alice.id,
+          addresseeId: friend.id,
+          userLowId: alice.id < friend.id ? alice.id : friend.id,
+          userHighId: alice.id < friend.id ? friend.id : alice.id,
+          status: "ACCEPTED",
+          respondedAt: new Date(),
+        },
+      });
+    }
+    // bob: läuft, «Schaue ich gerade», 1 Episode; carla: geplant, Stats verborgen;
+    // dora: Watchlists verborgen; erik: kein Freund.
+    await addToList(users.bob.id, show.id, WatchStatus.WATCHING);
+    await request("PUT", "/me/now-watching", users.bob.token, { titleId: "tv-1399" });
+    await prisma.episodeProgress.create({
+      data: { userId: users.bob.id, episodeId: show.seasons[0]!.episodes[0]!.id },
+    });
+    await addToList(users.carla.id, show.id, WatchStatus.PLANNED);
+    await prisma.user.update({
+      where: { id: users.carla.id },
+      data: { statsVisibility: "NOBODY" },
+    });
+    await addToList(users.dora.id, show.id, WatchStatus.WATCHED);
+    await prisma.user.update({
+      where: { id: users.dora.id },
+      data: { watchlistVisibility: "NOBODY" },
+    });
+    await addToList(users.erik.id, show.id, WatchStatus.WATCHING);
+
+    const response = await request("GET", "/titles/tv-1399/friends", alice.token);
+    expect(response.statusCode).toBe(200);
+    expect(
+      response
+        .json<{ friends: { user: { username: string } }[] }>()
+        .friends.map(({ user, ...rest }) => ({ username: user.username, ...rest })),
+    ).toEqual([
+      { username: "bob", status: "WATCHING", isNowWatching: true, watchedEpisodes: 1 },
+      { username: "carla", status: "PLANNED", isNowWatching: false, watchedEpisodes: null },
+    ]);
+
+    const unknown = await request("GET", "/titles/tv-999/friends", alice.token);
+    expect(unknown.json()).toEqual({ friends: [] });
+    expect((await request("GET", "/titles/x/friends", alice.token)).statusCode).toBe(400);
+    expect((await request("GET", "/titles/tv-1399/friends")).statusCode).toBe(401);
+  });
 });
