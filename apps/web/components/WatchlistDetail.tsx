@@ -135,7 +135,7 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
           <WatchlistEmptyState
             title="Diese Liste ist noch leer."
             action={
-              <Link href="/search" className="btn btn-primary">
+              <Link href="/" className="btn btn-primary">
                 Titel suchen
               </Link>
             }

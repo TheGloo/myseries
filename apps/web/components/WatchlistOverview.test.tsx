@@ -105,7 +105,7 @@ describe("WatchlistOverview", () => {
     render(<WatchlistOverview initial={[]} />);
 
     expect(screen.getByText("Du hast noch keine Listen.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Titel suchen" })).toHaveAttribute("href", "/search");
+    expect(screen.getByRole("link", { name: "Titel suchen" })).toHaveAttribute("href", "/");
     expect(screen.queryByRole("list", { name: "Deine Listen" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Liste anlegen" })).toBeInTheDocument();
   });

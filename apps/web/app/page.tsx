@@ -2,9 +2,22 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SearchForm } from "@/components/SearchForm";
+import { loadSearch, SearchSection } from "@/components/SearchSection";
+import { MAX_QUERY_LENGTH, MAX_SEARCH_PAGE } from "@/lib/search-constants";
 import { getCurrentUser } from "@/lib/session";
 
 import styles from "./page.module.css";
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+function first(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+function parsePage(value: string): number {
+  const page = /^\d+$/.test(value) ? Number(value) : 1;
+  return Math.min(Math.max(page, 1), MAX_SEARCH_PAGE);
+}
 
 /** Linien-Symbole (24×24, dekorativ) für Schnellzugriff und Funktionen. */
 const ICONS: Record<"list" | "bell" | "people", ReactNode> = {
@@ -53,8 +66,19 @@ const FEATURES: { icon: keyof typeof ICONS; title: string; text: string }[] = [
   },
 ];
 
-export default async function HomePage() {
-  const user = await getCurrentUser();
+/**
+ * Startseite und zugleich Suche: Hero mit grossem Suchfeld. Mit `?q=…&page=…` stehen die
+ * Suchergebnisse direkt darunter, ohne Suchbegriff der Schnellzugriff (eingeloggt) bzw. die
+ * Funktionen (Gäste).
+ */
+export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
+  const query = first(params.q).trim().slice(0, MAX_QUERY_LENGTH);
+  const page = parsePage(first(params.page));
+  const [user, outcome] = await Promise.all([
+    getCurrentUser(),
+    query ? loadSearch(query, page) : null,
+  ]);
 
   return (
     <main>
@@ -68,11 +92,13 @@ export default async function HomePage() {
           und schau dir die Profile deiner Freunde an.
         </p>
         <div className={styles.search}>
-          <SearchForm size="large" />
+          <SearchForm size="large" query={query} />
         </div>
       </section>
 
-      {user ? (
+      {query && outcome ? (
+        <SearchSection query={query} outcome={outcome} />
+      ) : user ? (
         <nav aria-label="Schnellzugriff" className={styles.quick}>
           <Link href="/watchlists" className={styles.quickLink}>
             <Icon name="list" />

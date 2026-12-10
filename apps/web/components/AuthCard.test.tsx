@@ -47,6 +47,6 @@ describe("404-Seite", () => {
       screen.getByRole("heading", { level: 1, name: "Seite nicht gefunden" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Zur Startseite" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Zur Suche" })).toHaveAttribute("href", "/search");
+    expect(screen.getByRole("link", { name: "Zur Suche" })).toHaveAttribute("href", "/");
   });
 });

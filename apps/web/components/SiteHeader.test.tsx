@@ -29,7 +29,7 @@ describe("SiteHeader", () => {
     getCurrentUser.mockResolvedValue(null);
     render(await SiteHeader());
 
-    expect(screen.getByRole("link", { name: "Suche" })).toHaveAttribute("href", "/search");
+    expect(screen.getByRole("link", { name: "Suche" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Anmelden" })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: "Registrieren" })).toHaveAttribute(
       "href",

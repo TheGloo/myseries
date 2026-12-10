@@ -1,8 +1,13 @@
-/* Suchseite: Überschrift sowie Leer- und Fehlerzustand als Karte. Nur Tokens. */
+/* Suchergebnisse der Startseite: Überschrift sowie Leer- und Fehlerzustand als Karte. Nur Tokens. */
+
+.section {
+  margin-top: var(--space-6);
+}
 
 .heading {
   margin: 0 0 var(--space-5);
-  font-size: var(--font-size-3xl);
+  font-size: var(--font-size-2xl);
+  overflow-wrap: anywhere;
 }
 
 .state {

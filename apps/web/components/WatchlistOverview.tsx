@@ -111,7 +111,7 @@ export function WatchlistOverview({ initial }: { initial: Watchlist[] }) {
         <WatchlistEmptyState
           title="Du hast noch keine Listen."
           action={
-            <Link href="/search" className="btn btn-primary">
+            <Link href="/" className="btn btn-primary">
               Titel suchen
             </Link>
           }
@@ -223,7 +223,7 @@ export function WatchlistOverview({ initial }: { initial: Watchlist[] }) {
           </ul>
           {allEmpty ? (
             <p className={styles.hint}>
-              Deine Listen sind noch leer. <Link href="/search">Titel suchen</Link> und über die
+              Deine Listen sind noch leer. <Link href="/">Titel suchen</Link> und über die
               Titel-Detailseite hinzufügen.
             </p>
           ) : null}

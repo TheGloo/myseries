@@ -33,19 +33,19 @@ type SuggestState =
 interface SearchSuggestionsProps {
   /** ID des Eingabefelds (für das Label im Formular). */
   inputId: string;
-  /** Vorbelegter Suchbegriff (z. B. auf /search). */
+  /** Vorbelegter Suchbegriff (z. B. auf der Startseite mit ?q=). */
   query?: string;
   inputClassName?: string;
 }
 
 function searchHref(term: string): string {
-  return `/search?${new URLSearchParams({ q: term }).toString()}`;
+  return `/?${new URLSearchParams({ q: term }).toString()}`;
 }
 
 /**
  * Suchfeld als Combobox mit Live-Vorschau: ab 2 Zeichen werden (verzögert um 300 ms) bis zu
  * 6 Treffer über `/api/titles/search` geladen. Ohne JavaScript bleibt es ein normales Feld `q`
- * im GET-Formular auf /search; Enter ohne gewählten Vorschlag schickt das Formular ab.
+ * im GET-Formular auf die Startseite; Enter ohne gewählten Vorschlag schickt das Formular ab.
  */
 export function SearchSuggestions({ inputId, query = "", inputClassName }: SearchSuggestionsProps) {
   const [value, setValue] = useState(query);

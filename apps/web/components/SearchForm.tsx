@@ -8,13 +8,13 @@ interface SearchFormProps {
 }
 
 /**
- * Suchformular (GET auf /search), funktioniert ohne JavaScript. Mit JavaScript zeigt das Feld
+ * Suchformular (GET auf die Startseite `/`, die auch die Ergebnisse zeigt), funktioniert ohne JavaScript. Mit JavaScript zeigt das Feld
  * während der Eingabe eine Live-Vorschau (siehe SearchSuggestions).
  */
 export function SearchForm({ query = "", size = "default" }: SearchFormProps) {
   const className = size === "large" ? `${styles.form} ${styles.large}` : styles.form;
   return (
-    <form action="/search" method="get" role="search" className={className}>
+    <form action="/" method="get" role="search" className={className}>
       <label htmlFor="search-q" className={styles.label}>
         Film oder Serie suchen
       </label>
