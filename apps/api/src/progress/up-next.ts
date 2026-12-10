@@ -34,6 +34,16 @@ export interface UpNextItem {
   airedCount: number;
   /** Letzte Aktivität: zuletzt gesehene Episode oder letzte Änderung am Watchlist-Eintrag. */
   lastActivityAt: string;
+  /** Vom User als «Schaue ich gerade» gewählte Serie (steht immer zuoberst). */
+  isNowWatching: boolean;
+}
+
+export interface UpNextOptions {
+  /**
+   * Nur diese Serie (interne Titel-ID) auswerten, unabhängig von Status und Fortschritt. Ist der
+   * User auf dem aktuellen Stand, kommt die Serie trotzdem zurück (ohne nächste Episode).
+   */
+  titleId?: string;
 }
 
 interface Candidate {
@@ -83,23 +93,36 @@ function later(a: Date, b: Date): Date {
  * - Sortierung: zuerst Serien mit `nextEpisode` nach letzter Aktivität (neueste zuerst), danach
  *   solche mit `upcomingEpisode` nach Termin (früheste zuerst). Höchstens `UP_NEXT_LIMIT`.
  *
- * Drei Abfragen (Einträge, Fortschritt, Episoden der Kandidaten), unabhängig von der Anzahl Serien.
+ * - Die als «Schaue ich gerade» gewählte Serie (`User.nowWatchingTitleId`) steht vor allen anderen
+ *   und hat `isNowWatching: true`.
+ *
+ * Vier Abfragen (Auswahl, Einträge, Fortschritt, Episoden der Kandidaten), unabhängig von der
+ * Anzahl Serien.
  */
 export async function getUpNext(
   prisma: PrismaClient,
   userId: string,
   now: Date = new Date(),
+  options: UpNextOptions = {},
 ): Promise<UpNextItem[]> {
-  const items = await prisma.watchlistItem.findMany({
-    where: { watchlist: { userId }, title: { type: TitleType.TV } },
-    select: {
-      status: true,
-      updatedAt: true,
-      title: {
-        select: { id: true, tmdbId: true, name: true, posterPath: true, backdropPath: true },
+  const single = options.titleId;
+  const [user, items] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { nowWatchingTitleId: true } }),
+    prisma.watchlistItem.findMany({
+      where: {
+        watchlist: { userId },
+        title: single ? { id: single, type: TitleType.TV } : { type: TitleType.TV },
       },
-    },
-  });
+      select: {
+        status: true,
+        updatedAt: true,
+        title: {
+          select: { id: true, tmdbId: true, name: true, posterPath: true, backdropPath: true },
+        },
+      },
+    }),
+  ]);
+  const nowWatchingId = user?.nowWatchingTitleId ?? null;
   if (items.length === 0) {
     return [];
   }
@@ -130,7 +153,7 @@ export async function getUpNext(
   }
 
   const openTitleIds = [...byTitle.values()]
-    .filter((candidate) => !candidate.allWatched)
+    .filter((candidate) => single !== undefined || !candidate.allWatched)
     .map((candidate) => candidate.titleId);
   if (openTitleIds.length === 0) {
     return [];
@@ -157,9 +180,17 @@ export async function getUpNext(
   }
 
   const candidates = [...byTitle.values()]
-    .filter((candidate) => !candidate.allWatched)
-    .filter((candidate) => candidate.watching || hasProgress.has(candidate.titleId))
-    .sort((a, b) => b.lastActivity.getTime() - a.lastActivity.getTime())
+    .filter((candidate) => single !== undefined || !candidate.allWatched)
+    .filter(
+      (candidate) =>
+        single !== undefined || candidate.watching || hasProgress.has(candidate.titleId),
+    )
+    // Die gewählte Serie zuerst, damit sie nie dem Kandidatenlimit zum Opfer fällt.
+    .sort(
+      (a, b) =>
+        Number(b.titleId === nowWatchingId) - Number(a.titleId === nowWatchingId) ||
+        b.lastActivity.getTime() - a.lastActivity.getTime(),
+    )
     .slice(0, UP_NEXT_CANDIDATE_LIMIT);
   if (candidates.length === 0) {
     return [];
@@ -206,21 +237,23 @@ export async function getUpNext(
       }
     });
     const following = list.slice(lastWatchedIndex + 1).find((e) => !watchedIds.has(e.id));
-    if (!following) {
-      continue;
-    }
-    const aired = isAired(following);
-    if (!aired && following.airDate === null) {
+    const aired = following !== undefined && isAired(following);
+    const announced = following !== undefined && !aired && following.airDate !== null;
+    if (!aired && !announced && single === undefined) {
       continue;
     }
     result.push({
       title: candidate.title,
-      nextEpisode: aired ? toEpisode(following) : null,
-      upcomingEpisode: aired ? null : toEpisode(following),
+      nextEpisode: aired && following ? toEpisode(following) : null,
+      upcomingEpisode: announced && following ? toEpisode(following) : null,
       watchedCount,
       airedCount,
       lastActivityAt: candidate.lastActivity.toISOString(),
+      isNowWatching: candidate.titleId === nowWatchingId,
     });
+  }
+  if (single !== undefined) {
+    return result;
   }
 
   // Zuerst Serien mit nächster Episode (bereits nach Aktivität sortiert), dann nach Termin.
@@ -229,5 +262,8 @@ export async function getUpNext(
   const waiting = result
     .filter((item) => item.upcomingEpisode !== null)
     .sort((a, b) => upcomingDate(a).localeCompare(upcomingDate(b)));
-  return [...ready, ...waiting].slice(0, UP_NEXT_LIMIT);
+  const ordered = [...ready, ...waiting];
+  const pinned = ordered.filter((item) => item.isNowWatching);
+  const rest = ordered.filter((item) => !item.isNowWatching);
+  return [...pinned, ...rest].slice(0, UP_NEXT_LIMIT);
 }

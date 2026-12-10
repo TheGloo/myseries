@@ -14,6 +14,7 @@ import {
   watchlistItemSelect,
   watchlistSummaryInclude,
 } from "../watchlists/service.js";
+import { getNowWatching } from "../now-watching/index.js";
 import { computeUserStats } from "./stats.service.js";
 import { resolveVisibleUser, userNotFound } from "./visible-user.js";
 
@@ -84,6 +85,8 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
       canView(prisma, viewerId, user.id, "stats"),
       canView(prisma, viewerId, user.id, "watchlists"),
     ]);
+    // «Schaue ich gerade» verrät Sehgewohnheiten und folgt deshalb der Stats-Freigabe.
+    const nowWatching = stats ? await getNowWatching(prisma, user.id) : null;
     return {
       id: user.id,
       username: user.username,
@@ -93,6 +96,7 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
       relation,
       isSelf: viewerId === user.id,
       can: { stats, watchlists },
+      nowWatching,
     };
   });
 

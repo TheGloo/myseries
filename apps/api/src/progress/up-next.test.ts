@@ -178,6 +178,7 @@ describe.skipIf(!dbReady)("Weiterschauen (GET /me/progress/up-next, mit Test-DB)
           watchedCount: 1,
           airedCount: 3,
           lastActivityAt: watchedAt.toISOString(),
+          isNowWatching: false,
         },
       ],
     });
@@ -317,5 +318,38 @@ describe.skipIf(!dbReady)("Weiterschauen (GET /me/progress/up-next, mit Test-DB)
     }
 
     expect(await getUpNext(prisma, userId, NOW)).toHaveLength(UP_NEXT_LIMIT);
+  });
+
+  it("stellt die als «Schaue ich gerade» gewählte Serie an den Anfang", async () => {
+    const { userId } = await register(alice);
+    const active = await createShow(1, { 1: [PAST, PAST] });
+    const pinned = await createShow(2, { 1: [PAST, FUTURE] });
+    await addToList(userId, active, WatchStatus.WATCHING);
+    await addToList(userId, pinned, WatchStatus.WATCHING);
+    await markWatched(userId, [episode(active, 1, 1)], new Date("2031-01-01T00:00:00Z"));
+    await markWatched(userId, [episode(pinned, 1, 1)]);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { nowWatchingTitleId: pinned.titleId, nowWatchingSince: NOW },
+    });
+
+    const items = await getUpNext(prisma, userId, NOW);
+    expect(next(items)).toEqual([
+      { title: "tv-2", next: null, upcoming: "S1E2" },
+      { title: "tv-1", next: "S1E2", upcoming: null },
+    ]);
+    expect(items.map((item) => item.isNowWatching)).toEqual([true, false]);
+  });
+
+  it("liefert mit `titleId` eine einzelne Serie, auch wenn sie aufgeholt ist", async () => {
+    const { userId } = await register(alice);
+    const show = await createShow(1, { 1: [PAST, PAST] });
+    await addToList(userId, show, WatchStatus.WATCHED);
+    await markWatched(userId, [episode(show, 1, 1), episode(show, 1, 2)]);
+
+    expect(await getUpNext(prisma, userId, NOW)).toEqual([]);
+    const items = await getUpNext(prisma, userId, NOW, { titleId: show.titleId });
+    expect(next(items)).toEqual([{ title: "tv-1", next: null, upcoming: null }]);
+    expect(items[0]).toMatchObject({ watchedCount: 2, airedCount: 2 });
   });
 });
