@@ -11,11 +11,11 @@ import {
 } from "@/lib/users";
 import type { StatusFilter } from "@/lib/watchlists";
 
-import { PosterGrid } from "./PosterGrid";
 import { ProfileNotFound } from "./ProfileNotFound";
 import styles from "./SharedWatchlist.module.css";
 import { watchlistGridItem } from "./watchlist-grid-item";
 import { WatchlistEmptyState } from "./WatchlistEmptyState";
+import { WatchlistGroups } from "./WatchlistGroups";
 import { WatchlistStatusFilter } from "./WatchlistStatusFilter";
 
 interface SharedWatchlistProps {
@@ -119,7 +119,12 @@ export function SharedWatchlist({ username, id, filter }: SharedWatchlistProps) 
           />
         )
       ) : (
-        <PosterGrid ariaLabel="Einträge" items={items.map((item) => watchlistGridItem(item))} />
+        <WatchlistGroups
+          items={items}
+          filter={filter}
+          hrefFor={(value) => sharedWatchlistHref(username, watchlist.id, value)}
+          toGridItem={(item) => watchlistGridItem(item)}
+        />
       )}
     </div>
   );
