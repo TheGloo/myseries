@@ -59,6 +59,24 @@ describe("WatchlistDetail", () => {
     vi.unstubAllGlobals();
   });
 
+  it("lässt nur Gesehenes bewerten und speichert die Sterne", async () => {
+    const fetchMock = mockWatchlistApi(() => ({
+      body: { rating: { stars: 4, ratedAt: "2026-12-10T10:00:00.000Z" } },
+    }));
+    renderDetail();
+
+    expect(screen.getAllByRole("group", { name: /^Bewertung für/ })).toHaveLength(1);
+    const group = screen.getByRole("group", { name: "Bewertung für Dune" });
+    fireEvent.click(within(group).getByRole("button", { name: "4 von 5 Sternen" }));
+
+    expect(
+      await within(group).findByRole("button", { name: "4 von 5 Sternen (entfernen)" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(requestsOf(fetchMock)).toEqual([
+      { method: "PUT", url: "/api/titles/movie-438631/rating", body: { stars: 4 } },
+    ]);
+  });
+
   it("öffnet und schliesst «Per Sprache eintragen»", () => {
     renderDetail();
     fireEvent.click(screen.getByRole("button", { name: "Per Sprache eintragen" }));

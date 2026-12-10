@@ -5,6 +5,7 @@
 
 import type { AuthRequestError } from "@/lib/auth";
 import { requestApi } from "@/lib/auth-client";
+import { readStars } from "@/lib/ratings";
 import type { UpNextEpisode } from "@/lib/up-next";
 import type { WatchStatus } from "@/lib/watchlists";
 
@@ -117,6 +118,8 @@ export interface TitleFriend {
   isNowWatching: boolean;
   /** Nur Serien mit Stats-Freigabe, sonst `null`. */
   watchedEpisodes: number | null;
+  /** Bewertung des Freundes (1–5 Sterne), sonst `null`. */
+  stars: number | null;
 }
 
 const STATUSES: readonly WatchStatus[] = ["PLANNED", "WATCHING", "WATCHED"];
@@ -130,9 +133,11 @@ export async function fetchTitleFriends(titleId: string) {
     return result;
   }
   const raw = Array.isArray(result.data?.friends) ? result.data.friends : [];
-  const friends = (raw as Partial<TitleFriend>[]).filter(
-    (entry): entry is TitleFriend =>
-      typeof entry?.user?.username === "string" && STATUSES.includes(entry.status as WatchStatus),
-  );
+  const friends = (raw as Partial<TitleFriend>[])
+    .filter(
+      (entry): entry is TitleFriend =>
+        typeof entry?.user?.username === "string" && STATUSES.includes(entry.status as WatchStatus),
+    )
+    .map((entry) => ({ ...entry, stars: readStars(entry.stars) }));
   return { ok: true as const, data: friends };
 }

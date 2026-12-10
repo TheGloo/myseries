@@ -49,6 +49,8 @@ export interface WatchlistItem {
   status: WatchStatus;
   addedAt: string;
   updatedAt: string;
+  /** Bewertung des Listeneigentümers (1–5 Sterne); fehlt in manchen Antworten. */
+  stars?: number | null;
   title: {
     /** Öffentliche Titel-ID, z. B. `movie-603` (identisch mit `titleId`). */
     id: string;

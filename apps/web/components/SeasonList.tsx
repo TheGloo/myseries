@@ -12,6 +12,7 @@ import {
   setSeasonWatched,
 } from "@/lib/progress-client";
 import { onProgressChanged } from "@/lib/progress-events";
+import { notifyWatchlistChanged } from "@/lib/watchlist-events";
 
 import styles from "./SeasonList.module.css";
 
@@ -104,6 +105,11 @@ export function SeasonList({ titlePublicId, seasons, loggedIn }: SeasonListProps
         return next;
       });
       setError(progressErrorMessage(result.error));
+      return;
+    }
+    // Erste gesehene Episode: «Deine Bewertung» wird möglich.
+    if (value) {
+      notifyWatchlistChanged(titlePublicId);
     }
   }
 

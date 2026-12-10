@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import { loginUrlFor } from "@/lib/auth";
 import { notifyProgressChanged } from "@/lib/progress-events";
+import { notifyWatchlistChanged } from "@/lib/watchlist-events";
 import { addWatchlistItem, fetchMemberships, fetchWatchlists } from "@/lib/watchlist-client";
 import {
   isWatchStatus,
@@ -106,6 +107,7 @@ export function WatchlistButton({ titlePublicId, loggedIn }: WatchlistButtonProp
       },
     ]);
     setNotice(`Zu «${list.name}» hinzugefügt.`);
+    notifyWatchlistChanged(titlePublicId);
     // Serie als gesehen: Die API hat die ausgestrahlten Episoden abgehakt (MYS-73).
     if (item.status === "WATCHED" && titlePublicId.startsWith("tv-")) {
       notifyProgressChanged(titlePublicId);

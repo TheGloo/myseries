@@ -197,7 +197,11 @@ describe("UserProfile", () => {
     expect(progress).toHaveAttribute("max", "73");
 
     expect(screen.queryByRole("heading", { name: "Vergleich" })).not.toBeInTheDocument();
-    expect(requestedUrls(fetchMock)).toEqual(["/api/users/anna/profile", "/api/users/anna/stats"]);
+    expect(requestedUrls(fetchMock)).toEqual([
+      "/api/users/anna/profile",
+      "/api/users/anna/stats",
+      "/api/users/anna/ratings",
+    ]);
   });
 
   it("zeigt auf der Freundesseite den Vergleich mit den eigenen Stats", async () => {
@@ -235,6 +239,7 @@ describe("UserProfile", () => {
     expect(requestedUrls(fetchMock).sort()).toEqual([
       "/api/users/anna/stats",
       "/api/users/bruno/profile",
+      "/api/users/bruno/ratings",
       "/api/users/bruno/stats",
       "/api/users/bruno/watchlists",
     ]);
@@ -256,6 +261,7 @@ describe("UserProfile", () => {
       "/api/users/bruno/profile",
       "/api/users/bruno/stats",
       "/api/users/bruno/watchlists",
+      "/api/users/bruno/ratings",
     ]);
   });
 
@@ -427,7 +433,56 @@ describe("UserProfile", () => {
       "/watchlists",
     );
     expect(screen.queryByRole("list", { name: "Watchlists" })).not.toBeInTheDocument();
-    expect(requestedUrls(fetchMock)).toEqual(["/api/users/anna/profile"]);
+    expect(requestedUrls(fetchMock)).toEqual([
+      "/api/users/anna/profile",
+      "/api/users/anna/ratings",
+    ]);
+  });
+
+  it("zeigt freigegebene Bewertungen mit Durchschnitt und Sternen", async () => {
+    mockRoutes({
+      "/api/users/bruno/profile": {
+        body: { ...brunoProfile, can: { stats: false, watchlists: true } },
+      },
+      "/api/users/bruno/watchlists": { body: [] },
+      "/api/users/bruno/ratings": {
+        body: {
+          total: 2,
+          average: 3.5,
+          ratings: [
+            {
+              stars: 5,
+              ratedAt: "2026-12-01T10:00:00.000Z",
+              title: {
+                id: "movie-603",
+                type: "movie",
+                name: "Matrix",
+                posterPath: null,
+                releaseDate: "1999-03-31",
+              },
+            },
+            {
+              stars: 2,
+              ratedAt: "2026-11-01T10:00:00.000Z",
+              title: { id: "tv-1", type: "tv", name: "Serie", posterPath: null, releaseDate: null },
+            },
+          ],
+        },
+      },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("heading", { name: "Bewertungen" })).toBeInTheDocument();
+    expect(screen.getByText(/2 Bewertungen/)).toHaveTextContent("im Schnitt");
+    expect(screen.getByText("3.5")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Bewertungen von Bruno Beispiel" });
+    expect(within(list).getByRole("link", { name: /Matrix/ })).toHaveAttribute(
+      "href",
+      "/titles/movie-603",
+    );
+    expect(within(list).getByRole("img", { name: "5 von 5 Sternen" })).toBeInTheDocument();
+    expect(within(list).getByRole("img", { name: "2 von 5 Sternen" })).toBeInTheDocument();
   });
 
   it("zeigt ohne Stats-Freigabe keinen Stats-Bereich und lädt keine Stats", async () => {

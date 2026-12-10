@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { fetchTitleFriends, type TitleFriend } from "@/lib/now-watching";
+import { formatAverage } from "@/lib/ratings";
 import { profileHref } from "@/lib/users";
 import { WATCH_STATUS_LABELS } from "@/lib/watchlists";
 
 import { Avatar } from "./Avatar";
+import { Stars } from "./StarRating";
 import styles from "./TitleFriends.module.css";
 
 /** Status eines Freundes in Worten, z. B. «schaut gerade · 12 Episoden». */
@@ -44,6 +46,9 @@ export function TitleFriends({ titleId }: { titleId: string }) {
     return null;
   }
 
+  const rated = friends.flatMap((friend) => (friend.stars ? [friend.stars] : []));
+  const average = rated.length > 0 ? rated.reduce((sum, n) => sum + n, 0) / rated.length : null;
+
   return (
     <section aria-labelledby="titel-freunde" className={styles.section}>
       <h2 id="titel-freunde" className={styles.heading}>
@@ -51,6 +56,15 @@ export function TitleFriends({ titleId }: { titleId: string }) {
           ? "1 Freund hat das auf der Liste"
           : `${friends.length} Freunde haben das auf der Liste`}
       </h2>
+      {average !== null ? (
+        <p className={styles.average}>
+          <Stars stars={Math.round(average)} />{" "}
+          <span>
+            Im Schnitt {formatAverage(average)} Sterne (
+            {rated.length === 1 ? "1 Bewertung" : `${rated.length} Bewertungen`})
+          </span>
+        </p>
+      ) : null}
       <ul className={styles.list}>
         {friends.map((friend) => (
           <li key={friend.user.id}>
@@ -67,7 +81,15 @@ export function TitleFriends({ titleId }: { titleId: string }) {
               />
               <span className={styles.text}>
                 <span className={styles.name}>{friend.user.displayName}</span>
-                <span className={styles.status}>{describe(friend)}</span>
+                <span className={styles.status}>
+                  {describe(friend)}
+                  {friend.stars ? (
+                    <>
+                      {" · "}
+                      <Stars stars={friend.stars} />
+                    </>
+                  ) : null}
+                </span>
               </span>
             </Link>
           </li>
