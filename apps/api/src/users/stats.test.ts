@@ -366,10 +366,22 @@ describe.skipIf(!dbReady)("Stats (mit Test-DB)", () => {
       });
       try {
         await client.$connect();
+        // Prisma meldet query-Events asynchron, teils erst nach dem Auflösen der Abfrage. Vor dem
+        // Zählen warten, bis 50 ms lang kein Event mehr kommt, sonst landet ein spätes Event im
+        // nächsten Durchlauf (z. B. 3 statt 4 und danach 5 statt 4).
+        const settle = async () => {
+          let seen = -1;
+          while (seen !== queries) {
+            seen = queries;
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+        };
         const countQueries = async (userId: string) => {
-          queries = 0;
+          await settle();
+          const before = queries;
           const stats = await computeUserStats(client, userId, NOW);
-          return { queries, stats };
+          await settle();
+          return { queries: queries - before, stats };
         };
         await countQueries(owner.id); // Aufwärmen
         const small = await countQueries(friend.id);
