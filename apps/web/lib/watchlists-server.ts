@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 
 import { apiBaseUrl } from "@/lib/api";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
+import { serverClientIpHeaders } from "@/lib/client-ip-headers";
 import type { Watchlist, WatchlistItem } from "@/lib/watchlists";
 
 /**
@@ -18,10 +19,12 @@ async function getWithSession<T>(path: string): Promise<ServerResult<T>> {
   if (!token) {
     return null;
   }
+  const ipHeaders = await serverClientIpHeaders();
   let response: Response;
   try {
     response = await fetch(`${apiBaseUrl()}${path}`, {
       headers: {
+        ...ipHeaders,
         accept: "application/json",
         cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
       },

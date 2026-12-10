@@ -540,6 +540,7 @@ setzen bzw. nicht relevant.
 | `TRACKER_CONCURRENCY`       | –   | ✓      | –      | optional, Default `2`                                   | `2`                                   |
 | `TRACKER_DELAY_MS`          | –   | ✓      | –      | optional, Default `250`                                 | `250`                                 |
 | `API_URL`                   | –   | –      | ✓      | Pflicht (Build und Laufzeit)                            | `https://myseries-api.up.railway.app` |
+| `PROXY_SECRET`              | ✓   | –      | ✓      | optional, in api und Vercel identisch                   | `<zufallswert-mind-32-zeichen>`       |
 
 Erläuterungen:
 
@@ -556,6 +557,13 @@ Erläuterungen:
   nicht die IP eines Proxys zählen. Der Weg ist Browser → Vercel (Rewrite) → Railway-Edge → API,
   daher `2`. Nicht `true` setzen, sonst würde ein vom Client gefälschter `X-Forwarded-For`-Header
   übernommen. Den Wert nach dem ersten Deploy anhand der protokollierten Request-IPs prüfen.
+- **`PROXY_SECRET`** (Web: `apps/web/lib/client-ip-headers.ts`): Ist es gesetzt, sendet das Web bei
+  jeder Anfrage an die API (Rewrite `/api/*` über den Next-Proxy sowie serverseitige Aufrufe) die
+  Client-IP in `x-myseries-client-ip` (erste Adresse aus dem `X-Forwarded-For` von Vercel) und das
+  Secret in `x-myseries-proxy-secret`. Vom Browser gesendete Werte dieser Header entfernt der Proxy
+  immer. Der Wert muss in der API identisch gesetzt sein (Vercel und Railway-Dienst `api`), z. B.
+  mit `openssl rand -base64 48` erzeugen. Nur serverseitig: keine `NEXT_PUBLIC_`-Variante, nie
+  loggen. Ohne `PROXY_SECRET` setzt das Web keinen der beiden Header.
 - **`COOKIE_SECURE`** nur lokal über HTTP auf `false` setzen; in Produktion weglassen oder `true`.
 - **`NODE_ENV`** auf Vercel nicht setzen, Vercel und Next setzen ihn selbst.
 - **`PORT`** setzt Railway automatisch für die API; der Worker öffnet keinen Port.

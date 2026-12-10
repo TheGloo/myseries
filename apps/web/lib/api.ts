@@ -1,3 +1,5 @@
+import { serverClientIpHeaders } from "@/lib/client-ip-headers";
+
 /**
  * Zugriff auf die MySeries-API (apps/api) aus Server Components.
  * Die Web-App spricht nie direkt mit TMDB; alle Katalogdaten kommen über die API.
@@ -107,10 +109,12 @@ export function apiBaseUrl(): string {
 async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl()}${path}`, {
-      headers: { accept: "application/json" },
-      ...init,
-    });
+    const headers = new Headers(init?.headers);
+    headers.set("accept", "application/json");
+    for (const [name, value] of Object.entries(await serverClientIpHeaders())) {
+      headers.set(name, value);
+    }
+    response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers });
   } catch (error) {
     throw new ApiError(0, `API nicht erreichbar: ${describeFetchError(error)}`);
   }
