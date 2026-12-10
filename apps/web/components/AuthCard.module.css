@@ -96,6 +96,18 @@
   }
 }
 
+/* Niedrige Fenster: weniger Leerraum um die Karte, damit kurze Formulare wie das Login ohne
+ * Scrollbalken ins Fenster passen. */
+@media (min-width: 480px) and (max-height: 900px) {
+  .page {
+    padding-block: var(--space-6);
+  }
+
+  .card {
+    padding-block: var(--space-6);
+  }
+}
+
 @media (forced-colors: active) {
   .brand {
     background: none;

@@ -91,6 +91,11 @@ Innenbereich der Fusszeile (`SiteFooter .inner`) nutzen alle `max-width: var(--c
 und als seitlichen Innenabstand `var(--page-gutter)`, damit ihre Kanten auf jeder Breite bündig
 sind. Der Deckel von 2000px greift nur auf Ultrawide-Monitoren.
 
+Sticky Footer: `body` ist eine Flex-Spalte mit `min-height: 100dvh` (Fallback `100vh`), `main` hat
+`flex: 1`. Auf kurzen Seiten steht die Fusszeile so am unteren Fensterrand, ohne Scrollbalken. Die
+Fusszeile ist bewusst kompakt (einzeilig ab 768px, kein Aussenabstand oben; den Abstand liefert
+der Innenabstand von `main`), damit Seiten, die knapp ins Fenster passen, nicht scrollen.
+
 Seiten setzen keine eigene Seitenbreite: Titel-Detail, Profil, Freunde, Watchlists und Startseite
 nutzen die volle Inhaltsbreite und verteilen Karten bzw. Listen auf breiten Screens mehrspaltig
 (Freundeslisten ab 1024px als Raster mit mind. 22rem, Watchlist-Übersicht 3/4/5 Spalten ab
