@@ -452,6 +452,10 @@ Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMD
   Änderungen werden optimistisch angezeigt und bei einem Fehler mit Meldung zurückgesetzt.
 - Bilder kommen von `image.tmdb.org` (`images.remotePatterns` in `next.config.ts`).
 - Die TMDB-Attribution (Logo `public/tmdb-logo.svg` und Hinweistext) steht im Footer des Layouts.
+- Installierbar als App: Web-App-Manifest `app/manifest.ts` (ausgeliefert als
+  `/manifest.webmanifest`, `display: standalone`), Icons in `public/icons/` (192/512 px,
+  maskierbar), Favicon `app/icon.svg` und iOS-Icon `app/apple-icon.png`. Kein Service Worker, damit
+  keine Seiten mit Login-Daten offline im Cache landen.
 
 ## Deployment
 
