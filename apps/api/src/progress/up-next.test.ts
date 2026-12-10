@@ -145,7 +145,10 @@ describe.skipIf(!dbReady)("Weiterschauen (GET /me/progress/up-next, mit Test-DB)
     const { token, userId } = await register(alice);
     const show = await createShow(1399, { 1: ["2011-04-17", "2011-04-24", "2011-05-01"] });
     await addToList(userId, show, WatchStatus.WATCHING);
-    await markWatched(userId, [episode(show, 1, 1)]);
+    // Die Route rechnet mit der echten Uhrzeit: Die Episode gilt erst nach dem Anlegen des
+    // Eintrags als gesehen, damit sie sicher die letzte Aktivität ist (nicht `updatedAt`).
+    const watchedAt = new Date(Date.now() + 1000);
+    await markWatched(userId, [episode(show, 1, 1)], watchedAt);
 
     const response = await app.inject({
       method: "GET",
@@ -174,7 +177,7 @@ describe.skipIf(!dbReady)("Weiterschauen (GET /me/progress/up-next, mit Test-DB)
           upcomingEpisode: null,
           watchedCount: 1,
           airedCount: 3,
-          lastActivityAt: NOW.toISOString(),
+          lastActivityAt: watchedAt.toISOString(),
         },
       ],
     });
