@@ -71,6 +71,22 @@ describe("SearchSuggestions", () => {
     vi.unstubAllGlobals();
   });
 
+  it("fokussiert das Feld, wenn die Seite mit dem Anker #suche geöffnet wird", () => {
+    window.history.replaceState(null, "", "/#suche");
+    render(<SearchForm size="large" />);
+
+    expect(screen.getByRole("search")).toHaveAttribute("id", "suche");
+    expect(input()).toHaveFocus();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("fokussiert das Feld ohne Anker nicht", () => {
+    window.history.replaceState(null, "", "/");
+    render(<SearchForm size="large" />);
+
+    expect(input()).not.toHaveFocus();
+  });
+
   it("rendert ein Combobox-Feld im GET-Formular mit name=q und ARIA-Attributen", () => {
     render(<SearchForm query="matrix" />);
 

@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { SEARCH_HREF, SEARCH_INPUT_ID } from "@/lib/search-constants";
 import type { Theme } from "@/lib/theme";
 import { profileHref } from "@/lib/users";
 
@@ -64,8 +65,9 @@ export function SiteHeaderNav({ user, theme }: SiteHeaderNavProps) {
 
   const close = () => setOpen(false);
 
-  // Die Suche ist Teil der Startseite: «Suche» führt wie der Schriftzug auf `/`.
-  const mainLinks: NavLink[] = [{ href: "/", label: "Suche" }];
+  // Die Suche ist Teil der Startseite: «Suche» führt wie der Schriftzug auf `/` und setzt dort
+  // zusätzlich den Fokus ins Suchfeld (Anker `#suche`).
+  const mainLinks: NavLink[] = [{ href: SEARCH_HREF, label: "Suche", match: ["/"] }];
   const accountLinks: NavLink[] = [];
   if (user) {
     mainLinks.push(
@@ -96,7 +98,14 @@ export function SiteHeaderNav({ user, theme }: SiteHeaderNavProps) {
           href={href}
           className={styles.link}
           aria-current={active ? "page" : undefined}
-          onClick={close}
+          onClick={() => {
+            close();
+            // Schon auf der Startseite: Das Feld ist da, also direkt fokussieren. Von anderen
+            // Seiten aus übernimmt das SearchSuggestions anhand des Ankers nach dem Laden.
+            if (href === SEARCH_HREF) {
+              document.getElementById(SEARCH_INPUT_ID)?.focus();
+            }
+          }}
         >
           {label}
         </Link>

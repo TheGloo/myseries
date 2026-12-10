@@ -1,3 +1,5 @@
+import { SEARCH_ANCHOR, SEARCH_INPUT_ID } from "@/lib/search-constants";
+
 import styles from "./SearchForm.module.css";
 import { SearchSuggestions } from "./SearchSuggestions";
 
@@ -8,14 +10,16 @@ interface SearchFormProps {
 }
 
 /**
- * Suchformular (GET auf die Startseite `/`, die auch die Ergebnisse zeigt), funktioniert ohne JavaScript. Mit JavaScript zeigt das Feld
- * während der Eingabe eine Live-Vorschau (siehe SearchSuggestions).
+ * Suchformular (GET auf die Startseite `/`, die auch die Ergebnisse zeigt), funktioniert ohne
+ * JavaScript. Mit JavaScript zeigt das Feld während der Eingabe eine Live-Vorschau (siehe
+ * SearchSuggestions). Das Formular trägt den Anker `#suche`: Der Nav-Link «Suche» führt dorthin
+ * und setzt den Fokus ins Feld.
  */
 export function SearchForm({ query = "", size = "default" }: SearchFormProps) {
   const className = size === "large" ? `${styles.form} ${styles.large}` : styles.form;
   return (
-    <form action="/" method="get" role="search" className={className}>
-      <label htmlFor="search-q" className={styles.label}>
+    <form id={SEARCH_ANCHOR} action="/" method="get" role="search" className={className}>
+      <label htmlFor={SEARCH_INPUT_ID} className={styles.label}>
         Film oder Serie suchen
       </label>
       <span className={styles.icon} aria-hidden="true">
@@ -36,8 +40,9 @@ export function SearchForm({ query = "", size = "default" }: SearchFormProps) {
       {/* key: Bei Navigation zu einem anderen ?q= (z. B. Zurück) wird das Feld neu vorbelegt. */}
       <SearchSuggestions
         key={query}
-        inputId="search-q"
+        inputId={SEARCH_INPUT_ID}
         query={query}
+        focusOnHash={SEARCH_ANCHOR}
         inputClassName={styles.input}
       />
       <button type="submit" className={`btn btn-primary ${styles.button}`}>

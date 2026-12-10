@@ -36,6 +36,8 @@ interface SearchSuggestionsProps {
   /** Vorbelegter Suchbegriff (z. B. auf der Startseite mit ?q=). */
   query?: string;
   inputClassName?: string;
+  /** Steht dieser Anker in der URL (z. B. `/#suche`), bekommt das Feld beim Laden den Fokus. */
+  focusOnHash?: string;
 }
 
 function searchHref(term: string): string {
@@ -47,13 +49,19 @@ function searchHref(term: string): string {
  * 6 Treffer über `/api/titles/search` geladen. Ohne JavaScript bleibt es ein normales Feld `q`
  * im GET-Formular auf die Startseite; Enter ohne gewählten Vorschlag schickt das Formular ab.
  */
-export function SearchSuggestions({ inputId, query = "", inputClassName }: SearchSuggestionsProps) {
+export function SearchSuggestions({
+  inputId,
+  query = "",
+  inputClassName,
+  focusOnHash,
+}: SearchSuggestionsProps) {
   const [value, setValue] = useState(query);
   const [touched, setTouched] = useState(false);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<SuggestState>({ status: "idle" });
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const baseId = useId();
   const listboxId = `${baseId}-listbox`;
@@ -61,6 +69,13 @@ export function SearchSuggestions({ inputId, query = "", inputClassName }: Searc
 
   const term = value.trim();
   const eligible = term.length >= SUGGEST_MIN_LENGTH;
+
+  // Über den Nav-Link «Suche» (`/#suche`) geöffnet: Fokus direkt ins Feld.
+  useEffect(() => {
+    if (focusOnHash && window.location.hash === `#${focusOnHash}`) {
+      inputRef.current?.focus();
+    }
+  }, [focusOnHash]);
 
   // Vorschau laden: erst nach einer Eingabe, verzögert; veraltete Anfragen werden abgebrochen.
   useEffect(() => {
@@ -185,6 +200,7 @@ export function SearchSuggestions({ inputId, query = "", inputClassName }: Searc
       }}
     >
       <input
+        ref={inputRef}
         id={inputId}
         type="search"
         name="q"
