@@ -18,7 +18,13 @@ export function SearchForm({ query = "", size = "default" }: SearchFormProps) {
       <label htmlFor="search-q" className={styles.label}>
         Film oder Serie suchen
       </label>
-      <SearchSuggestions inputId="search-q" query={query} inputClassName={styles.input} />
+      {/* key: Bei Navigation zu einem anderen ?q= (z. B. Zurück) wird das Feld neu vorbelegt. */}
+      <SearchSuggestions
+        key={query}
+        inputId="search-q"
+        query={query}
+        inputClassName={styles.input}
+      />
       <button type="submit" className={`btn btn-primary ${styles.button}`}>
         Suchen
       </button>
