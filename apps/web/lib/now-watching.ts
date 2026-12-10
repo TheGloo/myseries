@@ -85,3 +85,26 @@ export function nowWatchingErrorMessage(error: AuthRequestError): string {
       return "Die Auswahl konnte nicht gespeichert werden. Bitte versuche es später erneut.";
   }
 }
+
+/** Eintrag von GET /friends/now-watching. */
+export interface FriendNowWatching {
+  user: { id: string; username: string; displayName: string; avatarUrl: string | null };
+  nowWatching: NowWatching;
+}
+
+/** Lädt «Freunde schauen gerade» und verwirft Einträge mit unerwarteter Form. */
+export async function fetchFriendsNowWatching() {
+  const result = await requestApi<{ friends?: unknown } | null>("GET", "/api/friends/now-watching");
+  if (!result.ok) {
+    return result;
+  }
+  const raw = Array.isArray(result.data?.friends) ? result.data.friends : [];
+  const friends: FriendNowWatching[] = [];
+  for (const entry of raw as Partial<FriendNowWatching>[]) {
+    const nowWatching = readNowWatching(entry?.nowWatching);
+    if (entry?.user && typeof entry.user.username === "string" && nowWatching) {
+      friends.push({ user: entry.user, nowWatching });
+    }
+  }
+  return { ok: true as const, data: friends };
+}

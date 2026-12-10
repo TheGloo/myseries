@@ -1,0 +1,126 @@
+/* «Freunde schauen gerade»: Karten mit Poster, Freund und Serie. Auf dem Handy horizontal
+ * scrollbar, auf breiten Screens als Raster. Nur Tokens. */
+
+.section {
+  margin: var(--space-6) 0;
+  min-width: 0;
+}
+
+.heading {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-xl);
+}
+
+.empty {
+  margin: 0;
+}
+
+.list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(16rem, 80%);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+
+.card {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--color-surface-2) 85%, var(--color-accent)) 0%,
+    var(--color-surface) 65%
+  );
+  box-shadow: var(--shadow-sm);
+  scroll-snap-align: start;
+}
+
+.posterLink {
+  flex: none;
+}
+
+.poster,
+.placeholder {
+  display: block;
+  width: 4rem;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.placeholder {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.friend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.friend:hover .friendName {
+  text-decoration: underline;
+}
+
+.friendName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  line-height: var(--line-height-tight);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.title:hover {
+  text-decoration: underline;
+}
+
+.progress {
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  .heading {
+    font-size: var(--font-size-2xl);
+  }
+
+  .list {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+}

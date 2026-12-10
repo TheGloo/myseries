@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ContinueWatching } from "@/components/ContinueWatching";
+import { FriendsWatching } from "@/components/FriendsWatching";
 import { SearchForm } from "@/components/SearchForm";
 import { loadSearch, SearchSection } from "@/components/SearchSection";
 import { loadTrending, TrendingSection } from "@/components/TrendingSection";
@@ -136,6 +137,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       ) : user ? (
         <>
           {upNext && upNext.length > 0 ? <ContinueWatching initialItems={upNext} /> : null}
+          <FriendsWatching hideWhenEmpty />
           <nav aria-label="Schnellzugriff" className={styles.quick}>
             <Link href="/watchlists" className={styles.quickLink}>
               <Icon name="list" />

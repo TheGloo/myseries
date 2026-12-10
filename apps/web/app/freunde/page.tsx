@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { FriendsManager } from "@/components/FriendsManager";
+import { FriendsWatching } from "@/components/FriendsWatching";
 import { loginUrlFor } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
 
@@ -20,6 +21,7 @@ export default async function FriendsPage() {
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>Freunde</h1>
+      <FriendsWatching />
       <FriendsManager />
     </main>
   );
