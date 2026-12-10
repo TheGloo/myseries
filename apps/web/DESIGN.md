@@ -43,18 +43,24 @@ Fundament für alle Seiten von `apps/web`. Tokens und Basis-Stile stehen in
 
 ### Themenunabhängig
 
-| Gruppe        | Tokens                                                                                         |
-| ------------- | ---------------------------------------------------------------------------------------------- |
-| Schrift       | `--font-sans` (Systemschriften), `--font-mono`, `--line-height` (1.5)                          |
-| Schriftgrösse | `--font-size-xs` 0.75rem, `-sm` 0.875rem, `-md` 1rem, `-lg` 1.25rem, `-xl` 1.5rem, `-2xl` 2rem |
-| Abstände      | `--space-1` 0.25rem, `-2` 0.5rem, `-3` 0.75rem, `-4` 1rem, `-5` 1.5rem, `-6` 2rem, `-7` 3rem   |
-| Radien        | `--radius-sm` 4px, `--radius-md` 6px, `--radius-lg` 12px, `--radius-full` 999px                |
-| Schatten      | `--shadow-sm`, `--shadow-md`, `--shadow-lg`                                                    |
-| Layout        | `--content-max-width` 1100px, `--focus-ring-width` 3px                                         |
-| Breakpoints   | `--bp-sm` 480px, `--bp-md` 768px, `--bp-lg` 1024px, `--bp-xl` 1280px                           |
+| Gruppe        | Tokens                                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| Schrift       | `--font-sans` (Systemschriften), `--font-mono`, `--line-height` (1.5)                                      |
+| Schriftgrösse | `--font-size-xs` 0.75rem, `-sm` 0.875rem, `-md` 1rem, `-lg` 1.25rem, `-xl` 1.5rem, `-2xl` 2rem             |
+| Abstände      | `--space-1` 0.25rem, `-2` 0.5rem, `-3` 0.75rem, `-4` 1rem, `-5` 1.5rem, `-6` 2rem, `-7` 3rem               |
+| Radien        | `--radius-sm` 4px, `--radius-md` 6px, `--radius-lg` 12px, `--radius-full` 999px                            |
+| Schatten      | `--shadow-sm`, `--shadow-md`, `--shadow-lg`                                                                |
+| Layout        | `--content-max-width` 2000px, `--page-gutter` clamp(space-4, 4vw, space-7), `--focus-ring-width` 3px       |
+| Breakpoints   | `--bp-sm` 480px, `--bp-md` 768px, `--bp-lg` 1024px, `--bp-xl` 1280px, `--bp-2xl` 1600px, `--bp-3xl` 1920px |
 
 Zusätzlich gibt es `--theme-preview-bordeaux` und `--theme-preview-toxic` (feste Verläufe
 primary | accent des Zielthemas) für die Vorschau-Kreise im `ThemeSwitcher`.
+
+Das Grundlayout ist fluid: `main`, die Leiste der Kopfzeile (`SiteHeader .bar`) und der
+Innenbereich der Fusszeile (`SiteFooter .inner`) nutzen alle `max-width: var(--content-max-width)`
+und als seitlichen Innenabstand `var(--page-gutter)`, damit ihre Kanten auf jeder Breite bündig
+sind. Der Deckel von 2000px greift nur auf Ultrawide-Monitoren. Seiten, die eine lesbare
+Textbreite brauchen (z. B. Profil, Freunde), begrenzen ihren Inhalt selbst.
 
 Breakpoints sind nur dokumentierte Werte: Custom Properties funktionieren in `@media` nicht, daher
 die Zahl direkt schreiben, z. B. `@media (min-width: 768px)`.
@@ -129,7 +135,7 @@ import { tmdbImageUrl } from "@/lib/format";
 
 - Rendert `<ul>`/`<li>` mit je einem Link (Poster, Titel, optional Untertitel). `ariaLabel`
   beschriftet die Liste; eine leere `items`-Liste ergibt eine leere Liste.
-- Spalten: 2 (Handy), 3 ab 480px, 4 ab 768px, 5 ab 1024px, 6 ab 1280px.
+- Spalten: 2 (Handy), 3 ab 480px, 4 ab 768px, 5 ab 1024px, 6 ab 1280px, 7 ab 1600px, 8 ab 1920px.
 - Poster im Seitenverhältnis 2:3 über `next/image` (`fill`, `loading="lazy"`, alt = Titel).
   `posterUrl` muss eine vollständige URL auf `image.tmdb.org` sein (siehe `images.remotePatterns`
   in `next.config.ts`), am einfachsten über `tmdbImageUrl(path, "w342")`.

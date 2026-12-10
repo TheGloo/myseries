@@ -1,4 +1,4 @@
-/* Poster-Raster: 2 Spalten auf dem Handy, steigend bis 6 auf dem Desktop (Breakpoints aus DESIGN.md). */
+/* Poster-Raster: 2 Spalten auf dem Handy, steigend bis 8 auf grossen Bildschirmen (Breakpoints aus DESIGN.md). */
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -30,6 +30,18 @@
 @media (min-width: 1280px) {
   .grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1600px) {
+  .grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1920px) {
+  .grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 

@@ -19,13 +19,15 @@ function columnsByBreakpoint(): Map<number, number> {
 }
 
 describe("PosterGrid.module.css", () => {
-  it("steigert die Spalten von 2 (Handy) bis 6 (Desktop) an den Breakpoints aus DESIGN.md", () => {
+  it("steigert die Spalten von 2 (Handy) bis 8 (1920px) an den Breakpoints aus DESIGN.md", () => {
     expect([...columnsByBreakpoint().entries()]).toEqual([
       [0, 2],
       [480, 3],
       [768, 4],
       [1024, 5],
       [1280, 6],
+      [1600, 7],
+      [1920, 8],
     ]);
   });
 
