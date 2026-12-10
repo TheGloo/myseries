@@ -327,6 +327,45 @@ describe("Titel-Detailseite", () => {
     expect(missing).toHaveTextContent("Laufzeit: –");
   });
 
+  it("zeigt «Wo schauen?» mit den Angeboten aus der API", async () => {
+    const fetchMock = mockApi((url) =>
+      url.pathname.endsWith("/providers")
+        ? {
+            body: {
+              region: "CH",
+              link: "https://www.themoviedb.org/movie/603/watch?locale=CH",
+              flatrate: [{ id: 8, name: "Netflix", logoPath: null }],
+              free: [],
+              ads: [],
+              rent: [],
+              buy: [],
+            },
+          }
+        : { body: movieFixture },
+    );
+
+    await renderTitle("movie-603");
+
+    const section = screen.getByRole("region", { name: "Wo schauen?" });
+    expect(within(section).getByRole("list", { name: "Im Abo" })).toHaveTextContent("Netflix");
+    expect(fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname)).toContain(
+      "/titles/movie-603/providers",
+    );
+  });
+
+  it("lässt «Wo schauen?» weg, wenn die Angebote nicht verfügbar sind", async () => {
+    mockApi((url) =>
+      url.pathname.endsWith("/providers")
+        ? { status: 502, body: { error: { code: "TMDB_UNAVAILABLE" } } }
+        : { body: movieFixture },
+    );
+
+    await renderTitle("movie-603");
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("The Matrix");
+    expect(screen.queryByRole("region", { name: "Wo schauen?" })).not.toBeInTheDocument();
+  });
+
   it("löst bei unbekannter ID die 404-Seite aus", async () => {
     mockApi(() => ({ status: 404, body: { message: "Titel nicht gefunden" } }));
 

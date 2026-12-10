@@ -289,6 +289,10 @@ Format `movie-<tmdbId>` bzw. `tv-<tmdbId>`.
   Personen) als `{ results }` im Format der Suche, höchstens 20. Die Liste bleibt 3 Stunden im
   Speicher der API. Ist TMDB danach nicht erreichbar, gilt der alte Stand weiter, ohne Stand `502`;
   nach einem Fehler wird TMDB frühestens nach 5 Minuten erneut gefragt.
+- `GET /titles/:id/providers`: «Wo schauen?», Angebote in der TMDB-Region (`TMDB_REGION`, Default
+  `CH`; Daten von JustWatch) als `{ region, link, flatrate, free, ads, rent, buy }`, je Liste
+  `{ id, name, logoPath }` nach TMDB-Priorität. Je Titel 12 Stunden im Speicher (höchstens 1000
+  Titel), Rate-Limit 120/min pro IP. Unbekannter Titel `404`, TMDB nicht erreichbar `502`.
 - `GET /titles/:id`: liefert den Titel aus der DB, solange `fetchedAt` jünger als
   `TITLE_CACHE_TTL_HOURS` (Default 24) ist. Sonst wird TMDB abgefragt und Title/Season/Episode in
   einer Transaktion aktualisiert (entfallene Staffeln/Episoden werden gelöscht). Ist TMDB dann nicht
@@ -496,7 +500,9 @@ Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMD
 - `/` ohne Suche: «Im Trend» ganz unten für alle (GET `/titles/trending`, 5 s Timeout) als
   waagrecht scrollende Poster-Reihe; bei einem Fehler oder ohne Daten fällt der Abschnitt weg.
 - `/titles/{id}` (z. B. `movie-603`, `tv-1399`): Film- bzw. Serien-Detail, bei Serien Staffeln mit
-  Episoden; unbekannte IDs liefern die 404-Seite.
+  Episoden; unbekannte IDs liefern die 404-Seite. «Wo schauen?» unter der Handlung zeigt die
+  Angebote aus `GET /titles/:id/providers` (parallel geladen, 5 s Timeout, bei Fehler weggelassen)
+  mit Hinweis auf JustWatch als Quelle.
 - Episodenfortschritt (nur Serien, nur eingeloggt; die Seite bleibt öffentlich): Checkbox pro
   Episode (Label mit Episodennummer und Titel), pro Staffel «Staffel gesehen» bzw. «Staffel
   zurücksetzen» und Anzeige «x/y gesehen». Lädt GET `/api/me/progress/titles/:titleId`, ändert per

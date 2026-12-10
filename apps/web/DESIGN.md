@@ -246,6 +246,14 @@ anderen eigenen Listen) und «Entfernen» in `danger`.
   «Weiterschauen» mit Zusatz in `text-muted`, darunter `PosterGrid` mit `layout="row"` und
   Typ-Badge wie in der Suche.
 
+### Wo schauen?
+
+`components/WatchProviders.tsx` (Stile in `WatchProviders.module.css`) unter der Handlung auf der
+Titelseite: Überschrift wie «Handlung», je Angebotsart (Im Abo, Kostenlos, Mit Werbung, Leihen,
+Kaufen) ein Label in `text-muted` (Grossbuchstaben, `--letter-spacing-wide`) und Anbieter als Pills
+in `surface-2` mit rundem Logo (`w92`, ohne Logo der Anfangsbuchstabe). Darunter klein die Quelle
+(JustWatch) und der Link zu den Angeboten, beide in neuem Fenster mit versteckter Ansage.
+
 ### Einstellungs-Layout
 
 `app/einstellungen/layout.tsx` (Stile in `layout.module.css`) rahmt `/einstellungen/*`;
