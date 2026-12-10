@@ -1,0 +1,112 @@
+/* Live-Vorschau im Suchfeld: Dropdown unter dem Feld, überdeckt den Inhalt. Nur Tokens. */
+
+.field {
+  position: relative;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.field > input {
+  width: 100%;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: min(32rem, 70vh);
+  overflow-y: auto;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--font-size-md);
+}
+
+.panel[hidden],
+.list[hidden] {
+  display: none;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.option + .option {
+  border-top: 1px solid var(--color-border);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.link:hover,
+.option[aria-selected="true"] .link {
+  color: var(--color-text);
+  background: var(--color-surface-2);
+}
+
+.option[aria-selected="true"] .link {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.poster,
+.placeholder {
+  flex-shrink: 0;
+  width: 2.875rem;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  object-fit: cover;
+}
+
+.placeholder {
+  display: block;
+  border: 1px solid var(--color-border);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.all {
+  font-weight: 600;
+  justify-content: center;
+}
+
+.status {
+  margin: 0;
+  padding: var(--space-3);
+  min-height: 44px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.error {
+  color: var(--color-danger);
+}

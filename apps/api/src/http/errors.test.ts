@@ -19,7 +19,9 @@ function setup(production: boolean): Setup {
     config: { production, webUrl: WEB_URL },
     logger: {
       level: "info",
-      stream: { write: (line: string) => void logs.push(JSON.parse(line) as Record<string, unknown>) },
+      stream: {
+        write: (line: string) => void logs.push(JSON.parse(line) as Record<string, unknown>),
+      },
     },
   });
 
