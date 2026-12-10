@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import {
   type StatusFilter,
@@ -18,6 +19,10 @@ interface WatchlistGroupsProps {
   hrefFor: (filter: StatusFilter) => string;
   /** Eintrag als Poster, z. B. `watchlistGridItem(item, menu)`. */
   toGridItem: (item: WatchlistItem) => PosterGridItem;
+  /** Optionales Bedienelement rechts neben der Überschrift einer Gruppe (z. B. «Sortieren»). */
+  actionFor?: (status: WatchStatus, entries: WatchlistItem[]) => ReactNode;
+  /** Ersetzt das Poster-Raster einer Gruppe, wenn ein Wert zurückkommt (z. B. Sortiermodus). */
+  renderGroup?: (status: WatchStatus, entries: WatchlistItem[]) => ReactNode;
 }
 
 /**
@@ -25,7 +30,14 @@ interface WatchlistGroupsProps {
  * eigenem Poster-Raster. Leere Gruppen fallen weg. Die Überschrift verlinkt auf den Filter der
  * Gruppe; ist der Filter schon aktiv, führt sie zurück zu allen Gruppen.
  */
-export function WatchlistGroups({ items, filter, hrefFor, toGridItem }: WatchlistGroupsProps) {
+export function WatchlistGroups({
+  items,
+  filter,
+  hrefFor,
+  toGridItem,
+  actionFor,
+  renderGroup,
+}: WatchlistGroupsProps) {
   // Reihenfolge wie WATCH_STATUS_OPTIONS: Läuft, Geplant, Gesehen.
   const groups = WATCH_STATUS_OPTIONS.filter(
     (option) => filter === "all" || option.value === filter,
@@ -47,6 +59,8 @@ export function WatchlistGroups({ items, filter, hrefFor, toGridItem }: Watchlis
           focused={filter !== "all"}
           href={hrefFor(filter === "all" ? group.value : "all")}
           toGridItem={toGridItem}
+          action={actionFor?.(group.value, group.entries)}
+          content={renderGroup?.(group.value, group.entries)}
         />
       ))}
     </div>
@@ -61,27 +75,32 @@ interface GroupProps {
   focused: boolean;
   href: string;
   toGridItem: (item: WatchlistItem) => PosterGridItem;
+  action?: ReactNode;
+  content?: ReactNode;
 }
 
-function Group({ status, label, entries, focused, href, toGridItem }: GroupProps) {
+function Group({ status, label, entries, focused, href, toGridItem, action, content }: GroupProps) {
   const headingId = `watchlist-group-${status.toLowerCase()}`;
   return (
     <section aria-labelledby={headingId} className={styles.group} data-status={status}>
-      <h2 id={headingId} className={styles.heading}>
-        <Link
-          href={href}
-          className={styles.headingLink}
-          title={focused ? "Alle Gruppen anzeigen" : `Nur «${label}» anzeigen`}
-        >
-          <span className={styles.dot} aria-hidden="true" />
-          <span>{label}</span>
-          <span className={styles.count}>{entries.length}</span>
-          <span className={styles.hint} aria-hidden="true">
-            {focused ? "Alle anzeigen" : "›"}
-          </span>
-        </Link>
-      </h2>
-      <PosterGrid ariaLabel={label} items={entries.map(toGridItem)} />
+      <div className={styles.headingRow}>
+        <h2 id={headingId} className={styles.heading}>
+          <Link
+            href={href}
+            className={styles.headingLink}
+            title={focused ? "Alle Gruppen anzeigen" : `Nur «${label}» anzeigen`}
+          >
+            <span className={styles.dot} aria-hidden="true" />
+            <span>{label}</span>
+            <span className={styles.count}>{entries.length}</span>
+            <span className={styles.hint} aria-hidden="true">
+              {focused ? "Alle anzeigen" : "›"}
+            </span>
+          </Link>
+        </h2>
+        {action ? <div className={styles.action}>{action}</div> : null}
+      </div>
+      {content ?? <PosterGrid ariaLabel={label} items={entries.map(toGridItem)} />}
     </section>
   );
 }

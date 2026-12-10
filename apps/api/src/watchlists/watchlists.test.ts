@@ -20,7 +20,7 @@ const bob = { email: "bob@example.com", username: "bob", password: "noch-geheime
 let app: FastifyInstance;
 let tmdb: ReturnType<typeof createTmdbMock>;
 
-type Method = "GET" | "POST" | "PATCH" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 function call(
   method: Method,
@@ -463,6 +463,88 @@ describe.skipIf(!dbReady)("Watchlist-API (mit Test-DB)", () => {
 
       const invalid = await call("GET", "/titles/x-1/watchlist-membership", { token: aliceToken });
       expect(invalid.statusCode).toBe(400);
+    });
+  });
+
+  describe("Reihenfolge von «Geplant»", () => {
+    async function plannedIds(token: string, listId: string): Promise<string[]> {
+      const response = await call("GET", `/watchlists/${listId}?status=PLANNED`, { token });
+      expect(response.statusCode).toBe(200);
+      return response.json().items.map((item: { titleId: string }) => item.titleId);
+    }
+
+    function reorder(token: string, listId: string, itemIds: string[]) {
+      return call("PUT", `/watchlists/${listId}/planned-order`, { token, payload: { itemIds } });
+    }
+
+    it("speichert die Reihenfolge, neue Einträge folgen danach", async () => {
+      const token = await register(alice);
+      const listId = await defaultListId(token);
+      for (const id of [1, 2, 3, 4]) {
+        await createTitle(id);
+      }
+      const one = (await addItem(token, listId, "movie-1")).json().item;
+      const two = (await addItem(token, listId, "movie-2")).json().item;
+      const three = (await addItem(token, listId, "movie-3")).json().item;
+      await addItem(token, listId, "movie-4", "WATCHED");
+      // Ohne Sortierung: neueste zuerst.
+      expect(await plannedIds(token, listId)).toEqual(["movie-3", "movie-2", "movie-1"]);
+
+      const saved = await reorder(token, listId, [two.id, one.id, three.id]);
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json().items.map((item: { position: number }) => item.position)).toEqual([
+        0, 1, 2,
+      ]);
+      expect(await plannedIds(token, listId)).toEqual(["movie-2", "movie-1", "movie-3"]);
+
+      await createTitle(5);
+      await addItem(token, listId, "movie-5");
+      expect(await plannedIds(token, listId)).toEqual(["movie-2", "movie-1", "movie-3", "movie-5"]);
+    });
+
+    it("Statuswechsel setzt den Platz zurück", async () => {
+      const token = await register(alice);
+      const listId = await defaultListId(token);
+      await createTitle(1);
+      await createTitle(2);
+      const one = (await addItem(token, listId, "movie-1")).json().item;
+      const two = (await addItem(token, listId, "movie-2")).json().item;
+      expect((await reorder(token, listId, [one.id, two.id])).statusCode).toBe(200);
+
+      const watching = await call("PATCH", `/watchlists/${listId}/items/${one.id}`, {
+        token,
+        payload: { status: "WATCHING" },
+      });
+      expect(watching.json().item.position).toBeNull();
+      await call("PATCH", `/watchlists/${listId}/items/${one.id}`, {
+        token,
+        payload: { status: "PLANNED" },
+      });
+      expect(await plannedIds(token, listId)).toEqual(["movie-2", "movie-1"]);
+    });
+
+    it("unvollständige, fremde oder doppelte Einträge werden abgelehnt", async () => {
+      const aliceToken = await register(alice);
+      const bobToken = await register(bob);
+      const listId = await defaultListId(aliceToken);
+      await createTitle(1);
+      await createTitle(2);
+      const one = (await addItem(aliceToken, listId, "movie-1")).json().item;
+      const two = (await addItem(aliceToken, listId, "movie-2")).json().item;
+
+      const missing = await reorder(aliceToken, listId, [one.id]);
+      expect(missing.statusCode).toBe(409);
+      expect(missing.json().error.code).toBe("PLANNED_ORDER_OUTDATED");
+
+      const unknown = await reorder(aliceToken, listId, [one.id, "fremd"]);
+      expect(unknown.statusCode).toBe(409);
+
+      const duplicate = await reorder(aliceToken, listId, [one.id, one.id]);
+      expect(duplicate.statusCode).toBe(400);
+
+      const foreign = await reorder(bobToken, listId, [two.id, one.id]);
+      expect(foreign.statusCode).toBe(404);
+      expect(await plannedIds(aliceToken, listId)).toEqual(["movie-2", "movie-1"]);
     });
   });
 

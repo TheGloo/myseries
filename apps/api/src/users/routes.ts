@@ -11,6 +11,7 @@ import {
   previewPostersOf,
   toItemDtosWithStars,
   toWatchlistSummaryDto,
+  watchlistItemOrder,
   watchlistItemSelect,
   watchlistSummaryInclude,
 } from "../watchlists/service.js";
@@ -155,7 +156,7 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
     const items = await prisma.watchlistItem.findMany({
       where: { watchlistId: list.id, status },
       select: watchlistItemSelect,
-      orderBy: [{ addedAt: "desc" }, { id: "asc" }],
+      orderBy: watchlistItemOrder,
     });
     return {
       watchlist: toWatchlistSummaryDto(list),

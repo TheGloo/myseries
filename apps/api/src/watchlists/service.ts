@@ -90,6 +90,16 @@ export function watchedAtOnStatusChange(
   return next === WatchStatus.WATCHED ? now : null;
 }
 
+/**
+ * Reihenfolge der Einträge einer Liste: zuerst die selbst sortierten (Position aufsteigend, nur in
+ * «Geplant» gesetzt), danach die übrigen, neueste zuerst.
+ */
+export const watchlistItemOrder = [
+  { position: { sort: "asc", nulls: "last" } },
+  { addedAt: "desc" },
+  { id: "asc" },
+] satisfies Prisma.WatchlistItemOrderByWithRelationInput[];
+
 /** Ausgewählte Felder eines Eintrags inkl. Titel für die API-Antworten. */
 export const watchlistItemSelect = {
   id: true,
@@ -99,6 +109,7 @@ export const watchlistItemSelect = {
   addedAt: true,
   updatedAt: true,
   watchedAt: true,
+  position: true,
   title: {
     select: { type: true, tmdbId: true, name: true, posterPath: true, releaseDate: true },
   },
@@ -119,6 +130,8 @@ export interface WatchlistItemDto {
   watchedAt: string | null;
   /** Bewertung des Listeneigentümers (1–5 Sterne); nur in den Listen-Antworten, sonst fehlt sie. */
   stars?: number | null;
+  /** Platz in der selbst gewählten Schaureihenfolge von «Geplant» (0 = zuerst), sonst `null`. */
+  position: number | null;
   title: {
     id: PublicTitleId;
     type: "movie" | "tv";
@@ -140,6 +153,7 @@ export function toItemDto(row: WatchlistItemRow): WatchlistItemDto {
     addedAt: row.addedAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     watchedAt: row.watchedAt ? row.watchedAt.toISOString() : null,
+    position: row.position,
     title: {
       id: titleId,
       type,
