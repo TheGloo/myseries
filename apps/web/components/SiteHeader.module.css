@@ -22,7 +22,7 @@
   gap: var(--space-2) var(--space-4);
 }
 
-/* Schriftzug: Logo-Marke (Fortschrittsring, Themenfarben) plus Wortmarke in Verlaufsschrift. */
+/* Schriftzug: Logo-Marke (Fernseher mit Haken, Themenfarben) plus Wortmarke in Verlaufsschrift. */
 .brand {
   min-width: 0;
   display: inline-flex;
