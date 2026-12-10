@@ -1,0 +1,125 @@
+/* Auswahl «Schaue ich gerade»: Poster als Radios. Nur Tokens. */
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-2);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.option:hover {
+  border-color: var(--color-border-strong);
+  transform: translateY(-2px);
+}
+
+.option:has(.radio:checked) {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
+}
+
+.option:has(.radio:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.fieldset:disabled .option {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/* Radio bleibt bedienbar (Tastatur, Screenreader), sichtbar ist die Karte. */
+.radio {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.poster,
+.placeholder {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-2xl);
+}
+
+.name {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.none .name {
+  color: var(--color-text-muted);
+}
+
+.status {
+  margin: 0;
+  min-height: 1.5em;
+  color: var(--color-success);
+  font-size: var(--font-size-sm);
+}
+
+@media (min-width: 768px) {
+  .options {
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .option,
+  .option:hover {
+    transform: none;
+    transition: none;
+  }
+}

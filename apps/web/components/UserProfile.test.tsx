@@ -515,4 +515,62 @@ describe("UserProfile", () => {
       "Das Profil konnte gerade nicht geladen werden.",
     );
   });
+
+  it("zeigt auf fremden Profilen, welche Serie gerade geschaut wird", async () => {
+    mockRoutes({
+      "/api/users/bruno/profile": {
+        body: {
+          ...brunoProfile,
+          nowWatching: {
+            title: {
+              id: "tv-95396",
+              name: "Severance",
+              posterPath: "/s.jpg",
+              backdropPath: "/b.jpg",
+            },
+            nextEpisode: {
+              id: "e1",
+              seasonNumber: 2,
+              episodeNumber: 4,
+              name: "Woe's Hollow",
+              airDate: "2025-02-07T00:00:00.000Z",
+              runtime: 50,
+            },
+            upcomingEpisode: null,
+            watchedCount: 12,
+            airedCount: 19,
+            since: "2026-12-10T10:00:00.000Z",
+          },
+        },
+      },
+      "/api/users/bruno/stats": { body: brunoStats },
+      "/api/users/bruno/watchlists": { body: [] },
+    });
+
+    render(<UserProfile username="bruno" viewerUsername={null} />);
+
+    const card = (
+      await screen.findByRole("heading", { name: "Bruno Beispiel schaut gerade" })
+    ).closest("section") as HTMLElement;
+    expect(within(card).getByRole("link", { name: "Severance" })).toHaveAttribute(
+      "href",
+      "/titles/tv-95396",
+    );
+    expect(within(card).getByText("S2 · E4")).toBeInTheDocument();
+    expect(within(card).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "12");
+  });
+
+  it("lädt auf dem eigenen Profil ohne Auswahl zum Festlegen ein", async () => {
+    mockRoutes({
+      "/api/users/anna/profile": { body: { ...annaProfile, nowWatching: null } },
+      "/api/users/anna/stats": { body: annaStats },
+    });
+
+    render(<UserProfile username="anna" viewerUsername="anna" />);
+
+    expect(await screen.findByRole("link", { name: "Serie festlegen" })).toHaveAttribute(
+      "href",
+      "/profil#schaue-ich-gerade",
+    );
+  });
 });

@@ -1,6 +1,7 @@
 import type { AuthResult } from "@/lib/auth-client";
 import { requestApi } from "@/lib/auth-client";
 import type { Relation } from "@/lib/friends";
+import { type NowWatching, readNowWatching } from "@/lib/now-watching";
 import { previewPostersOf, type StatusFilter, type WatchlistItem } from "@/lib/watchlists";
 
 /** Antwort von GET /users/:username/profile (öffentliche Felder, nie E-Mail). */
@@ -13,6 +14,8 @@ export interface UserProfile {
   relation: Relation;
   isSelf: boolean;
   can: { stats: boolean; watchlists: boolean };
+  /** «Schaue ich gerade» (nur mit Stats-Freigabe, sonst `null`; fehlt bei älteren API-Ständen). */
+  nowWatching?: NowWatching | null;
 }
 
 export interface GenreCount {
@@ -55,8 +58,11 @@ function profilePath(username: string, area: "profile" | "stats"): string {
   return `/api/users/${encodeURIComponent(username)}/${area}`;
 }
 
-export function fetchUserProfile(username: string): Promise<AuthResult<UserProfile>> {
-  return requestApi<UserProfile>("GET", profilePath(username, "profile"));
+export async function fetchUserProfile(username: string): Promise<AuthResult<UserProfile>> {
+  const result = await requestApi<UserProfile>("GET", profilePath(username, "profile"));
+  return result.ok
+    ? { ok: true, data: { ...result.data, nowWatching: readNowWatching(result.data?.nowWatching) } }
+    : result;
 }
 
 /** Lädt die Stats und ergänzt fehlende Felder mit 0 bzw. leeren Listen. */

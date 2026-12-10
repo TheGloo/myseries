@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { formatDate, tmdbImageUrl } from "@/lib/format";
+import { nowWatchingErrorMessage, saveNowWatching } from "@/lib/now-watching";
 import { fetchUpNext, progressErrorMessage, setEpisodeWatched } from "@/lib/progress-client";
 import { episodeCode, episodeLabel, readUpNextItems, type UpNextItem } from "@/lib/up-next";
 
@@ -48,6 +49,38 @@ export function ContinueWatching({ initialItems }: ContinueWatchingProps) {
     setPendingId(null);
   }
 
+  /** «Schaue ich gerade» setzen bzw. aufheben; die Liste wird danach neu sortiert geladen. */
+  async function togglePinned(item: UpNextItem) {
+    if (pendingId) {
+      return;
+    }
+    const pin = !item.isNowWatching;
+    setPendingId(item.title.id);
+    setError(null);
+    const result = await saveNowWatching(pin ? item.title.id : null);
+    if (!result.ok) {
+      setError({ titleId: item.title.id, message: nowWatchingErrorMessage(result.error) });
+      setPendingId(null);
+      return;
+    }
+    setAnnouncement(
+      pin
+        ? `${item.title.name} ist jetzt «Schaue ich gerade».`
+        : "Auswahl «Schaue ich gerade» entfernt.",
+    );
+    const refreshed = await fetchUpNext();
+    const next = refreshed.ok ? readUpNextItems(refreshed.data) : undefined;
+    setItems(
+      next ??
+        ((current) =>
+          current.map((entry) => ({
+            ...entry,
+            isNowWatching: pin && entry.title.id === item.title.id,
+          }))),
+    );
+    setPendingId(null);
+  }
+
   return (
     <section aria-labelledby="continue-watching-title" className={styles.section}>
       <h2 id="continue-watching-title" className={styles.heading}>
@@ -65,7 +98,10 @@ export function ContinueWatching({ initialItems }: ContinueWatchingProps) {
             const poster = tmdbImageUrl(item.title.posterPath, "w185");
             const episode = item.nextEpisode ?? item.upcomingEpisode;
             return (
-              <li key={item.title.id} className={styles.card}>
+              <li
+                key={item.title.id}
+                className={`${styles.card} ${item.isNowWatching ? styles.pinned : ""}`}
+              >
                 <Link href={href} className={styles.posterLink} tabIndex={-1} aria-hidden="true">
                   {poster ? (
                     <Image src={poster} alt="" width={72} height={108} className={styles.poster} />
@@ -74,6 +110,11 @@ export function ContinueWatching({ initialItems }: ContinueWatchingProps) {
                   )}
                 </Link>
                 <div className={styles.body}>
+                  {item.isNowWatching ? (
+                    <span className={`badge badge-accent ${styles.pinnedBadge}`}>
+                      Schaue ich gerade
+                    </span>
+                  ) : null}
                   <Link href={href} className={styles.name}>
                     {item.title.name}
                   </Link>
@@ -99,18 +140,35 @@ export function ContinueWatching({ initialItems }: ContinueWatchingProps) {
                       name={item.title.name}
                     />
                   </div>
-                  {item.nextEpisode ? (
+                  <div className={styles.actions}>
+                    {item.nextEpisode ? (
+                      <button
+                        type="button"
+                        className={`btn btn-primary ${styles.button}`}
+                        aria-label={`Gesehen: ${item.title.name}, ${episodeLabel(item.nextEpisode)}`}
+                        disabled={pendingId !== null}
+                        aria-busy={pendingId === item.title.id}
+                        onClick={() => void markWatched(item)}
+                      >
+                        {pendingId === item.title.id ? "Wird gespeichert …" : "Gesehen"}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
-                      className={`btn btn-primary ${styles.button}`}
-                      aria-label={`Gesehen: ${item.title.name}, ${episodeLabel(item.nextEpisode)}`}
+                      className={`btn btn-secondary ${styles.button} ${styles.pinButton}`}
+                      aria-pressed={item.isNowWatching === true}
+                      aria-label={`${item.title.name} als «Schaue ich gerade» festlegen`}
+                      title={
+                        item.isNowWatching
+                          ? "Auswahl aufheben"
+                          : "Als «Schaue ich gerade» festlegen"
+                      }
                       disabled={pendingId !== null}
-                      aria-busy={pendingId === item.title.id}
-                      onClick={() => void markWatched(item)}
+                      onClick={() => void togglePinned(item)}
                     >
-                      {pendingId === item.title.id ? "Wird gespeichert …" : "Gesehen"}
+                      <span aria-hidden="true">{item.isNowWatching ? "★" : "☆"}</span>
                     </button>
-                  ) : null}
+                  </div>
                   {error?.titleId === item.title.id ? (
                     <p role="alert" className={styles.error}>
                       {error.message}
