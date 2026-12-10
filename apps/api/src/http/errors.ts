@@ -77,37 +77,39 @@ export type ErrorHandler = (
  */
 export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
   return (error, request, reply) => {
-  if (error instanceof ApiError) {
-    return reply.status(error.statusCode).send(errorBody(error.code, error.message, error.details));
-  }
+    if (error instanceof ApiError) {
+      return reply
+        .status(error.statusCode)
+        .send(errorBody(error.code, error.message, error.details));
+    }
 
-  if (error instanceof ZodError) {
-    const details = error.issues.map((issue) => ({
-      path: issue.path.join("."),
-      message: issue.message,
-    }));
-    return reply
-      .status(400)
-      .send(errorBody("VALIDATION_ERROR", "Die Eingaben sind ungültig.", details));
-  }
+    if (error instanceof ZodError) {
+      const details = error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      }));
+      return reply
+        .status(400)
+        .send(errorBody("VALIDATION_ERROR", "Die Eingaben sind ungültig.", details));
+    }
 
-  const statusCode =
-    typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 600
-      ? error.statusCode
-      : 500;
+    const statusCode =
+      typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 600
+        ? error.statusCode
+        : 500;
 
-  // Fehler von Fastify selbst (z. B. ungültiges JSON, zu grosser Body) mit 4xx-Status.
-  if (statusCode < 500) {
-    const code = clientErrorCodes[statusCode] ?? "BAD_REQUEST";
-    return reply.status(statusCode).send(errorBody(code, error.message));
-  }
+    // Fehler von Fastify selbst (z. B. ungültiges JSON, zu grosser Body) mit 4xx-Status.
+    if (statusCode < 500) {
+      const code = clientErrorCodes[statusCode] ?? "BAD_REQUEST";
+      return reply.status(statusCode).send(errorBody(code, error.message));
+    }
 
-  request.log.error({ err: error, reqId: request.id }, "Unerwarteter Fehler");
-  const body: InternalErrorBody = { error: "internal_error", requestId: request.id };
-  if (!options.production && typeof error.message === "string" && error.message !== "") {
-    body.message = error.message;
-  }
-  return reply.status(statusCode).send(body);
+    request.log.error({ err: error, reqId: request.id }, "Unerwarteter Fehler");
+    const body: InternalErrorBody = { error: "internal_error", requestId: request.id };
+    if (!options.production && typeof error.message === "string" && error.message !== "") {
+      body.message = error.message;
+    }
+    return reply.status(statusCode).send(body);
   };
 }
 
