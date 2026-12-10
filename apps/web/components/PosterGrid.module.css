@@ -46,10 +46,25 @@
 }
 
 .item {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
+}
+
+/* Bedienelement oben rechts auf dem Poster (ausserhalb des Links). */
+.actions {
+  position: absolute;
+  z-index: 2;
+  top: var(--space-2);
+  right: var(--space-2);
+}
+
+/* Offenes Menü über den Postern der folgenden Einträge. */
+.actions:focus-within,
+.actions:has([aria-expanded="true"]) {
+  z-index: 30;
 }
 
 .footer {
@@ -176,6 +191,12 @@
   z-index: 1;
   top: var(--space-2);
   right: var(--space-2);
+}
+
+/* Mit `actions` oben rechts weicht das Badge nach links aus. */
+.badgeStart {
+  right: auto;
+  left: var(--space-2);
 }
 
 .title {

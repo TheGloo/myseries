@@ -192,9 +192,28 @@ import { tmdbImageUrl } from "@/lib/format";
 - Ohne `posterUrl`: Platzhalter-Fläche `surface-2` mit Leuchten in `primary` und den Initialen
   des Titels, ohne externe Ressourcen.
 - `badge` wird oben rechts über dem Poster angezeigt (z. B. `.badge`).
+- `actions` (optional): Bedienelement oben rechts auf dem Poster, ausserhalb des Links (z. B. das
+  Drei-Punkte-Menü der Watchlists). Mit `actions` weicht `badge` nach oben links aus. `footer`
+  steht unter dem Link (z. B. der Episodenfortschritt).
 - Poster mit Radius `md`, feinem Ring (`border`) und Schatten. Hover und `:focus-visible`: Ring
   in `accent`, leichte Anhebung, Bild zoomt minimal, Glanz-Verlauf; bei
   `prefers-reduced-motion: reduce` ohne Bewegung.
+
+### Watchlist-Eintragsmenü
+
+`components/WatchlistItemMenu.tsx` (Stile in `WatchlistItemMenu.module.css`): Drei-Punkte-Button
+oben rechts auf jedem Poster der Listendetailseite (über `PosterGrid` `actions`). Das Menü enthält
+«Status» (`menuitemradio`, Häkchen in `accent` beim aktuellen Status), «Verschieben nach» (nur mit
+anderen eigenen Listen) und «Entfernen» in `danger`.
+
+- Button 2.25rem rund, `bg` 72 % mit Blur und Rand `border`, damit er auf hellen und dunklen
+  Postern lesbar bleibt; Trefferfläche per `::before` mind. 44px. Hover/offen: `surface-2`,
+  Symbol in `accent`.
+- Menü als Panel (`surface`, Radius `lg`, `shadow-lg`) unter dem Button, rechtsbündig; ragt es
+  links aus dem Fenster (linke Spalte auf dem Handy), geht es linksbündig auf.
+- Tastatur nach WAI-ARIA Menu Button: Fokus beim Öffnen auf dem ersten Eintrag, Pfeiltasten mit
+  Umbruch, Pos1/Ende, Escape schliesst mit Fokus zurück auf den Button, Tab und Klick ausserhalb
+  schliessen.
 
 ### Kopfzeile, Suche und Startseite
 

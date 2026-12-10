@@ -29,22 +29,15 @@ function progressOf(item: WatchlistItem): { watched: number; total: number } | n
   return { watched, total };
 }
 
-/** Eintrag einer Watchlist als PosterGrid-Element: Poster, Titel, Jahr, Status-Badge, Fortschritt. */
-export function watchlistGridItem(item: WatchlistItem, controls?: ReactNode): PosterGridItem {
+/**
+ * Eintrag einer Watchlist als PosterGrid-Element: Poster, Titel, Jahr, Status-Badge, Fortschritt.
+ * `actions` (z. B. das Drei-Punkte-Menü) erscheint oben rechts auf dem Poster.
+ */
+export function watchlistGridItem(item: WatchlistItem, actions?: ReactNode): PosterGridItem {
   const progress = progressOf(item);
-  const footer =
-    progress || controls ? (
-      <>
-        {progress ? (
-          <EpisodeProgress
-            watched={progress.watched}
-            total={progress.total}
-            name={item.title.name}
-          />
-        ) : null}
-        {controls}
-      </>
-    ) : undefined;
+  const footer = progress ? (
+    <EpisodeProgress watched={progress.watched} total={progress.total} name={item.title.name} />
+  ) : undefined;
 
   return {
     id: item.id,
@@ -53,6 +46,7 @@ export function watchlistGridItem(item: WatchlistItem, controls?: ReactNode): Po
     posterUrl: tmdbImageUrl(item.title.posterPath, "w342"),
     subtitle: releaseYear(item.title.releaseDate) ?? undefined,
     badge: <WatchlistStatusBadge status={item.status} />,
+    actions,
     footer,
   };
 }
