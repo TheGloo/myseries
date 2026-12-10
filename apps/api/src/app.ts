@@ -126,7 +126,9 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       })
     : undefined;
   if (catalog) {
-    registerCatalogRoutes(app, catalog);
+    // Über register (nicht direkt auf app), damit die Routen erst nach @fastify/rate-limit
+    // angelegt werden; sonst greift dessen onRoute-Hook für config.rateLimit nicht.
+    void app.register(async (instance) => registerCatalogRoutes(instance, catalog));
   }
 
   void app.register(watchlistRoutes, { prisma, catalog });

@@ -1,9 +1,10 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, InjectOptions } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
 import { TmdbAuthError, TmdbUnavailableError } from "../tmdb/index.js";
 import { createTmdbMock } from "./fixtures.test-utils.js";
 import { parseTitleId } from "./ids.js";
+import { SEARCH_RATE_LIMIT_MAX } from "./routes.js";
 
 // Diese Tests brauchen keine Datenbank: Suche wird nicht persistiert, und
 // ungültige Parameter werden vor dem Handler per JSON-Schema abgewiesen.
@@ -142,6 +143,98 @@ describe("GET /titles/search", () => {
     expect(response.json()).toEqual({
       error: { code: "TMDB_UNAVAILABLE", message: "TMDB ist nicht erreichbar" },
     });
+  });
+});
+
+describe("GET /titles/search (Rate-Limit)", () => {
+  let app: FastifyInstance | undefined;
+  let tmdb: ReturnType<typeof createTmdbMock>;
+
+  const RATE_LIMITED_BODY = {
+    error: {
+      code: "RATE_LIMITED",
+      message: "Zu viele Anfragen. Bitte versuche es später erneut.",
+    },
+  };
+
+  beforeEach(() => {
+    tmdb = createTmdbMock();
+    tmdb.searchMulti.mockResolvedValue({ page: 1, totalPages: 1, totalResults: 0, results: [] });
+  });
+
+  afterEach(async () => {
+    await app?.close();
+    app = undefined;
+  });
+
+  function search(instance: FastifyInstance, options: Partial<InjectOptions> = {}) {
+    return instance.inject({ method: "GET", url: "/titles/search?q=matrix", ...options });
+  }
+
+  /** Schöpft das Limit für eine IP aus; alle Anfragen bis zum Limit liefern 200. */
+  async function exhaust(instance: FastifyInstance, options: Partial<InjectOptions> = {}) {
+    for (let i = 0; i < SEARCH_RATE_LIMIT_MAX; i++) {
+      const response = await search(instance, options);
+      expect(response.statusCode).toBe(200);
+    }
+  }
+
+  it("liefert bis zum Limit 200 und danach 429 im einheitlichen Fehlerformat", async () => {
+    app = buildApp({ tmdb });
+
+    await exhaust(app);
+    const response = await search(app);
+
+    expect(response.statusCode).toBe(429);
+    expect(response.json()).toEqual(RATE_LIMITED_BODY);
+    // Abgewiesene Anfragen erreichen TMDB nicht.
+    expect(tmdb.searchMulti).toHaveBeenCalledTimes(SEARCH_RATE_LIMIT_MAX);
+  });
+
+  it("zählt pro IP", async () => {
+    app = buildApp({ tmdb });
+
+    await exhaust(app, { remoteAddress: "203.0.113.1" });
+    expect((await search(app, { remoteAddress: "203.0.113.1" })).statusCode).toBe(429);
+
+    expect((await search(app, { remoteAddress: "203.0.113.2" })).statusCode).toBe(200);
+  });
+
+  it("lässt andere Routen unberührt", async () => {
+    app = buildApp({ tmdb });
+
+    await exhaust(app);
+    expect((await search(app)).statusCode).toBe(429);
+
+    expect((await app.inject({ method: "GET", url: "/health" })).statusCode).toBe(200);
+    // Validierungsfehler statt 429: GET /titles/:id hat kein Limit (Abweisung vor DB/TMDB).
+    expect((await app.inject({ method: "GET", url: "/titles/movie-0" })).statusCode).toBe(400);
+  });
+
+  it("ignoriert X-Forwarded-For ohne trustProxy", async () => {
+    app = buildApp({ tmdb });
+
+    for (let i = 0; i < SEARCH_RATE_LIMIT_MAX; i++) {
+      const response = await search(app, { headers: { "x-forwarded-for": `198.51.100.${i}` } });
+      expect(response.statusCode).toBe(200);
+    }
+    const response = await search(app, { headers: { "x-forwarded-for": "198.51.100.250" } });
+
+    expect(response.statusCode).toBe(429);
+  });
+
+  it("verwendet mit trustProxy die Client-IP aus X-Forwarded-For", async () => {
+    // Wie in Produktion: Browser → Vercel (Rewrite) → Railway-Edge → API, also 2 Hops.
+    app = buildApp({ tmdb, config: { trustProxy: 2 } });
+    const viaProxy = (client: string) => ({
+      remoteAddress: "10.0.0.1",
+      headers: { "x-forwarded-for": `${client}, 192.0.2.10` },
+    });
+
+    await exhaust(app, viaProxy("203.0.113.1"));
+    expect((await search(app, viaProxy("203.0.113.1"))).statusCode).toBe(429);
+
+    expect((await search(app, viaProxy("203.0.113.2"))).statusCode).toBe(200);
   });
 });
 

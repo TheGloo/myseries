@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { errorBody } from "../http/errors.js";
+import { errorBody, rateLimitedError } from "../http/errors.js";
 import { parseTitleId, PUBLIC_TITLE_ID_PATTERN } from "./ids.js";
 import {
   CatalogUpstreamError,
@@ -40,6 +40,10 @@ const titleSchema = {
   },
 } as const;
 
+/** Rate-Limit für GET /titles/search: höchstens so viele Anfragen pro IP und Zeitfenster. */
+export const SEARCH_RATE_LIMIT_MAX = 60;
+export const SEARCH_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+
 const ERROR_CODES = { 400: "BAD_REQUEST", 404: "NOT_FOUND", 502: "TMDB_UNAVAILABLE" } as const;
 
 /** Antwortet im einheitlichen Fehlerformat (siehe http/errors.ts). */
@@ -55,7 +59,17 @@ function sendError(
 export function registerCatalogRoutes(app: FastifyInstance, catalog: CatalogService): void {
   app.get<{ Querystring: SearchQuery }>(
     "/titles/search",
-    { schema: searchSchema },
+    {
+      schema: searchSchema,
+      // Schützt die TMDB-Anbindung vor zu vielen Suchanfragen (z. B. Live-Vorschau), pro IP.
+      config: {
+        rateLimit: {
+          max: SEARCH_RATE_LIMIT_MAX,
+          timeWindow: SEARCH_RATE_LIMIT_WINDOW_MS,
+          errorResponseBuilder: () => rateLimitedError(),
+        },
+      },
+    },
     async (request, reply) => {
       try {
         return await catalog.search(request.query.q, request.query.page);

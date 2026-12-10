@@ -246,7 +246,7 @@ bzw. IP (`429`).
 - **Rate-Limits:** Login 10/15 min pro IP und 5/15 min pro E-Mail, Registrierung 5/h pro IP,
   Passwort-Reset-Anfrage 5/h pro IP und 3/h pro E-Mail, Bestätigung 10/15 min pro IP,
   Freundschaftsanfragen 20/h und User-Suche 30/min pro User, Users-API (Profil/Watchlists/Stats) 60/min
-  pro User bzw. IP (`429`).
+  pro User bzw. IP, Titelsuche (`GET /titles/search`) 60/min pro IP (`429`).
   Hinter einem Reverse Proxy `TRUST_PROXY` setzen, sonst zählt die IP des Proxys.
 - **Fehlerformat:** `{ "error": { "code": "…", "message": "…", "details"?: … } }`, z. B.
   `VALIDATION_ERROR` (400, `details` mit `path`/`message`), `INVALID_CREDENTIALS`, `UNAUTHENTICATED`,
@@ -283,7 +283,8 @@ Format `movie-<tmdbId>` bzw. `tv-<tmdbId>`.
 
 - `GET /titles/search?q=&page=`: `q` 1–100 Zeichen, `page` 1–500 (Default 1). Ergebnisse kommen
   direkt von TMDB und werden nicht gespeichert: `page`, `totalPages` und `results` mit `id`,
-  `type`, `tmdbId`, `name`, `posterPath`, `releaseDate`, `overview`.
+  `type`, `tmdbId`, `name`, `posterPath`, `releaseDate`, `overview`. Rate-Limit 60/min pro IP
+  (`429 RATE_LIMITED`).
 - `GET /titles/:id`: liefert den Titel aus der DB, solange `fetchedAt` jünger als
   `TITLE_CACHE_TTL_HOURS` (Default 24) ist. Sonst wird TMDB abgefragt und Title/Season/Episode in
   einer Transaktion aktualisiert (entfallene Staffeln/Episoden werden gelöscht). Ist TMDB dann nicht
