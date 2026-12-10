@@ -42,6 +42,7 @@ export async function buildAccountExport(
     titleAlertSettings,
     notifications,
     activeSessions,
+    ratings,
   ] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: userId },
@@ -140,6 +141,11 @@ export async function buildAccountExport(
       },
     }),
     prisma.session.count({ where: { userId, expiresAt: { gt: now } } }),
+    prisma.titleRating.findMany({
+      where: { userId },
+      orderBy: { createdAt: "asc" },
+      select: { stars: true, createdAt: true, updatedAt: true, title: { select: titleSelect } },
+    }),
   ]);
 
   return {
@@ -201,6 +207,7 @@ export async function buildAccountExport(
       title: exportTitle(title),
       ...notification,
     })),
+    ratings: ratings.map(({ title, ...rating }) => ({ title: exportTitle(title), ...rating })),
   };
 }
 

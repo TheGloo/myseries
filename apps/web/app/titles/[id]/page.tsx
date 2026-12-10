@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { TitleAlertSettings } from "@/components/TitleAlertSettings";
 import { TitleDetail } from "@/components/TitleDetail";
 import { TitleFriends } from "@/components/TitleFriends";
+import { TitleRating } from "@/components/TitleRating";
 import { loadWatchProviders, WatchProviders } from "@/components/WatchProviders";
 import { WatchlistButton } from "@/components/WatchlistButton";
 import { getTitle, type Title } from "@/lib/api";
@@ -45,6 +46,7 @@ export default async function TitleRoute({ params }: { params: Promise<{ id: str
         friends={user ? <TitleFriends titleId={title.publicId} /> : null}
         actions={
           <>
+            {user ? <TitleRating titlePublicId={title.publicId} name={title.name} /> : null}
             <WatchlistButton titlePublicId={title.publicId} loggedIn={user !== null} />
             <TitleAlertSettings
               titlePublicId={title.publicId}

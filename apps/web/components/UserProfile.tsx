@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { formatDate } from "@/lib/format";
+import { formatDate, releaseYear, tmdbImageUrl } from "@/lib/format";
+import { fetchUserRatings, formatAverage, type UserRatings } from "@/lib/ratings";
 import {
   type ActivityWeek,
   fetchUserProfile,
@@ -20,8 +21,10 @@ import {
 
 import { Avatar } from "./Avatar";
 import { NowWatchingCard } from "./NowWatchingCard";
+import { PosterGrid, type PosterGridItem } from "./PosterGrid";
 import { PosterPreview } from "./PosterPreview";
 import { ProfileNotFound } from "./ProfileNotFound";
+import { Stars } from "./StarRating";
 import styles from "./UserProfile.module.css";
 
 interface UserProfileProps {
@@ -44,6 +47,8 @@ type LoadState =
       ownStats: UserStats | null;
       /** Freigegebene Listen (nur fremde Profile): `null` ohne Freigabe, `"error"` bei Fehler. */
       watchlists: SharedWatchlist[] | null | "error";
+      /** Bewertungen (folgen der Watchlist-Freigabe): `null` ohne Freigabe oder bei Fehler. */
+      ratings: UserRatings | null;
     };
 
 async function loadProfile(username: string, viewerUsername: string | null): Promise<LoadState> {
@@ -59,10 +64,11 @@ async function loadProfile(username: string, viewerUsername: string | null): Pro
   // Eigene Listen werden nicht read-only geladen; das Profil verlinkt auf /watchlists.
   const loadLists = profile.can?.watchlists === true && !profile.isSelf;
   const compare = canStats && viewerUsername !== null && !profile.isSelf;
-  const [statsResult, ownResult, listsResult] = await Promise.all([
+  const [statsResult, ownResult, listsResult, ratingsResult] = await Promise.all([
     canStats ? fetchUserStats(profile.username) : Promise.resolve(null),
     compare ? fetchUserStats(viewerUsername) : Promise.resolve(null),
     loadLists ? fetchUserWatchlists(profile.username) : Promise.resolve(null),
+    profile.can?.watchlists === true ? fetchUserRatings(profile.username) : Promise.resolve(null),
   ]);
   return {
     kind: "loaded",
@@ -70,6 +76,7 @@ async function loadProfile(username: string, viewerUsername: string | null): Pro
     stats: statsResult === null ? null : statsResult.ok ? statsResult.data : "error",
     ownStats: ownResult?.ok ? ownResult.data : null,
     watchlists: listsResult === null ? null : listsResult.ok ? listsResult.data : "error",
+    ratings: ratingsResult?.ok ? ratingsResult.data : null,
   };
 }
 
@@ -321,7 +328,7 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
     );
   }
 
-  const { profile, stats, ownStats, watchlists } = state;
+  const { profile, stats, ownStats, watchlists, ratings } = state;
   const nothingShared = !profile.isSelf && stats === null && watchlists === null;
   return (
     <div className={styles.profile}>
@@ -350,6 +357,9 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
           ) : null}
         </>
       ) : null}
+      {ratings ? (
+        <RatingsSection ratings={ratings} isSelf={profile.isSelf} name={profile.displayName} />
+      ) : null}
       {profile.isSelf ? (
         <section aria-labelledby="profil-watchlists" className={styles.section}>
           <h2 id="profil-watchlists" className={styles.sectionTitle}>
@@ -370,6 +380,61 @@ export function UserProfile({ username, viewerUsername }: UserProfileProps) {
         </EmptyState>
       ) : null}
     </div>
+  );
+}
+
+function RatingsSection({
+  ratings,
+  isSelf,
+  name,
+}: {
+  ratings: UserRatings;
+  isSelf: boolean;
+  name: string;
+}) {
+  if (ratings.total === 0) {
+    // Fremde Profile ohne Bewertungen zeigen nichts; im eigenen Profil ein Hinweis.
+    return isSelf ? (
+      <section aria-labelledby="profil-bewertungen" className={styles.section}>
+        <h2 id="profil-bewertungen" className={styles.sectionTitle}>
+          Bewertungen
+        </h2>
+        <EmptyState>
+          Noch keine Bewertungen. Bewerte Gesehenes in deinen{" "}
+          <Link href="/watchlists">Watchlists</Link> oder auf der Seite eines Titels.
+        </EmptyState>
+      </section>
+    ) : null;
+  }
+  const items: PosterGridItem[] = ratings.ratings.map((entry) => ({
+    id: entry.title.id,
+    href: `/titles/${encodeURIComponent(entry.title.id)}`,
+    title: entry.title.name,
+    posterUrl: tmdbImageUrl(entry.title.posterPath, "w342"),
+    subtitle: releaseYear(entry.title.releaseDate) ?? undefined,
+    footer: <Stars stars={entry.stars} />,
+  }));
+  return (
+    <section aria-labelledby="profil-bewertungen" className={styles.section}>
+      <h2 id="profil-bewertungen" className={styles.sectionTitle}>
+        Bewertungen
+      </h2>
+      <p className={styles.ratingSummary}>
+        {ratings.total === 1 ? "1 Bewertung" : `${formatNumber(ratings.total)} Bewertungen`}
+        {ratings.average !== null ? (
+          <>
+            {" · im Schnitt "}
+            <Stars stars={Math.round(ratings.average)} />{" "}
+            <strong>{formatAverage(ratings.average)}</strong>
+          </>
+        ) : null}
+      </p>
+      <PosterGrid
+        layout="row"
+        ariaLabel={isSelf ? "Deine Bewertungen" : `Bewertungen von ${name}`}
+        items={items}
+      />
+    </section>
   );
 }
 

@@ -57,6 +57,24 @@ describe("TitleFriends", () => {
     expect(screen.getByText("Geplant")).toBeInTheDocument();
   });
 
+  it("zeigt die Sterne der Freunde und ihren Durchschnitt", async () => {
+    mockFetch(200, {
+      friends: [
+        friend("anna", { status: "WATCHED", stars: 5 }),
+        friend("bruno", { status: "WATCHED", stars: 2 }),
+        friend("carla", { status: "PLANNED", stars: 9 }),
+      ],
+    });
+    await renderIt();
+
+    expect(screen.getByRole("link", { name: /ANNA/ })).toContainElement(
+      screen.getByRole("img", { name: "5 von 5 Sternen" }),
+    );
+    expect(screen.getByRole("img", { name: "2 von 5 Sternen" })).toBeInTheDocument();
+    // Ungültige Werte werden verworfen: carla zählt nicht zum Durchschnitt.
+    expect(screen.getByText("Im Schnitt 3.5 Sterne (2 Bewertungen)")).toBeInTheDocument();
+  });
+
   it("zeigt nichts ohne Freunde oder bei einem Fehler", async () => {
     mockFetch(500);
     await renderIt();

@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { MicIcon } from "./MicIcon";
 
+import { ratingErrorMessage, saveRating } from "@/lib/ratings";
 import { removeWatchlistItem, updateWatchlistItem } from "@/lib/watchlist-client";
 import {
   type StatusFilter,
@@ -69,6 +70,24 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
       return;
     }
     onSuccess(result.data);
+  }
+
+  async function rate(item: WatchlistItem, stars: number | null) {
+    const previous = item.stars ?? null;
+    const apply = (value: number | null) =>
+      setEntries((current) =>
+        current.map((entry) => (entry.id === item.id ? { ...entry, stars: value } : entry)),
+      );
+    setError(null);
+    setNotice(null);
+    apply(stars);
+    setPendingId(item.id);
+    const result = await saveRating(item.titleId, stars);
+    setPendingId(null);
+    if (!result.ok) {
+      apply(previous);
+      setError(ratingErrorMessage(result.error));
+    }
   }
 
   function menuFor(item: WatchlistItem) {
@@ -197,7 +216,12 @@ export function WatchlistDetail({ watchlist, items, lists, filter }: WatchlistDe
           items={visible}
           filter={filter}
           hrefFor={(value) => watchlistHref(watchlist.id, value)}
-          toGridItem={(item) => watchlistGridItem(item, menuFor(item))}
+          toGridItem={(item) =>
+            watchlistGridItem(item, menuFor(item), {
+              busy: pendingId === item.id,
+              onChange: (stars) => void rate(item, stars),
+            })
+          }
         />
       )}
     </div>

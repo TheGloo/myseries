@@ -1,0 +1,89 @@
+/* Sterne (Anzeige und Bewerten). Gefüllt in der Akzentfarbe, leer nur als Umriss. Nur Tokens. */
+
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.sm {
+  --star-size: 0.9rem;
+}
+
+.sm.interactive {
+  --star-size: 1.1rem;
+}
+
+.md {
+  --star-size: 1.5rem;
+}
+
+.star {
+  display: block;
+  width: var(--star-size);
+  height: var(--star-size);
+  fill: transparent;
+  stroke: var(--color-border-strong);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  transition:
+    fill var(--duration-fast) var(--ease-out),
+    stroke var(--duration-fast) var(--ease-out);
+}
+
+.filled {
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
+}
+
+.interactive {
+  gap: 0;
+}
+
+/* Trefferfläche mind. 1.75rem (md: 2.75rem), auch wenn der Stern kleiner ist. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.md .button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .star {
+    stroke: CanvasText;
+  }
+
+  .filled {
+    fill: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star {
+    transition: none;
+  }
+}

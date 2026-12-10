@@ -46,6 +46,7 @@ model User {
   notifications       Notification[]
   emailDeliveries     EmailDelivery[]
   avatar              UserAvatar?
+  ratings             TitleRating[]
 }
 
 /// Hochgeladenes Profilbild (bereits im Browser auf 256x256 verkleinert).
@@ -157,6 +158,7 @@ model Title {
   alertSettings         TitleAlertSetting[]
   notifications         Notification[]
   nowWatchingUsers      User[]              @relation("NowWatching")
+  ratings               TitleRating[]
 
   @@unique([type, tmdbId])
 }
@@ -273,6 +275,23 @@ model WatchlistItem {
   @@unique([watchlistId, titleId])
   @@index([watchlistId, status])
   @@index([titleId])
+}
+
+/// Bewertung eines gesehenen Titels: 1–5 Sterne, eine pro User und Titel (unabhängig von der
+/// Liste). Sichtbar für andere wie die Watchlists (siehe apps/api/src/ratings).
+model TitleRating {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  titleId   String
+  title     Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  /// 1 bis 5 (ganze Sterne).
+  stars     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, titleId])
+  @@index([titleId])
+  @@index([userId, updatedAt])
 }
 
 /// Gesehene Episoden pro User (unabhängig von der Liste).
