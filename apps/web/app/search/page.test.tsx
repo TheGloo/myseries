@@ -19,7 +19,7 @@ describe("Suchseite", () => {
 
     await renderSearch({});
 
-    expect(screen.getByRole("searchbox", { name: "Film oder Serie suchen" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Film oder Serie suchen" })).toBeInTheDocument();
     expect(screen.getByText("Gib einen Film- oder Serientitel ein.")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
