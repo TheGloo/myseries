@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -17,6 +18,21 @@ function first(value: string | string[] | undefined): string {
 function parsePage(value: string): number {
   const page = /^\d+$/.test(value) ? Number(value) : 1;
   return Math.min(Math.max(page, 1), MAX_SEARCH_PAGE);
+}
+
+/** Suchbegriff aus `?q=`: getrimmt und auf die erlaubte Länge gekürzt, sonst leer. */
+function readQuery(params: SearchParams): string {
+  return first(params.q).trim().slice(0, MAX_QUERY_LENGTH);
+}
+
+/** Tab-Titel: Während einer Suche steht der Suchbegriff vorne, sonst gilt «MySeries» (Layout). */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}): Promise<Metadata> {
+  const query = readQuery(await searchParams);
+  return query ? { title: `${query} – Suche – MySeries` } : {};
 }
 
 /** Linien-Symbole (24×24, dekorativ) für Schnellzugriff und Funktionen. */
@@ -67,13 +83,14 @@ const FEATURES: { icon: keyof typeof ICONS; title: string; text: string }[] = [
 ];
 
 /**
- * Startseite und zugleich Suche: Hero mit grossem Suchfeld. Mit `?q=…&page=…` stehen die
- * Suchergebnisse direkt darunter, ohne Suchbegriff der Schnellzugriff (eingeloggt) bzw. die
+ * Startseite und zugleich Suche: Hero mit grossem Suchfeld. Mit `?q=…&page=…` wird der Hero
+ * kompakt (ohne Einleitung), damit die Suchergebnisse direkt darunter auch auf dem Handy ohne
+ * Scrollen sichtbar sind, ohne Suchbegriff der Schnellzugriff (eingeloggt) bzw. die
  * Funktionen (Gäste).
  */
 export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const query = first(params.q).trim().slice(0, MAX_QUERY_LENGTH);
+  const query = readQuery(params);
   const page = parsePage(first(params.page));
   const [user, outcome] = await Promise.all([
     getCurrentUser(),
@@ -82,15 +99,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   return (
     <main>
-      <section className={styles.hero} aria-labelledby="home-title">
-        <p className={styles.eyebrow}>Filme &amp; Serien im Blick</p>
+      <section
+        className={query ? `${styles.hero} ${styles.compact}` : styles.hero}
+        aria-labelledby="home-title"
+      >
+        {query ? null : <p className={styles.eyebrow}>Filme &amp; Serien im Blick</p>}
         <h1 id="home-title" className={styles.title}>
           MySeries
         </h1>
-        <p className={styles.lead}>
-          Erstelle Watchlists für Filme und Serien, erhalte Alerts, sobald neuer Content erscheint,
-          und schau dir die Profile deiner Freunde an.
-        </p>
+        {query ? null : (
+          <p className={styles.lead}>
+            Erstelle Watchlists für Filme und Serien, erhalte Alerts, sobald neuer Content
+            erscheint, und schau dir die Profile deiner Freunde an.
+          </p>
+        )}
         <div className={styles.search}>
           <SearchForm size="large" query={query} />
         </div>

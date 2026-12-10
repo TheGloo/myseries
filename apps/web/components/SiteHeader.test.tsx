@@ -29,7 +29,7 @@ describe("SiteHeader", () => {
     getCurrentUser.mockResolvedValue(null);
     render(await SiteHeader());
 
-    expect(screen.getByRole("link", { name: "Suche" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Suche" })).toHaveAttribute("href", "/#suche");
     expect(screen.getByRole("link", { name: "Anmelden" })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: "Registrieren" })).toHaveAttribute(
       "href",
@@ -174,6 +174,20 @@ describe("SiteHeader", () => {
 
       expect(button).toHaveAttribute("aria-expanded", "false");
       expect(nav).toHaveAttribute("data-open", "false");
+    });
+
+    it("setzt beim Klick auf «Suche» den Fokus ins Suchfeld der Startseite", async () => {
+      const { button } = await renderLoggedIn();
+      const field = document.createElement("input");
+      field.id = "search-q";
+      document.body.append(field);
+
+      fireEvent.click(button);
+      fireEvent.click(screen.getByRole("link", { name: "Suche" }));
+
+      expect(field).toHaveFocus();
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      field.remove();
     });
 
     it("lässt Glocke und Schriftzug ausserhalb des Menüs", async () => {

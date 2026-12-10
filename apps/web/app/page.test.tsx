@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockApi, searchPageFixture } from "@/test/api-mock";
 import { userFixture } from "@/test/auth-mock";
 
-import HomePage from "./page";
+import HomePage, { generateMetadata } from "./page";
 
 const getCurrentUser = vi.fn();
 
@@ -93,6 +93,26 @@ describe("HomePage mit Suche", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Ergebnisse für «matrix»" }),
     ).toBeInTheDocument();
+  });
+
+  it("zeigt den Hero während der Suche kompakt ohne Einleitung", async () => {
+    mockApi(() => ({ body: searchPageFixture }));
+
+    await renderHome({ q: "matrix" });
+
+    expect(screen.getByRole("heading", { level: 1, name: "MySeries" })).toBeInTheDocument();
+    expect(screen.queryByText(/Watchlists für Filme und Serien/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Filme & Serien im Blick")).not.toBeInTheDocument();
+  });
+
+  it("setzt den Tab-Titel auf den Suchbegriff", async () => {
+    await expect(
+      generateMetadata({ searchParams: Promise.resolve({ q: " matrix " }) }),
+    ).resolves.toEqual({ title: "matrix – Suche – MySeries" });
+    await expect(generateMetadata({ searchParams: Promise.resolve({}) })).resolves.toEqual({});
+    await expect(
+      generateMetadata({ searchParams: Promise.resolve({ q: "   " }) }),
+    ).resolves.toEqual({});
   });
 
   it("blendet während der Suche den Schnellzugriff aus", async () => {
