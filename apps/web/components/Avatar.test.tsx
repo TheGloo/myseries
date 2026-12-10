@@ -34,6 +34,20 @@ describe("Avatar", () => {
     expect(img).toHaveAttribute("referrerpolicy", "no-referrer");
   });
 
+  it("zeigt hochgeladene Bilder unter /api/avatars", () => {
+    render(<Avatar name="Anna Muster" username="anna" src="/api/avatars/u1?v=abc" />);
+    const img = screen.getByRole("img", { name: "Avatar von Anna Muster" });
+    expect(img).toHaveAttribute("src", "/api/avatars/u1?v=abc");
+  });
+
+  it.each(["/api/users/anna/profile", "/api/avatars/../auth/me", "//evil.example/a.png"])(
+    "lädt keine anderen relativen Pfade (%s)",
+    (src) => {
+      const { container } = render(<Avatar name="Anna" username="anna" src={src} />);
+      expect(container.querySelector("img")).toBeNull();
+    },
+  );
+
   it("ignoriert Bild-URLs ohne https und zeigt die Initialen", () => {
     const { container } = render(
       <Avatar name="" username="bruno" src="http://example.com/b.png" />,

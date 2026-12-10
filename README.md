@@ -174,11 +174,14 @@ Passwort vergessen:
   `SmtpMailer` (nodemailer, `SMTP_*`) bei `MAIL_TRANSPORT=smtp`, sonst `ConsoleMailer`; in Tests
   `buildApp({ mailer: new MemoryMailer() })`.
 
-Profil (`apps/api/src/routes/me.ts`, alle mit Session, sonst `401`):
+Profil (`apps/api/src/routes/me.ts` und `apps/api/src/avatars`, alle mit Session, sonst `401`;
+`GET /avatars/:userId` liefert das hochgeladene Bild ohne Session aus, `404` ohne Bild):
 
 | Endpunkt            | Beschreibung                                                                                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PATCH /me/profile` | `{ displayName?, username?, avatarUrl? \| null }` → `200 { user }` wie `GET /auth/me`; `displayName` 1–50 Zeichen, `username` 3–30 `[a-z0-9_]` (`409 USERNAME_TAKEN`), `avatarUrl` nur `https:`, ≤ 2048 |
+| `PUT /me/avatar`    | `{ image }` (Base64, PNG/JPEG/WebP anhand der Signatur, ≤ 1 MB) → `200 { user }`; setzt `avatarUrl` auf `/api/avatars/<id>?v=…`; sonst `400 INVALID_IMAGE`. Das Web verkleinert vorher auf 256×256      |
+| `DELETE /me/avatar` | entfernt Bild und `avatarUrl` → `200 { user }`                                                                                                                                                          |
 | `POST /me/password` | `{ currentPassword, newPassword }` (≥ 10 Zeichen) → `204`; falsches aktuelles Passwort `401`; alle anderen Sessions des Users werden beendet, die aktuelle bleibt                                       |
 | `GET /me/privacy`   | `200 { privacy: { profileVisibility, watchlistVisibility, statsVisibility } }`, Werte `NOBODY` \| `FRIENDS` \| `PUBLIC` (Default `FRIENDS`)                                                             |
 | `PATCH /me/privacy` | dieselben drei Felder, alle optional → `200 { privacy }`; andere Werte oder unbekannte Felder `400 VALIDATION_ERROR`                                                                                    |
@@ -438,8 +441,9 @@ Auth-Oberfläche:
 - `/passwort-neu?token=…`: neues Passwort mit Bestätigung (mind. 10 Zeichen); bei ungültigem oder
   abgelaufenem Token Hinweis mit Link auf `/passwort-vergessen`, bei Erfolg `/login?passwort=neu`
   mit Erfolgsmeldung. Lokal kommt der Link per Mailpit (http://localhost:8025).
-- `/profil` (geschützt): Anzeigename, Benutzername und Avatar-URL ändern (PATCH `/api/me/profile`,
-  Vorschau nur für https-URLs mit `referrerPolicy="no-referrer"`) sowie Passwort ändern
+- `/profil` (geschützt): Profilbild hochladen oder entfernen (wird im Browser quadratisch auf
+  256×256 zugeschnitten, PUT/DELETE `/api/me/avatar`), Anzeigename und Benutzername ändern
+  (PATCH `/api/me/profile`) sowie Passwort ändern
   (POST `/api/me/password`, andere Sessions werden abgemeldet).
 - `/einstellungen/privatsphaere` (geschützt, verlinkt von Navigation und `/profil`): Sichtbarkeit von
   Profil, Watchlists und Statistiken (Niemand / Nur Freunde / Alle). Lädt GET `/me/privacy`

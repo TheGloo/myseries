@@ -16,6 +16,7 @@ model User {
   displayName  String
   /// Argon2id-Hash (PHC-String), nie das Klartext-Passwort.
   passwordHash String
+  /// Https-URL (Altbestand) oder Pfad des hochgeladenen Profilbilds (/api/avatars/<id>?v=…).
   avatarUrl    String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -37,6 +38,18 @@ model User {
   titleAlertSettings  TitleAlertSetting[]
   notifications       Notification[]
   emailDeliveries     EmailDelivery[]
+  avatar              UserAvatar?
+}
+
+/// Hochgeladenes Profilbild (bereits im Browser auf 256x256 verkleinert).
+model UserAvatar {
+  userId      String   @id
+  /// Erkannt anhand der Signatur: image/png, image/jpeg oder image/webp.
+  contentType String
+  data        Bytes
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Sichtbarkeit eines Profilbereichs (siehe apps/api/src/friends/visibility.ts).

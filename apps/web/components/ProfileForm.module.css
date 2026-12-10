@@ -1,9 +1,0 @@
-/* Avatar-Vorschau im Profilformular (ersetzt die Altklasse avatar-preview). */
-
-.avatarPreview {
-  width: 96px;
-  height: 96px;
-  object-fit: cover;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-border);
-}

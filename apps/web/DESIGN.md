@@ -298,7 +298,8 @@ und künftige Stellen (Header, Kommentare).
 ```
 
 - Grössen `sm` (32px), `md` (48px), `lg` (96px, auf dem Handy 72px).
-- Bild nur bei `https`-URL (`<img>`, `referrerPolicy="no-referrer"`, kein `next/image`), sonst
+- Bild nur für hochgeladene Bilder (`/api/avatars/<id>?v=…`) oder `https`-URLs (`<img>`,
+  `referrerPolicy="no-referrer"`, kein `next/image`), sonst
   Initialen auf `gradient-primary`/`primary-contrast`: erste Buchstaben von bis zu zwei Wörtern des
   Anzeigenamens, sonst die ersten zwei Zeichen des Benutzernamens.
 - Initialen sind immer `aria-hidden`. Bild-Alt «Avatar von …»; mit `decorative` (Name steht

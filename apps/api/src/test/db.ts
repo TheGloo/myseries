@@ -2,6 +2,7 @@ import { type PrismaClient, getPrisma } from "@myseries/db";
 
 /** Alle Tabellen der App; bei neuen Modellen ergänzen. */
 const TABLES = [
+  "UserAvatar",
   "Notification",
   "EmailDelivery",
   "TitleAlertSetting",
@@ -60,6 +61,7 @@ async function isDatabaseReady(prisma: PrismaClient): Promise<boolean> {
     prisma.friendship.count({ where: { id: "" } }),
     prisma.notification.count({ where: { id: "" } }),
     prisma.titleAlertSetting.count({ where: { id: "" } }),
+    prisma.userAvatar.count({ where: { userId: "" } }),
   ])
     .then(() => true)
     .catch(() => false);

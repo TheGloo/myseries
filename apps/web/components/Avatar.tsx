@@ -1,4 +1,4 @@
-import { isHttpsUrl } from "@/lib/auth";
+import { isAvatarSrc } from "@/lib/auth";
 
 import styles from "./Avatar.module.css";
 
@@ -9,7 +9,7 @@ interface AvatarProps {
   name: string;
   /** Benutzername (Fallback für die Initialen, wenn der Anzeigename leer ist). */
   username: string;
-  /** Optionale Bild-URL; nur https-URLs werden geladen, sonst erscheinen die Initialen. */
+  /** Hochgeladenes Bild (/api/avatars/…) oder https-URL; sonst erscheinen die Initialen. */
   src?: string | null;
   size?: AvatarSize;
   /**
@@ -33,7 +33,7 @@ export function avatarInitials(name: string, username: string): string {
   return (initials || "?").toUpperCase();
 }
 
-/** Runder Avatar: Bild (nur https) oder Initialen auf Primärfarbe. */
+/** Runder Avatar: Bild (hochgeladen oder https) oder Initialen auf Primärfarbe. */
 export function Avatar({
   name,
   username,
@@ -44,10 +44,10 @@ export function Avatar({
 }: AvatarProps) {
   const classes = [styles.avatar, styles[size], className].filter(Boolean).join(" ");
   const url = src?.trim() ?? "";
-  if (url && isHttpsUrl(url)) {
+  if (url && isAvatarSrc(url)) {
     const pixels = PIXELS[size];
     return (
-      // Externe Bild-URL des Benutzers: bewusst kein next/image (keine Domain-Freigabe nötig).
+      // Bild des Benutzers: bewusst kein next/image (eigene Versionierung, keine Domain-Freigabe).
       // eslint-disable-next-line @next/next/no-img-element
       <img
         className={classes}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { AvatarUpload } from "@/components/AvatarUpload";
 import { ProfileForm } from "@/components/ProfileForm";
 import { loginUrlFor } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
@@ -35,6 +36,11 @@ export default async function ProfilePage() {
           <dd>{user.email}</dd>
         </div>
       </dl>
+
+      <section aria-labelledby="profilbild" className={styles.section}>
+        <h2 id="profilbild">Profilbild</h2>
+        <AvatarUpload user={user} />
+      </section>
 
       <section aria-labelledby="profil-bearbeiten" className={styles.section}>
         <h2 id="profil-bearbeiten">Profil bearbeiten</h2>
