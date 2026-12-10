@@ -19,6 +19,7 @@ import { clientIpKey, digestProxySecret } from "./http/client-ip.js";
 import { createErrorHandler, notFoundHandler } from "./http/errors.js";
 import { ConsoleMailer, type Mailer } from "./mail/mailer.js";
 import { progressRoutes } from "./progress/index.js";
+import { recapRoutes } from "./recap/index.js";
 import type { TmdbClient } from "./tmdb/index.js";
 import { upcomingRoutes } from "./upcoming/index.js";
 import { usersRoutes } from "./users/index.js";
@@ -149,6 +150,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   void app.register(progressRoutes, { prefix: "/me/progress", prisma });
   void app.register(upcomingRoutes, { prisma });
   void app.register(nowWatchingRoutes, { prisma });
+  void app.register(recapRoutes, { prisma });
   void app.register(alertRoutes, { prisma });
   void app.register(unsubscribeRoutes, { prisma, secret: config.unsubscribeSecret });
   void app.register(notificationRoutes, { prisma });
