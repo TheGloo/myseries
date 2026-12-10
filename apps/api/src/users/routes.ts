@@ -15,6 +15,7 @@ import {
   watchlistItemSelect,
   watchlistSummaryInclude,
 } from "../watchlists/service.js";
+import { getFavoriteSeries } from "../favorite/index.js";
 import { getNowWatching } from "../now-watching/index.js";
 import { getUserRatings } from "../ratings/index.js";
 import { computeUserStats } from "./stats.service.js";
@@ -89,7 +90,12 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
       canView(prisma, viewerId, user.id, "watchlists"),
     ]);
     // «Schaue ich gerade» verrät Sehgewohnheiten und folgt deshalb der Stats-Freigabe.
-    const nowWatching = stats ? await getNowWatching(prisma, user.id) : null;
+    // Die Lieblingsserie gehört zum Profil selbst; die eigene Bewertung dazu nur mit
+    // Watchlist-Freigabe (wie die Bewertungen).
+    const [nowWatching, favoriteSeries] = await Promise.all([
+      stats ? getNowWatching(prisma, user.id) : null,
+      getFavoriteSeries(prisma, user.id, watchlists),
+    ]);
     return {
       id: user.id,
       username: user.username,
@@ -100,6 +106,7 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
       isSelf: viewerId === user.id,
       can: { stats, watchlists },
       nowWatching,
+      favoriteSeries,
     };
   });
 

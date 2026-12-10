@@ -173,6 +173,7 @@ describe.skipIf(!dbReady)("Users-API (mit Test-DB)", () => {
         isSelf: true,
         can: { stats: true, watchlists: true },
         nowWatching: null,
+        favoriteSeries: null,
       });
       expect(new Date(body.memberSince).toISOString()).toBe(body.memberSince);
       const raw = response.body;

@@ -8,6 +8,7 @@ import { avatarRoutes } from "./avatars/index.js";
 import { DEV_UNSUBSCRIBE_SECRET, unsubscribeRoutes } from "./alerts/unsubscribe.js";
 import { authPlugin } from "./auth/plugin.js";
 import { authRoutes } from "./auth/routes.js";
+import { favoriteRoutes } from "./favorite/index.js";
 import { meRoutes } from "./routes/me.js";
 import { notificationRoutes } from "./notifications/index.js";
 import { nowWatchingRoutes } from "./now-watching/index.js";
@@ -151,6 +152,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   void app.register(progressRoutes, { prefix: "/me/progress", prisma });
   void app.register(upcomingRoutes, { prisma });
   void app.register(nowWatchingRoutes, { prisma });
+  void app.register(favoriteRoutes, { prisma });
   void app.register(ratingRoutes, { prisma });
   void app.register(recapRoutes, { prisma });
   void app.register(alertRoutes, { prisma });

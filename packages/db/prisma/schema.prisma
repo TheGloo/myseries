@@ -34,6 +34,10 @@ model User {
   nowWatchingTitle   Title?    @relation("NowWatching", fields: [nowWatchingTitleId], references: [id], onDelete: SetNull)
   /// Zeitpunkt der Auswahl (null ohne Auswahl).
   nowWatchingSince   DateTime?
+  /// Lieblingsserie im Profil (selbst gewählt, sichtbar wie das Profil). Wird der Titel
+  /// gelöscht, entfällt die Auswahl.
+  favoriteTitleId    String?
+  favoriteTitle      Title?    @relation("FavoriteSeries", fields: [favoriteTitleId], references: [id], onDelete: SetNull)
 
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
@@ -158,6 +162,7 @@ model Title {
   alertSettings         TitleAlertSetting[]
   notifications         Notification[]
   nowWatchingUsers      User[]              @relation("NowWatching")
+  favoriteOfUsers       User[]              @relation("FavoriteSeries")
   ratings               TitleRating[]
 
   @@unique([type, tmdbId])
