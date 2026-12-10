@@ -18,6 +18,7 @@ import {
 import { getNowWatching } from "../now-watching/index.js";
 import { getUserRatings } from "../ratings/index.js";
 import { computeUserStats } from "./stats.service.js";
+import { getUserActivity } from "./activity.js";
 import { resolveVisibleUser, userNotFound } from "./visible-user.js";
 
 export interface UsersRoutesOptions {
@@ -139,6 +140,22 @@ export const usersRoutes: FastifyPluginAsync<UsersRoutesOptions> = async (app, o
     const { username } = usernameParams.parse(request.params);
     const user = await resolveVisibleUser(prisma, username, viewerId, "watchlists");
     return getUserRatings(prisma, user.id);
+  });
+
+  // «Zuletzt geschaut»: Episoden folgen der Stats-, «Gesehen» und Bewertungen der
+  // Watchlist-Freigabe (siehe activity.ts).
+  app.get("/users/:username/activity", async (request) => {
+    const viewerId = getViewerId(request);
+    const { username } = usernameParams.parse(request.params);
+    const user = await resolveVisibleUser(prisma, username, viewerId, "profile");
+    const [episodes, lists] = await Promise.all([
+      canView(prisma, viewerId, user.id, "stats"),
+      canView(prisma, viewerId, user.id, "watchlists"),
+    ]);
+    if (!episodes && !lists) {
+      throw userNotFound();
+    }
+    return { items: await getUserActivity(prisma, user.id, { episodes, lists }) };
   });
 
   app.get("/users/:username/watchlists/:id", async (request) => {
