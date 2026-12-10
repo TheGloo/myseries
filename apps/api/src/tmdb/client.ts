@@ -21,6 +21,7 @@ import type {
   TmdbSearchPage,
   TmdbSearchResult,
   TmdbSeason,
+  TmdbTrendingWindow,
   TmdbTvShow,
 } from "./types.js";
 
@@ -133,21 +134,18 @@ export class HttpTmdbClient implements TmdbClient {
       await this.request(path, { query: trimmed, page, include_adult: "false" }),
       path,
     );
-    const results: TmdbSearchResult[] = [];
-    for (const item of raw.results) {
-      if (item.media_type === "movie") {
-        results.push(parse(searchMovieSchema, item, path));
-      } else if (item.media_type === "tv") {
-        results.push(parse(searchTvSchema, item, path));
-      }
-      // Personen (und unbekannte Typen) werden bewusst verworfen.
-    }
     return {
       page: raw.page,
       totalPages: raw.total_pages,
       totalResults: raw.total_results,
-      results,
+      results: mediaResults(raw.results, path),
     };
+  }
+
+  async getTrending(window: TmdbTrendingWindow = "week"): Promise<TmdbSearchResult[]> {
+    const path = `/trending/all/${window}`;
+    const raw = parse(searchPageSchema, await this.request(path), path);
+    return mediaResults(raw.results, path);
   }
 
   async getMovie(id: number): Promise<TmdbMovie> {
@@ -383,6 +381,22 @@ function seasonsToLoad(base: RawTv, known: ReadonlyMap<number, number> | undefin
       );
     })
     .map((season) => season.season_number);
+}
+
+/** Filme und Serien aus einer Trefferliste; Personen (und unbekannte Typen) werden verworfen. */
+function mediaResults(
+  items: z.infer<typeof searchPageSchema>["results"],
+  path: string,
+): TmdbSearchResult[] {
+  const results: TmdbSearchResult[] = [];
+  for (const item of items) {
+    if (item.media_type === "movie") {
+      results.push(parse(searchMovieSchema, item, path));
+    } else if (item.media_type === "tv") {
+      results.push(parse(searchTvSchema, item, path));
+    }
+  }
+  return results;
 }
 
 function parse<S extends z.ZodType>(schema: S, data: unknown, path: string): z.output<S> {

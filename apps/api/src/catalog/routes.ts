@@ -55,7 +55,7 @@ function sendError(
   return reply.code(statusCode).send(errorBody(ERROR_CODES[statusCode], message));
 }
 
-/** Registriert GET /titles/search und GET /titles/:id. */
+/** Registriert GET /titles/search, GET /titles/trending und GET /titles/:id. */
 export function registerCatalogRoutes(app: FastifyInstance, catalog: CatalogService): void {
   app.get<{ Querystring: SearchQuery }>(
     "/titles/search",
@@ -82,6 +82,18 @@ export function registerCatalogRoutes(app: FastifyInstance, catalog: CatalogServ
       }
     },
   );
+
+  app.get("/titles/trending", async (request, reply) => {
+    try {
+      return { results: await catalog.trending() };
+    } catch (error) {
+      if (error instanceof CatalogUpstreamError) {
+        request.log.warn({ err: error }, "TMDB-Trends nicht verfügbar");
+        return sendError(reply, 502, "TMDB ist nicht erreichbar");
+      }
+      throw error;
+    }
+  });
 
   app.get<{ Params: TitleParams }>(
     "/titles/:id",
