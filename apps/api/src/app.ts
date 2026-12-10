@@ -2,6 +2,7 @@ import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import { type PrismaClient, getPrisma } from "@myseries/db";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import { accountRoutes } from "./account/index.js";
 import { alertRoutes } from "./alerts/index.js";
 import { DEV_UNSUBSCRIBE_SECRET, unsubscribeRoutes } from "./alerts/unsubscribe.js";
 import { authPlugin } from "./auth/plugin.js";
@@ -119,6 +120,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     webUrl: config.webUrl,
   });
   void app.register(meRoutes, { prefix: "/me", prisma });
+  void app.register(accountRoutes, { prefix: "/me", prisma, cookieSecure: config.cookieSecure });
   void app.register(friendsRoutes, { prisma });
   void app.register(usersRoutes, { prisma });
 
