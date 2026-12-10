@@ -1,4 +1,5 @@
-import { type PrismaClient, TitleType, WatchStatus } from "@myseries/db";
+import { FriendshipStatus, type PrismaClient, TitleType, WatchStatus } from "@myseries/db";
+import { decideVisibility } from "../friends/visibility.js";
 import { formatTitleId, type PublicTitleId } from "../catalog/ids.js";
 import { getUpNext, type UpNextItem } from "../progress/up-next.js";
 
@@ -104,4 +105,79 @@ export async function getNowWatchingCandidates(
     .sort((a, b) => b.activity - a.activity || a.name.localeCompare(b.name, "de"))
     .slice(0, NOW_WATCHING_CANDIDATE_LIMIT)
     .map(({ id, name, posterPath }) => ({ id, name, posterPath }));
+}
+
+/** Höchstzahl der Freunde in «Freunde schauen gerade». */
+export const FRIENDS_NOW_WATCHING_LIMIT = 30;
+
+export interface FriendNowWatching {
+  user: { id: string; username: string; displayName: string; avatarUrl: string | null };
+  nowWatching: NowWatching;
+}
+
+/**
+ * «Freunde schauen gerade»: Freunde (ACCEPTED) mit gewählter Serie, deren Statistiken für den
+ * User sichtbar sind (Profil und Stats nicht NOBODY, siehe friends/visibility.ts). Zuletzt
+ * gewählte zuerst, höchstens `FRIENDS_NOW_WATCHING_LIMIT`.
+ */
+export async function getFriendsNowWatching(
+  prisma: PrismaClient,
+  userId: string,
+  now: Date = new Date(),
+): Promise<FriendNowWatching[]> {
+  const friendships = await prisma.friendship.findMany({
+    where: {
+      status: FriendshipStatus.ACCEPTED,
+      OR: [{ requesterId: userId }, { addresseeId: userId }],
+    },
+    select: { requesterId: true, addresseeId: true },
+  });
+  const friendIds = friendships.map((f) =>
+    f.requesterId === userId ? f.addresseeId : f.requesterId,
+  );
+  if (friendIds.length === 0) {
+    return [];
+  }
+  const candidates = await prisma.user.findMany({
+    where: { id: { in: friendIds }, nowWatchingTitleId: { not: null } },
+    select: {
+      id: true,
+      username: true,
+      displayName: true,
+      avatarUrl: true,
+      profileVisibility: true,
+      statsVisibility: true,
+      nowWatchingSince: true,
+    },
+    orderBy: [{ nowWatchingSince: "desc" }, { username: "asc" }],
+  });
+  const visible = candidates
+    .filter((friend) =>
+      decideVisibility({
+        isSelf: false,
+        isFriend: true,
+        isAuthenticated: true,
+        profileVisibility: friend.profileVisibility,
+        areaVisibility: friend.statsVisibility,
+        area: "stats",
+      }),
+    )
+    .slice(0, FRIENDS_NOW_WATCHING_LIMIT);
+  const entries = await Promise.all(
+    visible.map(async (friend) => {
+      const nowWatching = await getNowWatching(prisma, friend.id, now);
+      return nowWatching
+        ? {
+            user: {
+              id: friend.id,
+              username: friend.username,
+              displayName: friend.displayName,
+              avatarUrl: friend.avatarUrl,
+            },
+            nowWatching,
+          }
+        : null;
+    }),
+  );
+  return entries.filter((entry): entry is FriendNowWatching => entry !== null);
 }

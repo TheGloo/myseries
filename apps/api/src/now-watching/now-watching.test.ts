@@ -212,4 +212,41 @@ describe.skipIf(!dbReady)("Schaue ich gerade (mit Test-DB)", () => {
     const own = await request("GET", "/users/alice/profile", alice.token);
     expect(own.json().nowWatching.title.id).toBe("tv-1399");
   });
+
+  it("zeigt bei «Freunde schauen gerade» nur Freunde mit Auswahl und Stats-Freigabe", async () => {
+    const show = await createTitle(1399);
+    const bob = await register("bob");
+    const carla = await register("carla");
+    const dora = await register("dora");
+    const erik = await register("erik");
+    for (const friend of [bob, carla, dora]) {
+      await prisma.friendship.create({
+        data: {
+          requesterId: alice.id,
+          addresseeId: friend.id,
+          userLowId: alice.id < friend.id ? alice.id : friend.id,
+          userHighId: alice.id < friend.id ? friend.id : alice.id,
+          status: "ACCEPTED",
+          respondedAt: new Date(),
+        },
+      });
+    }
+    // bob: Freund mit Auswahl; carla: Freundin, Stats verborgen; dora: ohne Auswahl;
+    // erik: Auswahl, aber kein Freund.
+    for (const user of [bob, carla, erik]) {
+      await addToList(user.id, show.id, WatchStatus.WATCHING);
+      await request("PUT", "/me/now-watching", user.token, { titleId: "tv-1399" });
+    }
+    await addToList(dora.id, show.id, WatchStatus.WATCHING);
+    await prisma.user.update({ where: { id: carla.id }, data: { statsVisibility: "NOBODY" } });
+
+    const response = await request("GET", "/friends/now-watching", alice.token);
+    expect(response.statusCode).toBe(200);
+    const { friends } = response.json<{
+      friends: { user: { username: string }; nowWatching: { title: { id: string } } }[];
+    }>();
+    expect(friends.map((entry) => entry.user.username)).toEqual(["bob"]);
+    expect(friends[0]?.nowWatching.title.id).toBe("tv-1399");
+    expect(JSON.stringify(friends)).not.toContain("@example.com");
+  });
 });

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getAuthUser } from "../auth/plugin.js";
 import { parseTitleId } from "../catalog/ids.js";
 import { ApiError } from "../http/errors.js";
-import { getNowWatching, getNowWatchingCandidates } from "./service.js";
+import { getFriendsNowWatching, getNowWatching, getNowWatchingCandidates } from "./service.js";
 
 export interface NowWatchingRoutesOptions {
   prisma: PrismaClient;
@@ -40,6 +40,12 @@ export const nowWatchingRoutes: FastifyPluginAsync<NowWatchingRoutesOptions> = a
       candidates.unshift({ id, name, posterPath });
     }
     return { nowWatching, candidates };
+  });
+
+  // «Freunde schauen gerade»: gewählte Serien der Freunde (nur mit Stats-Freigabe).
+  app.get("/friends/now-watching", async (request) => {
+    const user = getAuthUser(request);
+    return { friends: await getFriendsNowWatching(prisma, user.id) };
   });
 
   app.put("/me/now-watching", async (request) => {
