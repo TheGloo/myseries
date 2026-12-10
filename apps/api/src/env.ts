@@ -35,6 +35,14 @@ const envSchema = z.object({
     .transform((value) => value === "true"),
   /** Hinter einem Reverse Proxy setzen, damit request.ip (Rate-Limits) stimmt. */
   TRUST_PROXY: z.string().default("false").transform(parseTrustProxy),
+  /**
+   * Gemeinsames Secret mit dem Web-Proxy (mind. 32 Zeichen, gleicher Wert wie im Web). Nur
+   * Requests mit passendem x-myseries-proxy-secret dürfen die Client-IP per
+   * x-myseries-client-ip vorgeben (Rate-Limits). Ohne Angabe wird der Header ignoriert.
+   */
+  PROXY_SECRET: optionalString().pipe(
+    z.string().min(32, { error: "muss mindestens 32 Zeichen lang sein" }).optional(),
+  ),
   /** TMDB-API-Key (v3-Key oder v4-Read-Access-Token). Pflicht ausser bei NODE_ENV=test. */
   TMDB_API_KEY: z.string().trim().min(1).optional(),
   TMDB_LANGUAGE: z

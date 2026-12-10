@@ -236,6 +236,48 @@ describe("GET /titles/search (Rate-Limit)", () => {
 
     expect((await search(app, viaProxy("203.0.113.2"))).statusCode).toBe(200);
   });
+
+  describe("mit PROXY_SECRET (x-myseries-client-ip)", () => {
+    const PROXY_SECRET = "p".repeat(64);
+    // Alle Anfragen kommen vom selben Proxy; nur der Header unterscheidet die Clients.
+    const viaWebProxy = (client: string, secret = PROXY_SECRET) => ({
+      remoteAddress: "10.0.0.1",
+      headers: {
+        "x-forwarded-for": "192.0.2.10",
+        "x-myseries-client-ip": client,
+        "x-myseries-proxy-secret": secret,
+      },
+    });
+
+    it("gibt zwei Client-IPs mit gültigem Secret getrennte Kontingente", async () => {
+      app = buildApp({ tmdb, config: { trustProxy: 2, proxySecret: PROXY_SECRET } });
+
+      await exhaust(app, viaWebProxy("203.0.113.1"));
+      expect((await search(app, viaWebProxy("203.0.113.1"))).statusCode).toBe(429);
+
+      expect((await search(app, viaWebProxy("203.0.113.2"))).statusCode).toBe(200);
+      expect((await search(app, viaWebProxy("2001:db8::1"))).statusCode).toBe(200);
+    });
+
+    it("ignoriert x-myseries-client-ip mit falschem Secret", async () => {
+      app = buildApp({ tmdb, config: { trustProxy: 2, proxySecret: PROXY_SECRET } });
+
+      for (let i = 0; i < SEARCH_RATE_LIMIT_MAX; i++) {
+        const response = await search(app, viaWebProxy(`198.51.100.${i}`, "falsch"));
+        expect(response.statusCode).toBe(200);
+      }
+      expect((await search(app, viaWebProxy("198.51.100.250", "falsch"))).statusCode).toBe(429);
+    });
+
+    it("ignoriert x-myseries-client-ip ohne konfiguriertes PROXY_SECRET", async () => {
+      app = buildApp({ tmdb, config: { trustProxy: 2 } });
+
+      for (let i = 0; i < SEARCH_RATE_LIMIT_MAX; i++) {
+        expect((await search(app, viaWebProxy(`198.51.100.${i}`))).statusCode).toBe(200);
+      }
+      expect((await search(app, viaWebProxy("198.51.100.250"))).statusCode).toBe(429);
+    });
+  });
 });
 
 describe("GET /titles/:id (Validierung)", () => {
