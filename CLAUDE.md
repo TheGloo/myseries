@@ -20,6 +20,9 @@ Request ist nicht nötig. `main` ist Production: Jeder Push auf `main` geht sofo
 6. Das CI-Ergebnis des Commits auf `main` prüfen (`gh run list --branch main`). Wird es rot,
    sofort mit einem Folge-Commit beheben, ebenfalls direkt auf `main`.
 
+Die Freigabe dafür steht in `.claude/settings.json`: `git push` (auch auf `main`) läuft ohne
+Rückfrage, Force-Push (`--force`, `-f`, `+refspec`) und `--no-verify` sind dort gesperrt.
+
 Nicht erlaubt: Force-Push, `--no-verify`, Branch-Schutz umgehen. Lehnt GitHub den Push auf `main`
 aus anderen Gründen ab (Rechte, Branch-Schutz) oder lässt sich ein Konflikt nicht sicher lösen,
 nicht weiter versuchen: den Arbeits-Branch gepusht lassen und dem User melden, was fehlt.

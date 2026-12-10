@@ -18,7 +18,7 @@ describe("SettingsNav", () => {
     pathname.mockReset();
   });
 
-  it("verlinkt die bestehenden Routen in der Reihenfolge Profil, Benachrichtigungen, Privatsphäre", () => {
+  it("verlinkt die Routen in der Reihenfolge Profil, Benachrichtigungen, Privatsphäre, Darstellung", () => {
     pathname.mockReturnValue("/profil");
     render(<SettingsNav />);
     const links = within(nav()).getAllByRole("link");
@@ -26,6 +26,7 @@ describe("SettingsNav", () => {
       ["Profil", "/profil"],
       ["Benachrichtigungen", "/einstellungen/benachrichtigungen"],
       ["Privatsphäre", "/einstellungen/privatsphaere"],
+      ["Darstellung", "/einstellungen/darstellung"],
     ]);
   });
 
@@ -33,6 +34,7 @@ describe("SettingsNav", () => {
     ["/profil", "Profil"],
     ["/einstellungen/benachrichtigungen", "Benachrichtigungen"],
     ["/einstellungen/privatsphaere", "Privatsphäre"],
+    ["/einstellungen/darstellung", "Darstellung"],
   ])("markiert auf %s nur «%s» mit aria-current=page", (path, label) => {
     pathname.mockReturnValue(path);
     render(<SettingsNav />);
@@ -43,6 +45,29 @@ describe("SettingsNav", () => {
         expect(link).not.toHaveAttribute("aria-current");
       }
     }
+  });
+
+  it("scrollt die Leiste so, dass der aktive Eintrag sichtbar ist", () => {
+    pathname.mockReturnValue("/einstellungen/darstellung");
+    // Schmale Leiste (0–300px), der aktive Eintrag liegt rechts ausserhalb (400–500px).
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const [left, width] = this.tagName === "UL" ? [0, 300] : [400, 100];
+      return { left, right: left + width, width, top: 0, bottom: 40, height: 40 } as DOMRect;
+    });
+    render(<SettingsNav />);
+
+    // Mitte des Eintrags (450) in die Mitte der Leiste (150): 300px nach rechts.
+    expect(within(nav()).getByRole("list").scrollLeft).toBe(300);
+    vi.restoreAllMocks();
+  });
+
+  it("scrollt nicht, wenn der aktive Eintrag schon sichtbar ist", () => {
+    pathname.mockReturnValue("/profil");
+    render(<SettingsNav />);
+
+    expect(within(nav()).getByRole("list").scrollLeft).toBe(0);
   });
 
   it("markiert ohne passenden Pfad keinen Eintrag", () => {

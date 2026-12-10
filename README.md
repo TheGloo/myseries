@@ -400,6 +400,8 @@ Auth-Oberfläche:
   Profil, Watchlists und Statistiken (Niemand / Nur Freunde / Alle). Lädt GET `/me/privacy`
   serverseitig mit dem Session-Cookie, speichert per PATCH `/api/me/privacy`. Watchlists und Stats
   sind nie offener als das Profil; die Seite zeigt die wirksame Stufe an.
+- `/einstellungen/darstellung` (geschützt): Farbthema (Bordeaux / Toxic) wählen. Wirkt sofort und
+  wird im Cookie `theme` dieses Browsers gespeichert (nicht im Konto).
 - `/freunde` (geschützt, verlinkt von der Navigation): Freundesliste mit «Entfernen» (Bestätigung,
   DELETE `/api/friends/:userId`), offene Anfragen eingehend («Annehmen»/«Ablehnen», POST
   `…/accept` bzw. `…/decline` mit Body `{}`) und ausgehend («Zurückziehen», DELETE), Suche nach
