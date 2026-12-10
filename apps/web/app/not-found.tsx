@@ -6,7 +6,7 @@ export default function NotFound() {
   return (
     <AuthCard
       title="Seite nicht gefunden"
-      footer={{ text: "Du suchst etwas Bestimmtes?", href: "/search", label: "Zur Suche" }}
+      footer={{ text: "Du suchst etwas Bestimmtes?", href: "/", label: "Zur Suche" }}
     >
       <p className="muted">Die gesuchte Seite, der Film oder die Serie existiert nicht.</p>
       <p>

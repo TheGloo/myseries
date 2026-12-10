@@ -75,7 +75,7 @@ describe("SearchSuggestions", () => {
     render(<SearchForm query="matrix" />);
 
     const form = screen.getByRole("search");
-    expect(form).toHaveAttribute("action", "/search");
+    expect(form).toHaveAttribute("action", "/");
     expect(form).toHaveAttribute("method", "get");
     const field = input();
     expect(field).toHaveAttribute("name", "q");
@@ -154,7 +154,7 @@ describe("SearchSuggestions", () => {
     const img = all[2]!.querySelector("img");
     expect(img?.getAttribute("src")).toContain(encodeURIComponent("/t/p/w92/poster-3.jpg"));
     expect(all[6]).toHaveTextContent("Alle Ergebnisse für «matr» anzeigen");
-    expect(within(all[6]!).getByRole("link")).toHaveAttribute("href", "/search?q=matr");
+    expect(within(all[6]!).getByRole("link")).toHaveAttribute("href", "/?q=matr");
   });
 
   it("zeigt «Keine Treffer» bei leerer Antwort", async () => {

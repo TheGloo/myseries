@@ -438,7 +438,9 @@ Watchlist-Oberfläche (geschützt wie `/profil`, Fehler wie 409 auf Deutsch):
 
 Katalog-Seiten (Server Components, Daten ausschliesslich über die API, kein TMDB-Key im Web):
 
-- `/search?q=…&page=…`: Suche mit Ergebnisliste, Pagination sowie Leer- und Fehlerzuständen.
+- `/?q=…&page=…`: Die Suche ist Teil der Startseite: Ergebnisliste mit Pagination sowie Leer- und
+  Fehlerzuständen unter dem Suchfeld. «Suche» im Header führt wie der Schriftzug auf `/`; alte
+  Links auf `/search` werden samt Query dorthin weitergeleitet (`redirects` in `next.config.ts`).
 - `/titles/{id}` (z. B. `movie-603`, `tv-1399`): Film- bzw. Serien-Detail, bei Serien Staffeln mit
   Episoden; unbekannte IDs liefern die 404-Seite.
 - Episodenfortschritt (nur Serien, nur eingeloggt; die Seite bleibt öffentlich): Checkbox pro

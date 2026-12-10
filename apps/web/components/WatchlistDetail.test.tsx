@@ -193,7 +193,7 @@ describe("WatchlistDetail", () => {
   it("zeigt bei leerer Liste einen Hinweis mit Link zur Suche", () => {
     render(<WatchlistDetail watchlist={otherList} items={[]} lists={[otherList]} filter="all" />);
     expect(screen.getByText(/Diese Liste ist noch leer/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Titel suchen" })).toHaveAttribute("href", "/search");
+    expect(screen.getByRole("link", { name: "Titel suchen" })).toHaveAttribute("href", "/");
     expect(screen.queryByRole("list", { name: "Einträge" })).not.toBeInTheDocument();
   });
 

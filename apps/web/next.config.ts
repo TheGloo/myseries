@@ -19,6 +19,11 @@ export default function nextConfig(phase: string): NextConfig {
     async headers() {
       return headers;
     },
+    // Die frühere Suchseite /search gibt es nicht mehr, die Suche ist Teil der Startseite.
+    // Alte Links und Lesezeichen landen dort, ?q= und ?page= werden automatisch übernommen.
+    async redirects() {
+      return [{ source: "/search", destination: "/", permanent: true }];
+    },
     poweredByHeader: false,
     reactStrictMode: true,
     // Keine automatisch generierten AGENTS.md-Dateien im Repo.

@@ -13,7 +13,7 @@ function pageHref(query: string, page: number): string {
   if (page > 1) {
     params.set("page", String(page));
   }
-  return `/search?${params.toString()}`;
+  return `/?${params.toString()}`;
 }
 
 /**

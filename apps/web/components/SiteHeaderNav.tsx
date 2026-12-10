@@ -64,7 +64,8 @@ export function SiteHeaderNav({ user, theme }: SiteHeaderNavProps) {
 
   const close = () => setOpen(false);
 
-  const mainLinks: NavLink[] = [{ href: "/search", label: "Suche" }];
+  // Die Suche ist Teil der Startseite: «Suche» führt wie der Schriftzug auf `/`.
+  const mainLinks: NavLink[] = [{ href: "/", label: "Suche" }];
   const accountLinks: NavLink[] = [];
   if (user) {
     mainLinks.push(

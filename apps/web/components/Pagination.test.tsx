@@ -36,7 +36,7 @@ describe("Pagination", () => {
     expect(nav.queryByRole("link", { name: "Weiter" })).not.toBeInTheDocument();
     expect(nav.getByRole("link", { name: "Zurück" })).toHaveAttribute(
       "href",
-      "/search?q=matrix&page=499",
+      "/?q=matrix&page=499",
     );
   });
 });
