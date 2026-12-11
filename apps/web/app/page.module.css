@@ -1,8 +1,12 @@
 /* Startseite: Hero mit grossem Suchfeld, Schnellzugriff (eingeloggt) bzw. Funktionen (Gäste).
  * Nur Tokens. */
 
+/* z-index hebt den Hero samt Suchvorschlägen über den folgenden Inhalt: Ohne ihn malt der
+ * Browser später positionierte Elemente (Fortschrittsbalken bei «Weiterschauen», Poster-Aktionen
+ * bei «Im Trend») über das Dropdown. Bleibt unter dem Header (40). */
 .hero {
   position: relative;
+  z-index: 30;
   isolation: isolate;
   display: flex;
   flex-direction: column;
