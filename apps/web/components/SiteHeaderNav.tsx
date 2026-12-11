@@ -40,12 +40,15 @@ export function isActivePath(pathname: string | null, match: string): boolean {
  * Interaktiver Teil des Headers: Schriftzug, Navigation, Glocke und Login/Logout. Das Farbthema
  * wird unter Einstellungen → Darstellung gewählt. Die Glocke steht vor «Mein Profil».
  * Unter 768 px klappt ein Menü-Button die Navigation auf und zu (Escape schliesst und gibt den
- * Fokus an den Button zurück, ein Klick auf einen Link schliesst das Menü).
+ * Fokus an den Button zurück, ein Klick auf einen Link oder ausserhalb der Kopfzeile schliesst das
+ * Menü). Auf- und Zuklappen sowie der Wechsel Burger ↔ Kreuz sind animiert, ausser bei
+ * «Bewegung reduzieren».
  */
 export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const navId = useId();
 
   useEffect(() => {
@@ -58,8 +61,18 @@ export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
         buttonRef.current?.focus();
       }
     };
+    // Ein Tipp ausserhalb der Kopfzeile (z. B. auf den Seiteninhalt) schliesst das Menü.
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !barRef.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [open]);
 
   const close = () => setOpen(false);
@@ -114,7 +127,7 @@ export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
   };
 
   return (
-    <div className={styles.bar}>
+    <div ref={barRef} className={styles.bar}>
       <Link
         href="/"
         className={styles.brand}
@@ -145,7 +158,9 @@ export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
           strokeWidth="2"
           strokeLinecap="round"
         >
-          {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+          <path className={styles.toggleLineTop} d="M4 7h16" />
+          <path className={styles.toggleLineMiddle} d="M4 12h16" />
+          <path className={styles.toggleLineBottom} d="M4 17h16" />
         </svg>
       </button>
 
@@ -155,7 +170,13 @@ export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
         className={styles.nav}
         data-open={open ? "true" : "false"}
       >
-        <ul className={`${styles.list} ${styles.mainList}`}>{mainLinks.map(renderLink)}</ul>
+        {/* Die Listen klappen auf dem Handy in zwei Hüllen auf (Höhe über grid-template-rows,
+            dazu Ein-/Ausblenden). Auf dem Desktop sind die Hüllen neutral (display: contents). */}
+        <div className={styles.collapse}>
+          <div className={styles.collapseInner}>
+            <ul className={`${styles.list} ${styles.mainList}`}>{mainLinks.map(renderLink)}</ul>
+          </div>
+        </div>
         <div className={styles.account}>
           {/* Die Glocke steht direkt links von «Mein Profil». Auf dem Handy bleibt sie neben dem
               Menü-Button sichtbar, auch wenn das Menü zu ist (siehe SiteHeader.module.css). */}
@@ -164,12 +185,18 @@ export function SiteHeaderNav({ user }: SiteHeaderNavProps) {
               <NotificationBell />
             </div>
           ) : null}
-          <ul className={`${styles.list} ${styles.accountList}`}>{accountLinks.map(renderLink)}</ul>
-          {user ? (
-            <div className={styles.logout}>
-              <LogoutButton />
+          <div className={styles.collapse}>
+            <div className={styles.collapseInner}>
+              <ul className={`${styles.list} ${styles.accountList}`}>
+                {accountLinks.map(renderLink)}
+              </ul>
+              {user ? (
+                <div className={styles.logout}>
+                  <LogoutButton />
+                </div>
+              ) : null}
             </div>
-          ) : null}
+          </div>
         </div>
       </nav>
     </div>
