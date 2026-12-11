@@ -12,6 +12,8 @@
 }
 
 .bar {
+  /* Dauer fürs Auf- und Zuklappen des Handy-Menüs. */
+  --duration-menu: 320ms;
   max-width: var(--content-max-width);
   margin: 0 auto;
   padding: var(--space-2) var(--page-gutter);
@@ -81,7 +83,9 @@
   cursor: pointer;
   transition:
     background-color var(--duration-fast) ease,
-    border-color var(--duration-fast) ease;
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease,
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .toggle:hover,
@@ -90,9 +94,48 @@
   color: var(--color-accent);
 }
 
+/* Burger ↔ Kreuz: Die äusseren Linien drehen sich zur Mitte, die mittlere schrumpft weg. */
+.toggleLineTop,
+.toggleLineMiddle,
+.toggleLineBottom {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform var(--duration-base) var(--ease-out),
+    opacity var(--duration-fast) ease;
+}
+
+.toggle[aria-expanded="true"] .toggleLineTop {
+  transform: translateY(5px) rotate(45deg);
+}
+
+.toggle[aria-expanded="true"] .toggleLineMiddle {
+  opacity: 0;
+  transform: scaleX(0);
+}
+
+.toggle[aria-expanded="true"] .toggleLineBottom {
+  transform: translateY(-5px) rotate(-45deg);
+}
+
+.toggle:active {
+  transform: scale(0.94);
+}
+
+/* Listen vor den Varianten, damit deren Abstände (mainList, accountList) nicht vom
+ * `padding: 0` hier überschrieben werden. */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 /* Mobil: Navigation und Kontobereich lösen sich auf (display: contents), damit die Glocke in
- * der Kopfzeile links vom Menü-Button bleibt. Die Listen und «Abmelden» klappen darunter über
- * die volle Breite auf. Desktop: siehe unten. */
+ * der Kopfzeile links vom Menü-Button bleibt. Die beiden Hüllen (.collapse) klappen darunter
+ * über die volle Breite auf. Desktop: siehe unten. */
 .nav,
 .account {
   display: contents;
@@ -104,46 +147,77 @@
   align-items: center;
 }
 
-.mainList,
-.accountList,
-.logout {
-  flex-basis: 100%;
-  min-width: 0;
-}
-
-.mainList {
-  order: 3;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-.accountList {
-  order: 4;
-  margin-top: var(--space-1);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-.logout {
-  order: 5;
-  padding: var(--space-1) 0 var(--space-4);
-}
-
 @media (max-width: 767.98px) {
-  .nav:not([data-open="true"]) .mainList,
-  .nav:not([data-open="true"]) .accountList,
-  .nav:not([data-open="true"]) .logout {
-    display: none;
+  /* Kein Zeilenabstand: Zugeklappt sollen die Hüllen keinen Platz belegen. */
+  .bar {
+    row-gap: 0;
   }
-}
 
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  /* Aufklappen über grid-template-rows 0fr → 1fr (funktioniert auch in Safari, anders als eine
+   * Höhen-Animation auf `auto`). visibility hält zugeklappte Links aus der Tab-Reihenfolge und
+   * schaltet erst nach dem Zuklappen um. */
+  .collapse {
+    flex-basis: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+      grid-template-rows var(--duration-menu) var(--ease-out),
+      visibility 0s linear var(--duration-menu);
+  }
+
+  .collapse:first-child {
+    order: 3;
+  }
+
+  .account .collapse {
+    order: 4;
+  }
+
+  .collapseInner {
+    min-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-2)));
+    transition:
+      opacity var(--duration-base) ease,
+      transform var(--duration-menu) var(--ease-out);
+  }
+
+  .nav[data-open="true"] .collapse {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition:
+      grid-template-rows var(--duration-menu) var(--ease-out),
+      visibility 0s;
+  }
+
+  .nav[data-open="true"] .collapseInner {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Der Kontobereich folgt leicht verzögert, das wirkt wie ein Nachrutschen. */
+  .nav[data-open="true"] .account .collapseInner {
+    transition-delay: 40ms;
+  }
+
+  .mainList {
+    margin-top: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .accountList {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .logout {
+    padding: var(--space-3) 0 var(--space-4);
+  }
 }
 
 .link {
@@ -220,20 +294,14 @@
     font-size: var(--font-size-sm);
   }
 
-  .bellSlot,
-  .mainList,
-  .accountList,
-  .logout {
+  .bellSlot {
     order: 0;
   }
 
-  .mainList,
-  .accountList,
-  .logout {
-    flex-basis: auto;
-    margin: 0;
-    padding: 0;
-    border-top: 0;
+  /* Die Hüllen fürs Aufklappen sind auf dem Desktop neutral. */
+  .collapse,
+  .collapseInner {
+    display: contents;
   }
 
   /* Glocke, «Mein Profil», «Einstellungen», «Abmelden» in dieser Reihenfolge. */
@@ -249,8 +317,19 @@
 @media (prefers-reduced-motion: reduce) {
   .logo,
   .link,
-  .toggle {
+  .toggle,
+  .toggleLineTop,
+  .toggleLineMiddle,
+  .toggleLineBottom,
+  .collapse,
+  .collapseInner,
+  .nav[data-open="true"] .collapse,
+  .nav[data-open="true"] .collapseInner {
     transition: none;
+  }
+
+  .toggle:active {
+    transform: none;
   }
 
   .brand:hover .logo {

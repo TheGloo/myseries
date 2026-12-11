@@ -178,6 +178,21 @@ describe("SiteHeader", () => {
       expect(nav).toHaveAttribute("data-open", "false");
     });
 
+    it("schliesst bei einem Tipp ausserhalb der Kopfzeile, nicht aber innerhalb", async () => {
+      const { button, nav } = await renderLoggedIn();
+      const outside = document.createElement("main");
+      document.body.append(outside);
+
+      fireEvent.click(button);
+      fireEvent.pointerDown(screen.getByRole("link", { name: "Freunde" }));
+      expect(nav).toHaveAttribute("data-open", "true");
+
+      fireEvent.pointerDown(outside);
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(nav).toHaveAttribute("data-open", "false");
+      outside.remove();
+    });
+
     it("setzt beim Klick auf «Suche» den Fokus ins Suchfeld der Startseite", async () => {
       const { button } = await renderLoggedIn();
       const field = document.createElement("input");
