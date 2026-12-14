@@ -48,9 +48,10 @@ export const DEFAULT_ALERT_PREFERENCES: Readonly<AlertPreferences> = Object.free
 
 /**
  * Berechnet die effektiven Einstellungen aus globalen Einstellungen und Titel-Einstellung.
- * Fehlende Datensätze (null/undefined) bedeuten Defaults bzw. «keine Overrides».
- * Regeln: Titel-Override schlägt global; enabled=false deaktiviert alles (auch Erinnerungen);
- * E-Mail ist nur global steuerbar.
+ * Fehlende globale Einstellungen bedeuten Defaults. Alerts sind pro Titel opt-in: Ohne
+ * Titel-Einstellung (oder mit enabled=false) gibt es für den Titel keine Alerts, auch keine
+ * Erinnerungen. Mit enabled=true schlägt der Titel-Override den globalen Wert; E-Mail ist nur
+ * global steuerbar.
  */
 export function resolveAlertSettings(
   prefs: AlertPreferences | null | undefined,
@@ -58,7 +59,7 @@ export function resolveAlertSettings(
 ): EffectiveAlertSettings {
   const global = prefs ?? DEFAULT_ALERT_PREFERENCES;
 
-  if (titleSetting && !titleSetting.enabled) {
+  if (!titleSetting?.enabled) {
     return {
       enabled: false,
       newSeason: false,

@@ -13,8 +13,9 @@ export default function AlertSettingsPage() {
     <>
       <h1>Benachrichtigungen</h1>
       <p className="muted">
-        Lege fest, bei welchen Neuigkeiten zu Titeln in deinen Watchlists du benachrichtigt wirst.
-        Pro Titel kannst du auf der Titelseite davon abweichen.
+        Alerts sind pro Titel standardmässig aus. Schalte sie auf der Titelseite für die Titel ein,
+        die dich interessieren. Hier legst du fest, bei welchen Neuigkeiten du für diese Titel
+        benachrichtigt wirst.
       </p>
       <AlertPreferencesForm />
     </>

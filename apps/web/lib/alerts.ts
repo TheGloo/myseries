@@ -50,7 +50,7 @@ export interface TitleAlertSettingsResponse {
 export type TitleAlertSettingsInput = Partial<TitleAlertOverrides>;
 
 export const DEFAULT_TITLE_OVERRIDES: Readonly<TitleAlertOverrides> = Object.freeze({
-  enabled: true,
+  enabled: false,
   newSeason: null,
   newEpisode: null,
   releaseDate: null,

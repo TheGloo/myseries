@@ -26,8 +26,22 @@ const globalPrefs: AlertPreferences = {
 };
 
 describe("resolveAlertSettings", () => {
-  it("liefert ohne Datensätze die Defaults", () => {
-    expect(resolveAlertSettings(null, null)).toEqual({
+  it("ohne Titel-Einstellung sind die Alerts aus (opt-in pro Titel)", () => {
+    const off = {
+      enabled: false,
+      newSeason: false,
+      newEpisode: false,
+      releaseDate: false,
+      emailEnabled: true,
+      reminderDaysBefore: null,
+    };
+    expect(resolveAlertSettings(null, null)).toEqual(off);
+    expect(resolveAlertSettings(undefined, undefined)).toEqual(off);
+    expect(resolveAlertSettings(globalPrefs, null)).toEqual({ ...off, emailEnabled: false });
+  });
+
+  it("liefert mit eingeschaltetem Titel ohne globale Einstellungen die Defaults", () => {
+    expect(resolveAlertSettings(null, noOverrides)).toEqual({
       enabled: true,
       newSeason: true,
       newEpisode: true,
@@ -35,7 +49,7 @@ describe("resolveAlertSettings", () => {
       emailEnabled: true,
       reminderDaysBefore: null,
     });
-    expect(resolveAlertSettings(undefined, undefined)).toEqual(
+    expect(resolveAlertSettings(undefined, noOverrides)).toEqual(
       resolveAlertSettings(DEFAULT_ALERT_PREFERENCES, noOverrides),
     );
   });
@@ -115,7 +129,7 @@ describe("resolveAlertSettings", () => {
 describe("eventTypeEnabled", () => {
   const settings = resolveAlertSettings(
     { ...DEFAULT_ALERT_PREFERENCES, newSeason: false, newEpisode: true, releaseDate: false },
-    null,
+    noOverrides,
   );
 
   it.each([
@@ -128,7 +142,10 @@ describe("eventTypeEnabled", () => {
   });
 
   it("Termin-Ereignisse folgen releaseDate", () => {
-    const on = resolveAlertSettings({ ...DEFAULT_ALERT_PREFERENCES, newSeason: false }, null);
+    const on = resolveAlertSettings(
+      { ...DEFAULT_ALERT_PREFERENCES, newSeason: false },
+      noOverrides,
+    );
     expect(eventTypeEnabled(on, ContentEventType.RELEASE_DATE)).toBe(true);
     expect(eventTypeEnabled(on, ContentEventType.DATE_CHANGED)).toBe(true);
     expect(eventTypeEnabled(on, ContentEventType.NEW_SEASON)).toBe(false);

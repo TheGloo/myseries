@@ -67,7 +67,8 @@ Erzeugt Benachrichtigungen (`Notification`) aus erkannten `ContentEvent`s und f�
 
 - **Fan-out** (`fanout.ts`, `fanOutContentEvents`): verarbeitet ContentEvents mit `notifiedAt = null`
   in Batches. Berechtigt ist ein User, wenn der Titel in einer seiner Watchlists steht, der früheste
-  Eintrag (`WatchlistItem.addedAt`) vor `detectedAt` liegt, der Titel-Alert aktiv ist und der Typ
+  Eintrag (`WatchlistItem.addedAt`) vor `detectedAt` liegt, der Titel-Alert aktiv ist (opt-in:
+  ohne `TitleAlertSetting` mit `enabled = true` gibt es keine Alerts für den Titel) und der Typ
   effektiv aktiv ist (`NEW_SEASON` → `newSeason`, `NEW_EPISODE` → `newEpisode`,
   `RELEASE_DATE`/`DATE_CHANGED` → `releaseDate`). Pro User und Ereignis höchstens eine
   Notification (`dedupeKey` `event:{id}`); danach wird `notifiedAt` gesetzt.

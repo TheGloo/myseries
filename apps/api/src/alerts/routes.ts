@@ -85,7 +85,7 @@ const titleSettingSelect = {
 } as const satisfies Prisma.TitleAlertSettingSelect;
 
 const DEFAULT_TITLE_OVERRIDES: Readonly<TitleAlertOverrides> = Object.freeze({
-  enabled: true,
+  enabled: false,
   newSeason: null,
   newEpisode: null,
   releaseDate: null,
@@ -145,7 +145,7 @@ export const alertRoutes: FastifyPluginAsync<AlertRoutesOptions> = async (app, o
     ]);
     return {
       titleId: publicId,
-      /** Gespeicherte Overrides; ohne Datensatz die Defaults (alles vom globalen Wert). */
+      /** Gespeicherte Overrides; ohne Datensatz die Defaults (Alerts für den Titel aus). */
       overrides: setting ?? { ...DEFAULT_TITLE_OVERRIDES },
       isCustomized: setting !== null,
       effective: resolveAlertSettings(prefs, setting),

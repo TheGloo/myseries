@@ -331,15 +331,16 @@ model UserAlertPreferences {
   updatedAt          DateTime @updatedAt
 }
 
-/// Alerts: Einstellungen eines Users für einen einzelnen Titel. Null-Werte übernehmen die
-/// globalen Einstellungen; enabled=false schaltet alle Alerts für den Titel aus.
+/// Alerts: Einstellungen eines Users für einen einzelnen Titel. Alerts sind pro Titel opt-in:
+/// Ohne Datensatz oder mit enabled=false gibt es keine Alerts für den Titel. Null-Werte
+/// übernehmen die globalen Einstellungen.
 model TitleAlertSetting {
   id                 String   @id @default(cuid())
   userId             String
   user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   titleId            String
   title              Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
-  enabled            Boolean  @default(true)
+  enabled            Boolean  @default(false)
   newSeason          Boolean?
   newEpisode         Boolean?
   releaseDate        Boolean?

@@ -214,14 +214,37 @@ describe("TitleAlertSettings", () => {
       url: "/api/titles/tv-1399/alert-settings",
       body: undefined,
     });
-    expect(screen.getByLabelText("Neue Staffel")).toHaveValue("default");
-    expect(screen.getByText("Erinnerung: Standard verwenden (2 Tage vorher)")).toBeInTheDocument();
-    expect(screen.getByTestId("title-alerts-effective")).toHaveTextContent(
-      "Neue Staffel an, Neue Episode aus, Erscheinungstermin an, Erinnerung 2 Tage vorher",
-    );
+    // Standard ist: keine Alerts für den Titel.
+    expect(screen.getByRole("checkbox", { name: "Alerts für diesen Titel" })).not.toBeChecked();
+    expect(screen.queryByLabelText("Neue Staffel")).not.toBeInTheDocument();
+    expect(screen.getByText("Alerts aus")).toBeInTheDocument();
+    expect(screen.getByTestId("title-alerts-effective")).toHaveTextContent("keine Alerts");
     expect(
       screen.queryByRole("button", { name: "Auf Standard zurücksetzen" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("zeigt Alerts ohne Titel-Einstellung als aus und schaltet sie ein", async () => {
+    const off: TitleAlertOverrides = { ...defaults, enabled: false };
+    const fetchMock = api({
+      overrides: off,
+      onWrite: () => ({ body: settingsResponse("tv-1399", defaults, true) }),
+    });
+    render(<TitleAlertSettings titlePublicId="tv-1399" titleType="tv" loggedIn />);
+
+    const checkbox = await screen.findByRole("checkbox", { name: "Alerts für diesen Titel" });
+    expect(checkbox).not.toBeChecked();
+    expect(screen.getByText("Alerts aus")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Neue Staffel")).not.toBeInTheDocument();
+
+    fireEvent.click(checkbox);
+    expect(screen.getByLabelText("Neue Staffel")).toHaveValue("default");
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+
+    await screen.findByRole("status");
+    const put = requestsOf(fetchMock).find((request) => request.method === "PUT");
+    expect(put?.body).toMatchObject({ enabled: true });
+    expect(screen.getByText("Alerts aktiv")).toBeInTheDocument();
   });
 
   it("zeigt bei Filmen keine Staffel-/Episoden-Schalter und sendet sie nicht", async () => {
