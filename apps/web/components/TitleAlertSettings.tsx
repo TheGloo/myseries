@@ -72,13 +72,20 @@ function draftFrom(overrides: TitleAlertOverrides): Draft {
   };
 }
 
-/** Effektive Werte ohne Titel-Einstellung (= globale Einstellungen). */
-function effectiveFromPreferences(preferences: AlertPreferences): EffectiveAlertSettings {
-  return { enabled: true, ...preferences };
+/** Effektive Werte ohne Titel-Einstellung: Alerts sind pro Titel opt-in, also aus. */
+function effectiveWithoutSetting(preferences: AlertPreferences): EffectiveAlertSettings {
+  return {
+    enabled: false,
+    newSeason: false,
+    newEpisode: false,
+    releaseDate: false,
+    emailEnabled: preferences.emailEnabled,
+    reminderDaysBefore: null,
+  };
 }
 
 /**
- * Bereich «Benachrichtigungen» auf der Titel-Detailseite: Alerts für den Titel an/aus, Typen und
+ * Bereich «Benachrichtigungen» auf der Titel-Detailseite: Alerts für den Titel an/aus (Standard: aus), Typen und
  * Erinnerung abweichend von den globalen Einstellungen, Zurücksetzen auf den Standard.
  * Ohne Login wird nichts angezeigt.
  */
@@ -199,7 +206,7 @@ export function TitleAlertSettings({
             ...current,
             overrides: { ...DEFAULT_TITLE_OVERRIDES },
             isCustomized: false,
-            effective: effectiveFromPreferences(preferences),
+            effective: effectiveWithoutSetting(preferences),
           }
         : current,
     );
@@ -214,7 +221,7 @@ export function TitleAlertSettings({
         </h2>
         {state === "ready" && settings ? (
           <span className={settings.effective.enabled ? "badge badge-accent" : "badge"}>
-            {settings.effective.enabled ? "Alerts aktiv" : "Alerts pausiert"}
+            {settings.effective.enabled ? "Alerts aktiv" : "Alerts aus"}
           </span>
         ) : null}
       </div>
@@ -309,7 +316,10 @@ export function TitleAlertSettings({
                 )}
               </>
             ) : (
-              <p className="form-hint">Für diesen Titel erhältst du keine Benachrichtigungen.</p>
+              <p className="form-hint">
+                Für diesen Titel erhältst du keine Benachrichtigungen. Alerts sind standardmässig
+                aus; setze das Häkchen, um sie für diesen Titel einzuschalten.
+              </p>
             )}
             <p className="form-hint" data-testid="title-alerts-effective">
               Gespeichert wirksam:{" "}

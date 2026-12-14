@@ -25,8 +25,9 @@ const DEFAULT_PREFS = {
   reminderDaysBefore: null,
 };
 
+/** Ohne Datensatz: Alerts für den Titel aus (opt-in pro Titel). */
 const DEFAULT_OVERRIDES = {
-  enabled: true,
+  enabled: false,
   newSeason: null,
   newEpisode: null,
   releaseDate: null,
@@ -186,7 +187,7 @@ describe.skipIf(!dbReady)("Alerts-Einstellungen (mit Test-DB)", () => {
   describe("Einstellungen pro Titel", () => {
     const url = `/titles/${SHOW}/alert-settings`;
 
-    it("liefert ohne Datensatz Default-Overrides und effektive Werte aus global", async () => {
+    it("liefert ohne Datensatz ausgeschaltete Alerts (Standard: aus)", async () => {
       const token = await register(alice);
       await createShow();
       await call("PUT", "/alerts/preferences", {
@@ -200,6 +201,30 @@ describe.skipIf(!dbReady)("Alerts-Einstellungen (mit Test-DB)", () => {
         titleId: SHOW,
         overrides: DEFAULT_OVERRIDES,
         isCustomized: false,
+        effective: {
+          enabled: false,
+          newSeason: false,
+          newEpisode: false,
+          releaseDate: false,
+          emailEnabled: true,
+          reminderDaysBefore: null,
+        },
+      });
+    });
+
+    it("enabled=true übernimmt die globalen Werte", async () => {
+      const token = await register(alice);
+      await createShow();
+      await call("PUT", "/alerts/preferences", {
+        token,
+        body: { newEpisode: false, reminderDaysBefore: 3 },
+      });
+
+      const response = await call("PUT", url, { token, body: { enabled: true } });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        overrides: { ...DEFAULT_OVERRIDES, enabled: true },
+        isCustomized: true,
         effective: {
           enabled: true,
           newSeason: true,
@@ -222,6 +247,7 @@ describe.skipIf(!dbReady)("Alerts-Einstellungen (mit Test-DB)", () => {
       const put = await call("PUT", url, {
         token,
         body: {
+          enabled: true,
           newEpisode: true,
           releaseDate: false,
           reminderOverride: true,
@@ -232,6 +258,7 @@ describe.skipIf(!dbReady)("Alerts-Einstellungen (mit Test-DB)", () => {
       expect(put.json()).toMatchObject({
         overrides: {
           ...DEFAULT_OVERRIDES,
+          enabled: true,
           newEpisode: true,
           releaseDate: false,
           reminderOverride: true,
@@ -280,13 +307,13 @@ describe.skipIf(!dbReady)("Alerts-Einstellungen (mit Test-DB)", () => {
     it("DELETE setzt auf Default zurück", async () => {
       const token = await register(alice);
       await createShow();
-      await call("PUT", url, { token, body: { enabled: false } });
+      await call("PUT", url, { token, body: { enabled: true, newSeason: false } });
 
       const del = await call("DELETE", url, { token });
       expect(del.statusCode).toBe(204);
       const get = await call("GET", url, { token });
       expect(get.json()).toMatchObject({ overrides: DEFAULT_OVERRIDES, isCustomized: false });
-      expect(get.json().effective.enabled).toBe(true);
+      expect(get.json().effective.enabled).toBe(false);
       expect(await prisma.titleAlertSetting.count()).toBe(0);
 
       // Idempotent: erneutes DELETE ohne Datensatz.
@@ -335,12 +362,12 @@ describe.skipIf(!dbReady)("Alerts-Einstellungen (mit Test-DB)", () => {
       const aliceToken = await register(alice);
       const bobToken = await register(bob);
       await createShow();
-      await call("PUT", url, { token: bobToken, body: { newSeason: false } });
+      await call("PUT", url, { token: bobToken, body: { enabled: true, newSeason: false } });
       await call("PUT", url, { token: aliceToken, body: { enabled: false } });
 
       const bobView = await call("GET", url, { token: bobToken });
       expect(bobView.json()).toMatchObject({
-        overrides: { ...DEFAULT_OVERRIDES, newSeason: false },
+        overrides: { ...DEFAULT_OVERRIDES, enabled: true, newSeason: false },
         effective: { enabled: true, newSeason: false },
       });
 

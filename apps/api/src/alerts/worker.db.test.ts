@@ -47,12 +47,16 @@ async function createUser(
   return user.id;
 }
 
-/** Fügt den Titel in die Liste `listName` des Users ein (legt die Liste bei Bedarf an). */
+/**
+ * Fügt den Titel in die Liste `listName` des Users ein (legt die Liste bei Bedarf an). Alerts
+ * sind pro Titel opt-in; mit `alerts: true` (Standard) schaltet der User sie für den Titel ein.
+ */
 async function addToList(
   userId: string,
   titleId: string,
   addedAt: Date,
   listName = "Meine Watchlist",
+  { alerts = true }: { alerts?: boolean } = {},
 ): Promise<void> {
   const list = await prisma.watchlist.upsert({
     where: { userId_name: { userId, name: listName } },
@@ -60,6 +64,22 @@ async function addToList(
     update: {},
   });
   await prisma.watchlistItem.create({ data: { watchlistId: list.id, titleId, addedAt } });
+  if (alerts) {
+    await setTitleAlerts(userId, titleId, { enabled: true });
+  }
+}
+
+/** Speichert die Alert-Einstellung des Users für den Titel (wie PUT /titles/:id/alert-settings). */
+async function setTitleAlerts(
+  userId: string,
+  titleId: string,
+  data: Omit<Prisma.TitleAlertSettingUncheckedCreateInput, "userId" | "titleId">,
+) {
+  return prisma.titleAlertSetting.upsert({
+    where: { userId_titleId: { userId, titleId } },
+    create: { userId, titleId, ...data },
+    update: data,
+  });
 }
 
 let nextTmdbId = 1;
@@ -199,7 +219,20 @@ describe.skipIf(!dbReady)("Alerts-Worker (mit Test-DB)", () => {
       const bob = await createUser("bob");
       await addToList(alice, titleId, ADDED);
       await addToList(bob, titleId, ADDED);
-      await prisma.titleAlertSetting.create({ data: { userId: alice, titleId, enabled: false } });
+      await setTitleAlerts(alice, titleId, { enabled: false });
+      await createEvent(titleId, ContentEventType.NEW_SEASON, DETECTED);
+
+      expect(await fanOutContentEvents({ prisma })).toEqual({ events: 1, notifications: 1 });
+      const notifications = await prisma.notification.findMany();
+      expect(notifications.map((n) => n.userId)).toEqual([bob]);
+    });
+
+    it("erzeugt keine Notification ohne eingeschaltete Titel-Alerts (Standard: aus)", async () => {
+      const { titleId } = await createShow();
+      const alice = await createUser("alice");
+      const bob = await createUser("bob");
+      await addToList(alice, titleId, ADDED, "Meine Watchlist", { alerts: false });
+      await addToList(bob, titleId, ADDED);
       await createEvent(titleId, ContentEventType.NEW_SEASON, DETECTED);
 
       expect(await fanOutContentEvents({ prisma })).toEqual({ events: 1, notifications: 1 });
@@ -235,8 +268,8 @@ describe.skipIf(!dbReady)("Alerts-Worker (mit Test-DB)", () => {
       await addToList(alice, titleId, ADDED);
       await addToList(bob, titleId, ADDED);
       // alice: global aus, für den Titel an; bob: global an, für den Titel aus
-      await prisma.titleAlertSetting.create({ data: { userId: alice, titleId, newSeason: true } });
-      await prisma.titleAlertSetting.create({ data: { userId: bob, titleId, newSeason: false } });
+      await setTitleAlerts(alice, titleId, { newSeason: true });
+      await setTitleAlerts(bob, titleId, { newSeason: false });
       await createEvent(titleId, ContentEventType.NEW_SEASON, DETECTED);
 
       await fanOutContentEvents({ prisma });
@@ -350,8 +383,9 @@ describe.skipIf(!dbReady)("Alerts-Worker (mit Test-DB)", () => {
         where: { userId },
         data: { reminderDaysBefore: 3 },
       });
-      const setting = await prisma.titleAlertSetting.create({
-        data: { userId, titleId, reminderOverride: true, reminderDaysBefore: null },
+      const setting = await setTitleAlerts(userId, titleId, {
+        reminderOverride: true,
+        reminderDaysBefore: null,
       });
       expect((await remind("2026-12-17T12:00:00.000Z")).reminders).toBe(0);
 
